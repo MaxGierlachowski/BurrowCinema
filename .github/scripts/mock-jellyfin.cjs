@@ -50,7 +50,7 @@ const interstellarQueue = {
   movieId: 7,
   title: 'Interstellar.2014.1080p.BluRay',
   size: 4 * GB,
-  sizeleft: Math.round(4 * GB * 0.58),
+  sizeleft: Math.floor(4 * GB * 0.58),
   timeleft: '00:05:00',
   status: 'downloading',
   trackedDownloadStatus: 'ok',
@@ -64,7 +64,13 @@ function radarr(res, p, q) {
   if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
   if (api === '/movie/lookup/tmdb') return json(res, interstellar)
   if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : [])
-  if (api === '/queue/details') return json(res, [interstellarQueue])
+  if (api === '/movie/7') return json(res, interstellar)
+  if (api === '/queue/details') return json(res, [q.includemovie === 'true' ? { ...interstellarQueue, id: 1, movie: interstellar } : interstellarQueue])
+  if (api === '/history') {
+    const grabbed = { id: 1, date: new Date(Date.now() - 600_000).toISOString(), eventType: 'grabbed', sourceTitle: interstellarQueue.title, quality: { quality: { name: 'Bluray-1080p' } }, movie: interstellar }
+    return json(res, { records: [grabbed] })
+  }
+  if (api === '/wanted/missing') return json(res, { records: [] })
   if (api === '/command') return json(res, [])
   return notFound(res)
 }

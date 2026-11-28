@@ -1,6 +1,6 @@
 import { router, useIsFocused, usePathname } from 'expo-router'
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
-import { Film, FolderHeart, House, Search, Settings, Tv } from 'lucide-react-native'
+import { Download, Film, FolderHeart, House, Search, Settings, Tv } from 'lucide-react-native'
 import { useRef } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -30,7 +30,7 @@ function useTvBack() {
 
 /**
  * TV navigation: headless tabs with a focusable sidebar on the left. Auslosung is not on TV,
- * Filme and Serien open the library screens on the stack.
+ * Filme, Serien and Einstellungen open screens on the stack.
  */
 export function TvTabs() {
   useTvBack()
@@ -51,9 +51,10 @@ export function TvTabs() {
         <TabTrigger name="folders" href="/folders" asChild>
           <SidebarItem icon={FolderHeart} label="Ordner" />
         </TabTrigger>
-        <TabTrigger name="settings" href="/settings" asChild>
-          <SidebarItem icon={Settings} label="Einstellungen" />
+        <TabTrigger name="downloads" href="/downloads" asChild>
+          <SidebarItem icon={Download} label="Downloads" />
         </TabTrigger>
+        <SidebarItem icon={Settings} label="Einstellungen" onPress={() => router.push('/settings')} />
       </TabList>
       <TabSlot style={{ flex: 1 }} />
     </Tabs>

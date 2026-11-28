@@ -194,16 +194,17 @@ def step(title):
 
 # ---------------------------------------------------------------- phone flow
 
-TABS = ['Bibliothek', 'Suche', 'Auslosung', 'Ordner', 'Einstellungen']
+TABS = ['Bibliothek', 'Suche', 'Auslosung', 'Ordner', 'Downloads']
+TAB_BAR = 'Downloads'  # the last tab label; visible whenever the tab bar is
 
 
 def to_tabs():
     """Back until the tab bar is visible."""
     for _ in range(6):
-        if find('Einstellungen'):
+        if find(TAB_BAR):
             return True
         key('KEYCODE_BACK', pause=2)
-    return check('back to the tab bar', find('Einstellungen'))
+    return check('back to the tab bar', find(TAB_BAR))
 
 
 def show_controls(target):
@@ -286,7 +287,7 @@ def login_and_tabs():
             tap_text(allow)
             time.sleep(2)
     step('after login')
-    check('signed in', wait_for('Einstellungen', 30))
+    check('signed in', wait_for(TAB_BAR, 30))
 
     for tab in TABS:
         tap_text(tab, last=True)
@@ -483,8 +484,22 @@ def arr_status():
     to_tabs()
 
 
+def downloads_tab():
+    """The Downloads tab lists the Radarr queue with progress and the history."""
+    tap_text('Downloads', last=True)
+    time.sleep(5)
+    step('tab Downloads')
+    found = texts()
+    check('downloads tab shows the queue', 'Interstellar' in found and 'Lädt 42 %' in found, str(found[:20]))
+    if tap_text('Verlauf'):
+        time.sleep(3)
+        check('downloads history shows the grab', wait_for('Gefunden, Download gestartet', 8))
+
+
 def settings():
-    tap_text('Einstellungen', last=True)
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    check('settings gear on the library', tap_text('Einstellungen'))  # the gear's label
     time.sleep(4)
     check('settings card Wiedergabe', find_scrolling('Wiedergabe', 3) is not None)
     field = find_scrolling('TV Code', 8)
@@ -523,6 +538,7 @@ if __name__ == '__main__':
     up_next()
     to_tabs()
     arr_status()
+    downloads_tab()
     settings()
     if not dune_ok:
         audio_fallback()

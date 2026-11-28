@@ -81,6 +81,7 @@ function RootNavigator() {
           />
           <Stack.Screen name="external/[source]/[id]" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="folders/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="draws/new" />
           <Stack.Screen name="draws/[id]" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="draws/stats" options={{ animation: 'slide_from_right' }} />

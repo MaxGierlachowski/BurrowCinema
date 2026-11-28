@@ -37,7 +37,7 @@ export type ArrStatus = {
   entryId?: number
 }
 
-type QueueRecord = {
+export type QueueRecord = {
   movieId?: number
   seriesId?: number
   title?: string
@@ -134,7 +134,7 @@ export function formatTimeLeft(value?: string) {
   return minutes > 0 ? `noch ${minutes} Min.` : 'gleich fertig'
 }
 
-function queueStatus(kind: ArrKind, records: QueueRecord[]): ArrStatus {
+export function queueStatus(kind: ArrKind, records: QueueRecord[]): ArrStatus {
   const phase = ORDER.find((p) => records.some((r) => recordPhase(r) === p)) ?? 'queued'
   const main = records.find((r) => recordPhase(r) === phase) ?? records[0]
   const size = records.reduce((sum, r) => sum + (r.size ?? 0), 0)

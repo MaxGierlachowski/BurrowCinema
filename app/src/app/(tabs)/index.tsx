@@ -1,9 +1,12 @@
+import { router } from 'expo-router'
+import { Settings } from 'lucide-react-native'
 import { useState } from 'react'
 import type { ItemType } from '@shared/jellyfin'
 import { HomeRows } from '@/components/home/HomeRows'
 import { TvHome } from '@/components/home/TvHome'
 import { LibraryGrid } from '@/components/media/LibraryGrid'
 import { Screen } from '@/components/Screen'
+import { Button } from '@/components/ui/button'
 import { isTV, useFocusMemory } from '@/lib/tv'
 
 /** Phone: home rows above the full library grid. */
@@ -12,7 +15,15 @@ function PhoneHome() {
   const focus = useFocusMemory('home')
   return (
     <Screen>
-      <LibraryGrid title="Bibliothek" type={type} onTypeChange={setType} rows={<HomeRows focus={focus} />} />
+      <LibraryGrid
+        title="Bibliothek"
+        type={type}
+        onTypeChange={setType}
+        rows={<HomeRows focus={focus} />}
+        headerAction={
+          <Button variant="ghost" size="icon" icon={Settings} accessibilityLabel="Einstellungen" onPress={() => router.push('/settings')} />
+        }
+      />
     </Screen>
   )
 }

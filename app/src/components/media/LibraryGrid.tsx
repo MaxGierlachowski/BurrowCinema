@@ -91,10 +91,12 @@ type Props = {
   paddingBottom?: number
   /** TV: the first poster takes the focus when the screen opens (pushed library route). */
   focusFirst?: boolean
+  /** Next to the title, e.g. the settings gear on the phone home. */
+  headerAction?: ReactElement
 }
 
 /** Poster grid of the whole library with sorting, status filter, endless loading and pull to refresh. */
-export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 24, focusFirst }: Props) {
+export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 24, focusFirst, headerAction }: Props) {
   const session = useSession()
   const client = useQueryClient()
   const [prefs, setPrefs] = useState(() => loadPrefs(type))
@@ -153,6 +155,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
     <View className="gap-2 px-1.5 pb-5">
       <PageHeader title={title} subtitle={total !== undefined ? `${total} Titel` : undefined}>
         {!rows && controls}
+        {headerAction}
       </PageHeader>
       {rows && <View className="-mt-5 mb-8">{rows}</View>}
       {rows && controls}

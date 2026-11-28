@@ -14,6 +14,7 @@ import Draws from '@/pages/Draws'
 import DrawStats from '@/pages/DrawStats'
 import ExternalDetail from '@/pages/ExternalDetail'
 import FolderDetail from '@/pages/FolderDetail'
+import Downloads from '@/pages/Downloads'
 import Folders from '@/pages/Folders'
 import ItemDetail from '@/pages/ItemDetail'
 import Library from '@/pages/Library'
@@ -77,6 +78,7 @@ const router = createHashRouter([
       { path: 'draws/:id', element: <DrawDetail /> },
       { path: 'folders', element: <Folders /> },
       { path: 'folders/:id', element: <FolderDetail /> },
+      { path: 'downloads', element: <Downloads /> },
       { path: 'settings', element: <Settings /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

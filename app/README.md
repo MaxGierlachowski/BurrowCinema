@@ -27,6 +27,8 @@ Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.
 
 **Chromecast** (nur Handy): `react-native-google-cast` mit Googles Default Media Receiver. Die Cast Wiedergabe lebt in `CastPlaybackProvider` (`@/lib/castPlayback`, im Root Layout): Aushandeln mit `target: 'cast'` und `buildCastProfile`, Fortschritt an Jellyfin, Audio und Untertitel (WebVTT und Aus schaltet der Receiver selbst, Audio und eingebrannte Untertitel brauchen einen neuen Stream). `useCasting()` schaltet die Player Route auf `CastScreen`, eine reine Fernbedienung auf den Provider. Minimieren verlässt nur den Screen, `CastMiniBar` zeigt dann die Leiste über der App. Die Position wandert über `setHandoff`/`takeHandoff` zwischen lokalem Player und Chromecast. Auf dem TV wird das native Modul nie angesprochen.
 
+**Downloads Tab** (`(tabs)/downloads.tsx`, Web `src/pages/Downloads.tsx`): Warteschlange, laufende Suchen, gesuchte Titel und Verlauf aus Radarr und Sonarr (`@shared/arrDownloads`, `@shared/hooks/useDownloads`). Der Status einzelner Titel (Badges, Status Karte) kommt aus `@shared/arrStatus` und `useArrStatus`. Android erlaubt fünf Tabs, deshalb liegen die Einstellungen auf dem Stack (`settings.tsx`), geöffnet über das Zahnrad in der Bibliothek.
+
 **Android TV.** Eine APK für Handy und TV (react-native-tvos, `@react-native-tvos/config-tv`).
 * Alles, was man antippen kann, ist auf dem TV ein `Focusable` aus `@/lib/tv` (gleiche Props wie `Pressable`, zeigt den Fokusrahmen). Ein normales `Pressable` ist mit der Fernbedienung nicht erreichbar.
 * Vollflächige Hintergründe (Sheet Backdrop, Overlays) bekommen `focusable={false}`, sonst fangen sie den Fokus.

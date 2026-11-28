@@ -72,7 +72,7 @@ export function requireConfig(kind: ArrKind) {
   return config
 }
 
-function image(raw: ArrRaw, type: string, size: string) {
+export function image(raw: Pick<ArrRaw, 'images'>, type: string, size: string) {
   // TMDB images (Radarr) come in "original" size, which is far too large for a phone.
   return raw.images?.find((i) => i.coverType === type)?.remoteUrl?.replace('/t/p/original/', `/t/p/${size}/`)
 }

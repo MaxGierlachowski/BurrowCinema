@@ -7,6 +7,7 @@ import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
 import { getDrawServer } from '@shared/draws'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
 import { NotificationsCard } from '@/components/draws/NotificationsCard'
+import { BackButton } from '@/components/media/DetailLayout'
 import { PlaybackSettingsCard } from '@/components/player/PlaybackSettingsCard'
 import { PageHeader, Screen } from '@/components/Screen'
 import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
@@ -87,10 +88,12 @@ function JellyfinCard() {
   )
 }
 
+/** Opened from the gear in the library (phone) or the sidebar (TV), on the stack. */
 export default function Settings() {
   const version = Constants.expoConfig?.version
   return (
     <Screen>
+      {!isTV && <View className="h-12" />}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
         <ScrollView contentContainerClassName="px-4 pb-10" keyboardShouldPersistTaps="handled">
           <View className="mx-auto w-full max-w-2xl">
@@ -111,6 +114,7 @@ export default function Settings() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <BackButton />
     </Screen>
   )
 }

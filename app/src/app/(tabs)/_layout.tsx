@@ -1,11 +1,16 @@
 import { NativeTabs } from 'expo-router/native-tabs'
+import { useActiveDownloadCount } from '@shared/hooks/useDownloads'
 import { colors } from '@shared/theme'
 import { TvTabs } from '@/components/tv/TvTabs'
 import { features } from '@/lib/features'
 import { isTV } from '@/lib/tv'
 
-/** System tab bar (Material 3 on Android, native on iOS) with the same five sections as the web app; a sidebar on TV. */
+/**
+ * System tab bar (Material 3 on Android, native on iOS); a sidebar on TV. Android allows five tabs, so the
+ * settings open from the gear in the library. The Downloads tab counts what Radarr and Sonarr load right now.
+ */
 export default function TabLayout() {
+  const active = useActiveDownloadCount()
   if (isTV && features.tvShell) return <TvTabs />
   return (
     <NativeTabs
@@ -31,9 +36,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Label>Ordner</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder_special" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Label>Einstellungen</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} md="settings" />
+      <NativeTabs.Trigger name="downloads">
+        <NativeTabs.Trigger.Label>Downloads</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'arrow.down.circle', selected: 'arrow.down.circle.fill' }} md="download" />
+        <NativeTabs.Trigger.Badge hidden={!active}>{String(active)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
     </NativeTabs>
   )
