@@ -44,7 +44,9 @@ npx expo export --platform android --output-dir /tmp/<eigener-ordner>
 ```
 Pakete nur mit `npx expo install` hinzufügen.
 
-**Patches.** `patches/react-native-video+6.19.3.patch` (über `patch-package` beim Installieren): Ohne ihn lädt react-native-video externe Untertitel nicht. Bei einem Update von react-native-video prüfen, ob er noch nötig ist.
+**Patches** (über `patch-package` beim Installieren; bei einem Update der Bibliothek prüfen, ob sie noch nötig sind):
+* `react-native-video+6.19.3.patch`: ohne ihn lädt react-native-video externe Untertitel nicht.
+* `react-native-google-cast+4.9.1.patch`: die nativen Listener (Cast Status, Session, Media Status) wurden nur bei einem Lifecycle Resume angemeldet und als angemeldet markiert, auch wenn der Cast Kontext noch fehlte. Dadurch kam die erste Verbindung nicht in JS an. Jetzt wird erst nach erfolgreicher Anmeldung markiert und bei jedem JS Listener erneut versucht. `useCasting` fragt den Status zusätzlich jede Sekunde ab.
 
 ## Starten
 ```bash

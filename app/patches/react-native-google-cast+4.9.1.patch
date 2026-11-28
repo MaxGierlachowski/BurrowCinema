@@ -1,0 +1,177 @@
+diff --git a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastContext.java b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastContext.java
+index 44034b7..bfe9823 100755
+--- a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastContext.java
++++ b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastContext.java
+@@ -92,7 +92,8 @@ public class RNGCCastContext
+ 
+   @ReactMethod
+   public void addListener(String eventName) {
+-    // Set up any upstream listeners or background tasks as necessary
++    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    onHostResume();
+   }
+ 
+   @ReactMethod
+@@ -194,19 +195,16 @@ public class RNGCCastContext
+   public void onHostResume() {
+     final ReactApplicationContext context = getReactApplicationContext();
+ 
+-    if (mListenersAttached) return;
+-
+     context.runOnUiQueueThread(new Runnable() {
+       @Override
+       public void run() {
++        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
+         CastContext castContext = getSharedInstance(context);
+-        if (castContext != null) {
+-          castContext.addCastStateListener(castStateListener);
+-        }
++        if (castContext == null) return;
++        castContext.addCastStateListener(castStateListener);
++        mListenersAttached = true;
+       }
+     });
+-
+-    mListenersAttached = true;
+   }
+ 
+   @Override
+diff --git a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastSession.java b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastSession.java
+index e3c765b..9a6cf1e 100644
+--- a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastSession.java
++++ b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCCastSession.java
+@@ -85,7 +85,8 @@ public class RNGCCastSession extends ReactContextBaseJavaModule implements Lifec
+ 
+   @ReactMethod
+   public void addListener(String eventName) {
+-    // Set up any upstream listeners or background tasks as necessary
++    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    onHostResume();
+   }
+ 
+   @ReactMethod
+@@ -308,11 +309,10 @@ public class RNGCCastSession extends ReactContextBaseJavaModule implements Lifec
+   public void onHostResume() {
+     final ReactApplicationContext context = getReactApplicationContext();
+ 
+-    if (mListenersAttached) return;
+-
+     context.runOnUiQueueThread(new Runnable() {
+       @Override
+       public void run() {
++        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
+         CastContext castContext = RNGCCastContext.getSharedInstance(context);
+         if (castContext == null) return;
+ 
+@@ -323,9 +323,9 @@ public class RNGCCastSession extends ReactContextBaseJavaModule implements Lifec
+         if (castSession != null) {
+           castSession.addCastListener(castListener);
+         }
++        mListenersAttached = true;
+       }
+     });
+-    mListenersAttached = true;
+   }
+ 
+   @Override
+diff --git a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java
+index aa910d5..d148bfd 100644
+--- a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java
++++ b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java
+@@ -75,7 +75,8 @@ public class RNGCDiscoveryManager
+ 
+   @ReactMethod
+   public void addListener(String eventName) {
+-    // Set up any upstream listeners or background tasks as necessary
++    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    onHostResume();
+   }
+ 
+   @ReactMethod
+@@ -122,19 +123,18 @@ public class RNGCDiscoveryManager
+   public void onHostResume() {
+     final ReactApplicationContext context = getReactApplicationContext();
+ 
+-    if (mListenersAttached) return;
+-
+     context.runOnUiQueueThread(new Runnable() {
+       @Override
+       public void run() {
++        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
+         CastContext castContext = RNGCCastContext.getSharedInstance(context);
+         if (castContext == null) return;
+ 
+         MediaRouteSelector selector = castContext.getMergedSelector();
+         MediaRouter.getInstance(context).addCallback(selector, mediaRouterCallback);
++        mListenersAttached = true;
+       }
+     });
+-    mListenersAttached = true;
+   }
+ 
+   @Override
+diff --git a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCRemoteMediaClient.java b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCRemoteMediaClient.java
+index 53c4c9b..b43036d 100644
+--- a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCRemoteMediaClient.java
++++ b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCRemoteMediaClient.java
+@@ -71,7 +71,8 @@ public class RNGCRemoteMediaClient extends ReactContextBaseJavaModule implements
+ 
+   @ReactMethod
+   public void addListener(String eventName) {
+-    // Set up any upstream listeners or background tasks as necessary
++    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    onHostResume();
+   }
+ 
+   @ReactMethod
+@@ -353,11 +354,10 @@ public class RNGCRemoteMediaClient extends ReactContextBaseJavaModule implements
+   public void onHostResume() {
+     final ReactApplicationContext context = getReactApplicationContext();
+ 
+-    if (mListenersAttached) return;
+-
+     context.runOnUiQueueThread(new Runnable() {
+       @Override
+       public void run() {
++        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
+         CastContext castContext = RNGCCastContext.getSharedInstance(context);
+         if (castContext == null) return;
+ 
+@@ -368,9 +368,9 @@ public class RNGCRemoteMediaClient extends ReactContextBaseJavaModule implements
+         if (session != null && session.getRemoteMediaClient() != null) {
+           session.getRemoteMediaClient().registerCallback(clientCallback);
+         }
++        mListenersAttached = true;
+       }
+     });
+-    mListenersAttached = true;
+   }
+ 
+   @Override
+diff --git a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCSessionManager.java b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCSessionManager.java
+index 29d8b81..df2c208 100644
+--- a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCSessionManager.java
++++ b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCSessionManager.java
+@@ -77,7 +77,8 @@ public class RNGCSessionManager
+ 
+   @ReactMethod
+   public void addListener(String eventName) {
+-    // Set up any upstream listeners or background tasks as necessary
++    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    onHostResume();
+   }
+ 
+   @ReactMethod
+@@ -223,11 +224,10 @@ public class RNGCSessionManager
+   public void onHostResume() {
+     final ReactApplicationContext context = getReactApplicationContext();
+ 
+-    if (mListenersAttached) return;
+-
+     context.runOnUiQueueThread(new Runnable() {
+       @Override
+       public void run() {
++        if (mListenersAttached) return; // BurrowCinema patch: checked on the UI thread, where it is set
+         SessionManager sessionManager = getSessionManager();
+         if (sessionManager != null) {
+             sessionManager.addSessionManagerListener(RNGCSessionManager.this, CastSession.class);
