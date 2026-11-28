@@ -5,9 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@shared/theme'
 import { Button } from '@/components/ui/button'
 import { CastButton } from '@/lib/cast'
-import { Clock, PanelButtons, Title } from './ControlsParts'
+import { Clock, PanelButtons, skipTarget, Title } from './ControlsParts'
 import { SeekBar } from './SeekBar'
-import { skipTarget } from './ControlsParts'
 import type { ControlsProps } from './types'
 
 /** Touch controls. Empty areas let taps through to the layer below, which hides the controls. */

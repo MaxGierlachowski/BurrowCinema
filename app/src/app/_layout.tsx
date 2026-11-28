@@ -13,6 +13,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Toaster } from 'sonner-native'
 import { rememberBundledServer } from '@shared/draws'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
+import { CastMiniBar } from '@/components/player/CastMiniBar'
+import { CastPlaybackProvider } from '@/lib/castPlayback'
 import { colors } from '@shared/theme'
 import { syncSettings } from '@shared/userSettings'
 import { Button } from '@/components/ui/button'
@@ -65,27 +67,30 @@ function RootNavigator() {
   if (!ready) return null
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade_from_bottom' }}>
-      <Stack.Protected guard={!!session}>
-        <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-        <Stack.Screen name="item/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="season/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="person/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="library/[type]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen
-          name="player/[id]"
-          options={{ animation: 'fade', gestureEnabled: false, statusBarHidden: true, navigationBarHidden: true }}
-        />
-        <Stack.Screen name="external/[source]/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="folders/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="draws/new" />
-        <Stack.Screen name="draws/[id]" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="draws/stats" options={{ animation: 'slide_from_right' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="login" options={{ animation: 'fade' }} />
-      </Stack.Protected>
-    </Stack>
+    <CastPlaybackProvider>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade_from_bottom' }}>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+          <Stack.Screen name="item/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="season/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="person/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="library/[type]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen
+            name="player/[id]"
+            options={{ animation: 'fade', gestureEnabled: false, statusBarHidden: true, navigationBarHidden: true }}
+          />
+          <Stack.Screen name="external/[source]/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="folders/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="draws/new" />
+          <Stack.Screen name="draws/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="draws/stats" options={{ animation: 'slide_from_right' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="login" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+      </Stack>
+      <CastMiniBar />
+    </CastPlaybackProvider>
   )
 }
 
