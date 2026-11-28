@@ -14,8 +14,8 @@ import { FolderHeader } from '@/components/folders/FolderHeader'
 import { NameSheet } from '@/components/folders/NameSheet'
 import { RemoveButton } from '@/components/folders/RemoveButton'
 import { Segmented } from '@/components/folders/Segmented'
+import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
 type Filter = 'all' | 'movie' | 'series' | 'missing'
@@ -134,13 +134,7 @@ export default function FolderDetail() {
         renderItem={(item) => (
           <PosterCard
             item={item}
-            badge={
-              item.source !== 'jellyfin' && (
-                <Badge variant="secondary" className="bg-black/70">
-                  Nicht geladen
-                </Badge>
-              )
-            }
+            badge={item.source !== 'jellyfin' && <ArrStatusBadge kind={item.source} id={item.id} />}
             action={<RemoveButton title={item.title} onPress={() => removeItem(item)} />}
           />
         )}

@@ -36,12 +36,43 @@ const segments = { m0: [['Intro', 2, 20]], e1: [['Intro', 2, 20]], e2: [['Intro'
 const positions = { m1: 20 * TICKS }
 const played = new Set(['e1'])
 const favorites = new Set()
-const prefs = {}
+// Radarr is set up in the user's profile and points at the small Radarr below (same server, /radarr).
+const prefs = {
+  '/DisplayPreferences/burrowcinema-settings': {
+    settings: JSON.stringify({ arr: { radarr: { url: 'http://10.0.2.2:8096/radarr', apiKey: 'test' } } }),
+  },
+}
+
+// Interstellar is in Radarr and downloading: 42 % of 4 GB, five minutes left.
+const GB = 1024 ** 3
+const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
+const interstellarQueue = {
+  movieId: 7,
+  title: 'Interstellar.2014.1080p.BluRay',
+  size: 4 * GB,
+  sizeleft: Math.round(4 * GB * 0.58),
+  timeleft: '00:05:00',
+  status: 'downloading',
+  trackedDownloadStatus: 'ok',
+  trackedDownloadState: 'downloading',
+}
+
+function radarr(res, p, q) {
+  report.radarrRequests.push(p)
+  const api = p.replace(/^\/radarr\/api\/v3/, '')
+  if (api === '/system/status') return json(res, { version: '5.0.0' })
+  if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
+  if (api === '/movie/lookup/tmdb') return json(res, interstellar)
+  if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : [])
+  if (api === '/queue/details') return json(res, [interstellarQueue])
+  if (api === '/command') return json(res, [])
+  return notFound(res)
+}
 let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [],
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [],
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 
@@ -164,6 +195,7 @@ function handle(req, res, body) {
   let match
 
   if (p === '/__report') return json(res, report)
+  if (p.startsWith('/radarr/')) return radarr(res, p, q)
   if (p === '/System/Info/Public') return json(res, { ServerName: 'Mock', Version: '10.11.5', Id: 'mock', StartupWizardCompleted: true })
   if (p === '/Users/AuthenticateByName') {
     const { Username, Pw } = JSON.parse(body || '{}')

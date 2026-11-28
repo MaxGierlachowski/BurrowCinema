@@ -452,6 +452,37 @@ def up_next():
     to_tabs()
 
 
+def arr_status():
+    """Radarr (mock): Interstellar downloads; the search badge and the detail card show the live progress."""
+    tap_text('Suche', last=True)
+    time.sleep(3)
+    if find('Suche löschen'):  # the search tab still holds Severance from the Up Next step
+        tap_text('Suche löschen')
+        time.sleep(1)
+    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    if not check('search field for Radarr', bool(fields)):
+        return
+    tap(fields[0])
+    time.sleep(0.5)
+    sh('input', 'text', 'Interstellar')
+    time.sleep(5)
+    hide_keyboard()
+    time.sleep(1)
+    check('search badge shows the download', find_scrolling('Lädt 42 %', 3) is not None)
+    node = next((n for n in find('Interstellar') if n.get('class') != 'android.widget.EditText'), None)
+    if not check('Interstellar in the Radarr results', node is not None):
+        return
+    tap(node)
+    time.sleep(5)
+    step('detail Interstellar')
+    found = texts()
+    check('detail card shows the download', 'Lädt 42 %' in found, str(found[:20]))
+    check('detail card shows time and size', any(t.startswith('noch 5 Min.') for t in found))
+    queue = [p for p in report().get('radarrRequests', []) if p.endswith('/queue/details')]
+    check('Radarr queue polled', len(queue) >= 2, str(len(queue)))
+    to_tabs()
+
+
 def settings():
     tap_text('Einstellungen', last=True)
     time.sleep(4)
@@ -490,6 +521,8 @@ if __name__ == '__main__':
     transcode()
     fallback()
     up_next()
+    to_tabs()
+    arr_status()
     settings()
     if not dune_ok:
         audio_fallback()

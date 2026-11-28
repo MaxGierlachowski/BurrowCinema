@@ -7,6 +7,7 @@ import { ArrDialog, ConnectedIcon } from '@/components/ArrConnect'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
+import { ArrStatusBadge } from '@/components/ArrStatus'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { useSession } from '@shared/hooks/useAuth'
@@ -58,7 +59,13 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
           <PosterCard
             key={item.id}
             item={fromArr(item)}
-            badge={<Badge variant="secondary" className="bg-black/70 backdrop-blur">{item.inArr ? 'Angefragt' : 'Nicht geladen'}</Badge>}
+            badge={
+              item.inArr ? (
+                <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" />
+              ) : (
+                <Badge variant="secondary" className="bg-black/70 backdrop-blur">Nicht geladen</Badge>
+              )
+            }
           />
         ))}
       </PosterGrid>

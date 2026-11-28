@@ -7,7 +7,7 @@ import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { NameDialog } from '@/components/NameDialog'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
-import { Badge } from '@/components/ui/badge'
+import { ArrStatusBadge } from '@/components/ArrStatus'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -110,7 +110,7 @@ export default function FolderDetail() {
           <PosterCard
             key={item.key}
             item={item}
-            badge={item.source !== 'jellyfin' && <Badge variant="secondary" className="bg-black/70 backdrop-blur">Nicht geladen</Badge>}
+            badge={item.source !== 'jellyfin' && <ArrStatusBadge kind={item.source} id={item.id} />}
             action={
               <Button
                 size="icon-sm"

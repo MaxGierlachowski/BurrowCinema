@@ -26,6 +26,8 @@ type Props = {
   tagline?: string
   overview?: string
   badges?: ReactNode
+  /** Shown above the actions, e.g. the Radarr/Sonarr status. */
+  status?: ReactNode
   actions?: ReactNode
   children?: ReactNode
 }
@@ -74,7 +76,7 @@ function Title({ title, logo }: { title: string; logo?: string }) {
 }
 
 export function DetailLayout(props: Props) {
-  const { title, kicker, backdrop, poster, logo, meta, genres, tagline, overview, badges, actions, children } = props
+  const { title, kicker, backdrop, poster, logo, meta, genres, tagline, overview, badges, status, actions, children } = props
   const insets = useSafeAreaInsets()
   const height = useBackdropHeight()
 
@@ -102,6 +104,7 @@ export function DetailLayout(props: Props) {
         </View>
 
         <View className={cn('mt-6 gap-5', PAD)}>
+          {status}
           {actions && <View className="flex-row flex-wrap gap-2">{actions}</View>}
           {!!genres?.length && (
             <View className="flex-row flex-wrap gap-1.5">

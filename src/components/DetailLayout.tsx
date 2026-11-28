@@ -16,6 +16,8 @@ type Props = {
   tagline?: string
   overview?: string
   badges?: ReactNode
+  /** Shown above the actions, e.g. the Radarr/Sonarr status. */
+  status?: ReactNode
   actions?: ReactNode
   children?: ReactNode
 }
@@ -36,7 +38,7 @@ function BackButton() {
 }
 
 export function DetailLayout(props: Props) {
-  const { title, backdrop, poster, logo, meta, genres, tagline, overview, badges, actions, children } = props
+  const { title, backdrop, poster, logo, meta, genres, tagline, overview, badges, status, actions, children } = props
   return (
     <div className="pb-10">
       <div className="relative h-[38vh] min-h-56 overflow-hidden md:h-[62vh]">
@@ -62,6 +64,7 @@ export function DetailLayout(props: Props) {
         </div>
 
         <div className="col-span-2 mt-6 space-y-5 md:col-span-1 md:col-start-2 md:max-w-3xl">
+          {status}
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
           {!!genres?.length && (
             <div className="flex flex-wrap gap-1.5">

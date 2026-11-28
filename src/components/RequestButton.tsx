@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ARR_LABEL, getRequestOptions, requestArr, type ArrItem, type RequestOptions } from '@shared/arr'
+import { useRefreshArrStatus } from '@shared/hooks/useArrStatus'
 import { getSettings, updateSettings } from '@shared/userSettings'
 import { cn } from '@/lib/utils'
 
@@ -43,6 +44,7 @@ export function RequestButton({ item }: { item: ArrItem }) {
   const kind = item.source
   const label = ARR_LABEL[kind]
   const queryClient = useQueryClient()
+  const refreshStatus = useRefreshArrStatus()
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
@@ -67,17 +69,13 @@ export function RequestButton({ item }: { item: ArrItem }) {
       setOpen(false)
       queryClient.invalidateQueries({ queryKey: ['arr-item', kind, item.id] })
       queryClient.invalidateQueries({ queryKey: ['arr-search', kind] })
+      refreshStatus(kind, item.id)
     },
     onError: (err) => toast.error(`${label}: ${err.message}`),
   })
 
-  if (item.inArr) {
-    return (
-      <Button size="lg" variant="secondary" disabled>
-        <Check /> Bereits angefragt
-      </Button>
-    )
-  }
+  // Already in Radarr/Sonarr: the status card above the actions shows what happens with it.
+  if (item.inArr) return null
 
   return (
     <Drawer open={open} onOpenChange={setOpen}>

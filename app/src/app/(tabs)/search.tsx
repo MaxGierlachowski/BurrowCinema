@@ -9,6 +9,7 @@ import { getItems, posterUrl, searchPeople } from '@shared/jellyfin'
 import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
+import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { Row } from '@/components/media/DetailLayout'
 import { MediaCard, PersonCard } from '@/components/media/MediaCard'
 import { WrapGrid } from '@/components/media/WrapGrid'
@@ -140,9 +141,13 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
           <PosterCard
             item={fromArr(item)}
             badge={
-              <Badge variant="secondary" className="bg-black/70">
-                {item.inArr ? 'Angefragt' : 'Nicht geladen'}
-              </Badge>
+              item.inArr ? (
+                <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" />
+              ) : (
+                <Badge variant="secondary" className="bg-black/70">
+                  Nicht geladen
+                </Badge>
+              )
             }
           />
         )}

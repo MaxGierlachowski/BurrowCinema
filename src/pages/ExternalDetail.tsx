@@ -3,12 +3,13 @@ import { CloudOff, ExternalLink } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { AddToFolder } from '@/components/AddToFolder'
 import { DetailLayout, DetailSkeleton } from '@/components/DetailLayout'
+import { ArrStatusCard } from '@/components/ArrStatus'
 import { EmptyState } from '@/components/EmptyState'
 import { RequestButton } from '@/components/RequestButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useFolders } from '@shared/hooks/useFolders'
-import { ARR_LABEL, getArrItem, type ArrKind } from '@shared/arr'
+import { getArrItem, type ArrKind } from '@shared/arr'
 import { fromArr } from '@shared/folders'
 import { formatRating, formatRuntime, plural } from '@shared/format'
 
@@ -53,12 +54,12 @@ export default function ExternalDetail() {
       badges={
         <>
           <Badge variant="destructive">Nicht in Jellyfin</Badge>
-          <Badge variant="outline">{item.inArr ? `In ${ARR_LABEL[source]} angefragt` : `Noch nicht in ${ARR_LABEL[source]}`}</Badge>
           {inFolders.map((f) => (
             <Badge key={f.id} variant="secondary">{f.name}</Badge>
           ))}
         </>
       }
+      status={<ArrStatusCard kind={source} id={id} />}
       actions={
         <>
           <RequestButton item={item} />

@@ -52,7 +52,7 @@ export function setArrConfig(kind: ArrKind, config: ArrConfig | null) {
   return updateSettings({ arr })
 }
 
-async function arrFetch<T>(config: ArrConfig, path: string, init: RequestInit = {}): Promise<T> {
+export async function arrFetch<T>(config: ArrConfig, path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${config.url}/api/v3${path}`, {
     ...init,
     headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' },
@@ -66,7 +66,7 @@ async function arrFetch<T>(config: ArrConfig, path: string, init: RequestInit = 
   return res.json()
 }
 
-function requireConfig(kind: ArrKind) {
+export function requireConfig(kind: ArrKind) {
   const config = getArrSettings()[kind]
   if (!config) throw new Error(`${ARR_LABEL[kind]} ist auf diesem Gerät nicht eingerichtet`)
   return config

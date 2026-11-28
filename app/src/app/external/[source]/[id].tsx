@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { CloudOff, ExternalLink } from 'lucide-react-native'
 import { Linking } from 'react-native'
-import { ARR_LABEL, getArrItem, type ArrKind } from '@shared/arr'
+import { getArrItem, type ArrKind } from '@shared/arr'
 import { fromArr } from '@shared/folders'
 import { formatRating, formatRuntime, plural } from '@shared/format'
 import { useFolders } from '@shared/hooks/useFolders'
 import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
+import { ArrStatusCard } from '@/components/media/ArrStatus'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
 import { RequestButton } from '@/components/media/RequestButton'
 import { Badge } from '@/components/ui/badge'
@@ -54,7 +55,6 @@ export default function ExternalDetail() {
       badges={
         <>
           <Badge variant="destructive">Nicht in Jellyfin</Badge>
-          <Badge variant="outline">{item.inArr ? `In ${ARR_LABEL[source]} angefragt` : `Noch nicht in ${ARR_LABEL[source]}`}</Badge>
           {inFolders.map((f) => (
             <Badge key={f.id} variant="secondary">
               {f.name}
@@ -62,6 +62,7 @@ export default function ExternalDetail() {
           ))}
         </>
       }
+      status={<ArrStatusCard kind={source} id={id} />}
       actions={
         <>
           <RequestButton item={item} />

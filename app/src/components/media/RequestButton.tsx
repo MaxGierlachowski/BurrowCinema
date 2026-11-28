@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Download } from 'lucide-react-native'
+import { Download } from 'lucide-react-native'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
 import { ARR_LABEL, getRequestOptions, requestArr, type ArrItem, type RequestOptions } from '@shared/arr'
+import { useRefreshArrStatus } from '@shared/hooks/useArrStatus'
 import { getSettings, updateSettings } from '@shared/userSettings'
 import { OptionList } from '@/components/media/OptionList'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ export function RequestButton({ item }: { item: ArrItem }) {
   const kind = item.source
   const label = ARR_LABEL[kind]
   const queryClient = useQueryClient()
+  const refreshStatus = useRefreshArrStatus()
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
@@ -43,6 +45,7 @@ export function RequestButton({ item }: { item: ArrItem }) {
       setOpen(false)
       queryClient.invalidateQueries({ queryKey: ['arr-item', kind, item.id] })
       queryClient.invalidateQueries({ queryKey: ['arr-search', kind] })
+      refreshStatus(kind, item.id)
     },
     onError: (err) => {
       haptic.error()
@@ -50,13 +53,8 @@ export function RequestButton({ item }: { item: ArrItem }) {
     },
   })
 
-  if (item.inArr) {
-    return (
-      <Button size="lg" variant="secondary" icon={Check} disabled>
-        Bereits angefragt
-      </Button>
-    )
-  }
+  // Already in Radarr/Sonarr: the status card above the actions shows what happens with it.
+  if (item.inArr) return null
 
   return (
     <>
