@@ -1,7 +1,7 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
 import re, time
-from drive import (PKG, SECOND, alive, check, finish, find, hide_keyboard, key, label, nodes, report, reports, sh, step, texts,
-                   wait_for, wait_report)
+from drive import (PKG, SECOND, alive, check, finish, find, hide_keyboard, key, label, nodes, report, reports, sh, shot, step, texts,
+                   update_prompt, wait_for, wait_report)
 
 SIDEBAR = {'Start', 'Suche', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
 
@@ -54,6 +54,7 @@ def scan_for(text, rows=4, presses=6):
 
 def login():
     step('login')
+    update_prompt('tv-1-prompt')
     if not wait_for('Mit Quick Connect anmelden', 20):
         return check('login screen', False)
     if not focused():
@@ -155,10 +156,49 @@ def back_home():
     check('app still in front after one back on home', in_front())
 
 
+def app_update():
+    """Settings, App Update with the remote: look for the update, start it and wait for the Android installer."""
+    step('app update')
+    for _ in range(5):
+        if in_sidebar(focused()):
+            break
+        key('KEYCODE_DPAD_LEFT')
+    if not check('focus Einstellungen in the sidebar', focus_to('Einstellungen', 'DOWN', 8), str(focused())):
+        return
+    key('KEYCODE_DPAD_CENTER', pause=4)
+    if not check('focus Nach Updates suchen', focus_to('Nach Updates suchen', 'DOWN', 30), str(focused())):
+        return
+    shot('tv-2-settings')
+    key('KEYCODE_DPAD_CENTER')
+    found = False
+    for _ in range(20):
+        time.sleep(1)
+        found = any(re.fullmatch(r'Version \d+ installieren', t) for t in focused())
+        if found:
+            break
+    if not check('update offered and still focused', found, str(focused()), must=False):
+        return
+    shot('tv-3-found')
+    key('KEYCODE_DPAD_CENTER')
+    time.sleep(4)
+    shot('tv-4-download')
+    focus = ''
+    for _ in range(60):
+        time.sleep(2)
+        focus = ''.join(re.findall(r'mCurrentFocus=.*', sh('dumpsys', 'window')))
+        if 'packageinstaller' in focus:
+            break
+    time.sleep(2)
+    shot('tv-5-installer')
+    check('APK handed to the Android installer', 'packageinstaller' in focus, focus, must=False)
+    key('KEYCODE_BACK', 'KEYCODE_BACK')
+
+
 if __name__ == '__main__':
     if login():
         home()
         if resume_arrival():
             back_home()
+        app_update()
     check('app alive at the end', alive())
     finish()

@@ -41,6 +41,9 @@ jobs:
 
       - name: Build x86_64 release APK
         working-directory: app/android
+        # An old release number, so the drivers see the update prompt and can test the update.
+        env:
+          EXPO_PUBLIC_RELEASE: '001'
         run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
 
       - name: Check APK

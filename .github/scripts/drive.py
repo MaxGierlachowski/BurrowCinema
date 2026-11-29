@@ -172,6 +172,26 @@ def max_position(r, item):
     return max([e.get('PositionTicks') or 0 for e in reports(r, item)], default=0)
 
 
+def shot(name):
+    """Screenshot for the report; smoke.sh also prints the shots into the log."""
+    sh('screencap', '-p', '/sdcard/shot.png')
+    subprocess.run(['adb', 'pull', '/sdcard/shot.png', f'smoke-shot-{name}.png'], capture_output=True)
+
+
+def update_prompt(name=None):
+    """The smoke APK is built as an old release, so the app offers the newest GitHub release at start."""
+    if not wait_for('Update verfügbar', 15):
+        return check('update prompt at start', False, must=False)
+    check('update prompt at start', True)
+    if name:
+        shot(name)
+    later = next((n for n in nodes() if label(n).lower() == 'später'), None)
+    if later is not None:
+        tap(later)
+    time.sleep(1)
+    check('update prompt closed with Später', not find('Update verfügbar'))
+
+
 def check(name, ok, detail='', must=True):
     results.append((name, bool(ok), must))
     print(f"{'ok  ' if ok else ('FAIL' if must else 'WARN')} {name}{f' ({detail})' if detail else ''}", flush=True)
@@ -271,6 +291,7 @@ def play(item, name):
 
 
 def login_and_tabs():
+    update_prompt()
     for index, value in enumerate(['http://10.0.2.2:8096', 'max', 'secret']):
         fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
         tap(fields[index])

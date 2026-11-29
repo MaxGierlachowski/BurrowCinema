@@ -62,6 +62,12 @@ grep -E "FATAL|E AndroidRuntime|E ReactNativeJS|E ReactNative|SIGSEGV|SIGABRT" "
 crash=$(crashes "smoke-$MODE-logcat-driver.txt")
 [ -n "$crash" ] && { echo "$crash"; fail "crash while driving"; }
 
+# Screenshots from the driver, small and base64 encoded, so they can be read from the job log as well.
+for f in smoke-shot-*.png; do
+  [ -f "$f" ] || continue
+  ffmpeg -loglevel error -y -i "$f" -vf scale=1280:-2 -q:v 5 "${f%.png}.jpg" && echo "SHOT-BEGIN ${f%.png}" && base64 "${f%.png}.jpg" && echo "SHOT-END"
+done
+
 curl -s http://127.0.0.1:8096/__report > "smoke-$MODE-report.json"
 python3 "$SCRIPTS/check_report.py" "$MODE" "smoke-$MODE-report.json" || fail "report checks failed"
 exit $failed

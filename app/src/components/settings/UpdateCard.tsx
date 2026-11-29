@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { currentRelease, findUpdate, installUpdate, type AppRelease } from '@/lib/appUpdate'
 
-/** Shows the installed release and looks for a newer one on GitHub. */
+/** Shows the installed release and looks for a newer one on GitHub. One button, so TV focus stays on it. */
 export function UpdateCard() {
   const [checking, setChecking] = useState(false)
   const [update, setUpdate] = useState<AppRelease | null>(null)
@@ -30,15 +30,16 @@ export function UpdateCard() {
         {currentRelease ? `Installiert ist Version ${currentRelease}.` : 'Diese Version wurde ohne Release Nummer gebaut.'} Neue Versionen werden beim
         Start gesucht und direkt in der App installiert.
       </CardDescription>
-      {update ? (
-        <Button size="lg" icon={Download} className="self-start" onPress={() => installUpdate(update)}>
-          {`Version ${update.tag} installieren`}
-        </Button>
-      ) : (
-        <Button variant="secondary" size="lg" icon={RefreshCw} className="self-start" loading={checking} onPress={check}>
-          Nach Updates suchen
-        </Button>
-      )}
+      <Button
+        variant={update ? 'default' : 'secondary'}
+        size="lg"
+        icon={update ? Download : RefreshCw}
+        className="self-start"
+        loading={checking}
+        onPress={update ? () => installUpdate(update) : check}
+      >
+        {update ? `Version ${update.tag} installieren` : 'Nach Updates suchen'}
+      </Button>
     </Card>
   )
 }
