@@ -539,6 +539,33 @@ def settings():
     hide_keyboard()
     tap_text('Verbinden')
     check('TV code authorized', wait_report(lambda r: '482913' in r.get('authorizedCodes', []), 8))
+    app_update()
+
+
+def app_update():
+    """The smoke APK has no release number, so the newest GitHub release counts as an update (needs internet)."""
+    button = find_scrolling('Nach Updates suchen', 6)
+    if not check('settings card App Update', button is not None):
+        return
+    tap(button)
+    install = None
+    for _ in range(20):
+        time.sleep(1)
+        install = next((n for n in nodes() if re.fullmatch(r'Version \d+ installieren', label(n))), None)
+        if install is not None:
+            break
+    if not check('update found on GitHub', install is not None, must=False):
+        return
+    tap(install)
+    focus = ''
+    for _ in range(60):
+        time.sleep(2)
+        focus = ''.join(re.findall(r'mCurrentFocus=.*', sh('dumpsys', 'window')))
+        if 'packageinstaller' in focus:
+            break
+    # Either the install dialog or Android's question to allow installs from BurrowCinema.
+    check('APK downloaded and handed to the Android installer', 'packageinstaller' in focus, focus, must=False)
+    key('KEYCODE_BACK', 'KEYCODE_BACK')
 
 
 def audio_fallback():

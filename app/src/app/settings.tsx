@@ -1,4 +1,3 @@
-import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { CircleCheck, LogOut } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
@@ -13,6 +12,7 @@ import { PageHeader, Screen } from '@/components/Screen'
 import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { TvConnectCard } from '@/components/settings/TvConnectCard'
+import { UpdateCard } from '@/components/settings/UpdateCard'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
@@ -107,7 +107,6 @@ function JellyfinCard() {
 
 /** Opened from the gear in the library (phone) or the sidebar (TV), on the stack. */
 export default function Settings() {
-  const version = Constants.expoConfig?.version
   return (
     <Screen>
       {!isTV && <View className="h-12" />}
@@ -124,10 +123,10 @@ export default function Settings() {
               <DrawServerCard />
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
+              {Platform.OS === 'android' && <UpdateCard />}
               <Text className="px-1 text-xs text-muted-foreground">
                 API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.
               </Text>
-              {version && <Text className="px-1 text-xs text-muted-foreground">Version {version}</Text>}
             </View>
           </View>
         </ScrollView>

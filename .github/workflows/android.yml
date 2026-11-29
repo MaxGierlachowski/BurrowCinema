@@ -53,6 +53,9 @@ jobs:
 
       - name: Build release APK
         working-directory: app/android
+        # The release number goes into the JS bundle, so the app can compare it with the newest GitHub release.
+        env:
+          EXPO_PUBLIC_RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
         # Phones are arm64, but many TV boxes still run a 32 bit system, so armeabi-v7a is built too.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
@@ -95,5 +98,7 @@ jobs:
             3. In der App mit dem Jellyfin Account anmelden. Radarr, Sonarr und der Auslosung Server kommen automatisch aus dem Jellyfin Profil.
 
             Läuft auf Handys und Android TV (64 und 32 Bit ARM).
+
+            Ab Version 014 sucht die App selbst nach Updates (beim Start und unter Einstellungen, App Update) und installiert sie direkt.
 
             Auf dem TV: APK mit einer Downloader App oder per `adb install` installieren. BurrowCinema erscheint im TV Launcher. Anmeldung per Quick Connect: Code am TV anzeigen und in Jellyfin (Web, Quick Connect) oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden, bestätigen.

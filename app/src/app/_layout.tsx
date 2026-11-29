@@ -23,6 +23,7 @@ import { persistOptions, queryClient } from '@/lib/queryClient'
 import { isTV } from '@/lib/tv'
 // Auslosung: defines the background task at module level, registers it and opens tapped notifications.
 import { useDrawNotifications } from '@/lib/backgroundTask'
+import { useUpdateCheck } from '@/lib/appUpdate'
 
 SplashScreen.preventAutoHideAsync()
 // Phones stay upright (the player switches to landscape itself); TVs are never locked.
@@ -59,6 +60,7 @@ function RootNavigator() {
   })
   const ready = !session || !settings.isPending
   useDrawNotifications(ready && !!session && !isTV) // Auslosung notifications, not on TV
+  useUpdateCheck(ready)
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync()
