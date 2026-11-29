@@ -620,6 +620,7 @@ def library_requests():
 def settings():
     tap_text('Bibliothek', last=True)
     time.sleep(3)
+    scroll_top()  # the gear sits in the header, which the Dune step scrolled away
     check('settings gear on the library', tap_text('Einstellungen'))  # the gear's label
     time.sleep(4)
     check('settings card Wiedergabe', find_scrolling('Wiedergabe', 3) is not None)
