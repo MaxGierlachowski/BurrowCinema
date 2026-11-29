@@ -9,23 +9,24 @@ import { load, save } from '@shared/storage'
  * Updates come from the GitHub releases the Android workflow publishes: the app compares its own release
  * number with the newest one, downloads the APK and hands it to the Android installer.
  */
-const LATEST = 'https://api.github.com/repos/MaxGierlachowski/BurrowCinema/releases/latest'
+// The release page instead of the GitHub API: no rate limit, it redirects to /releases/tag/<newest>.
+const RELEASES = 'https://github.com/MaxGierlachowski/BurrowCinema/releases'
 const SKIPPED_KEY = 'bc.update.skipped'
 const GRANT_READ_URI_PERMISSION = 1
 
 /** Release this APK was built as (set by the workflow), undefined for builds without a release. */
 export const currentRelease = process.env.EXPO_PUBLIC_RELEASE || undefined
 
-export type AppRelease = { tag: string; apkUrl: string; size: number }
+export type AppRelease = { tag: string; apkUrl: string }
 
-/** The newest release, or null when it has no APK or this app is already on it. */
+/** The newest release, or null when this app is already on it. */
 export async function findUpdate(): Promise<AppRelease | null> {
-  const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' } })
+  const res = await fetch(`${RELEASES}/latest`, { method: 'HEAD' })
   if (!res.ok) throw new Error(`GitHub antwortet mit ${res.status}`)
-  const release = (await res.json()) as { tag_name: string; assets: { name: string; browser_download_url: string; size: number }[] }
-  const apk = release.assets.find((a) => a.name.endsWith('.apk'))
-  if (!apk || Number(release.tag_name) <= Number(currentRelease ?? 0)) return null
-  return { tag: release.tag_name, apkUrl: apk.browser_download_url, size: apk.size }
+  const tag = res.url.split('/tag/')[1]
+  if (!tag) throw new Error('Kein Release gefunden')
+  if (Number(tag) <= Number(currentRelease ?? 0)) return null
+  return { tag, apkUrl: `${RELEASES}/download/${tag}/BurrowCinema-${tag}.apk` }
 }
 
 let installing = false
@@ -40,8 +41,9 @@ export async function installUpdate(release: AppRelease) {
     if (file.exists) file.delete()
     const task = new DownloadTask(release.apkUrl, file)
     let shown = 0
-    task.addListener('progress', ({ bytesWritten }) => {
-      const percent = Math.floor((bytesWritten / release.size) * 100)
+    task.addListener('progress', ({ bytesWritten, totalBytes }) => {
+      if (totalBytes <= 0) return
+      const percent = Math.floor((bytesWritten / totalBytes) * 100)
       if (percent === shown) return
       shown = percent
       toast.loading(`Update ${release.tag} wird geladen ${percent} %`, { id: toastId })
