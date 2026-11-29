@@ -57,8 +57,11 @@ Danach kann Claude im Namen dieses Benutzers:
 * Ordner lesen und Titel hinzufügen
 * den Radarr/Sonarr Download Status abfragen
 * Titel suchen und anfragen
+* Auslosungen anlegen (aus der Bibliothek, auf Wunsch nur ein Genre oder nur ungesehene Titel, oder aus einem Ordner), Benutzer einladen, Start und Ende festlegen
+* Auslosungen vorzeitig starten, beenden oder löschen, wenn man sie angelegt hat
+* Auslosungen auswerten (Gewinner, Matches, Rangliste) und eine Statistik über alle Auslosungen abrufen
 
-Alles geschieht mit den Rechten des angemeldeten Jellyfin Benutzers.
+Alles geschieht mit den Rechten des angemeldeten Jellyfin Benutzers. Für Auslosungen gelten dieselben Regeln wie in der App: Man sieht nur die, an denen man teilnimmt, und die Stimmen bleiben verborgen, bis eine Auslosung vorbei ist.
 
 Technisch: OAuth 2.1 mit Discovery (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), dynamischer Client Registrierung, PKCE (S256), Access Tokens für eine Stunde und rotierenden Refresh Tokens für 90 Tage. Die Verbindung erscheint in Jellyfin unter **Geräte** als *BurrowCinema MCP* und lässt sich dort trennen.
 

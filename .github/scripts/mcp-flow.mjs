@@ -53,7 +53,7 @@ const rpc = async (method, params, token = tokens.access_token) => {
 const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
 ok(init.result?.serverInfo?.name === 'burrowcinema', `initialize (${JSON.stringify(init).slice(0, 120)})`)
 const list = await rpc('tools/list', {})
-ok(list.result?.tools?.length === 15, `tools/list: ${list.result?.tools?.map((t) => t.name).join(', ')}`)
+ok(list.result?.tools?.length === 23, `tools/list: ${list.result?.tools?.map((t) => t.name).join(', ')}`)
 const tool = async (name, args) => {
   const res = await rpc('tools/call', { name, arguments: args })
   const text = res.result?.content?.[0]?.text
@@ -87,5 +87,27 @@ const refreshed = await (await fetch(asm.token_endpoint, { method: 'POST', body:
 ok(refreshed.access_token && refreshed.refresh_token !== tokens.refresh_token, 'refresh rotates')
 const reuse = await fetch(asm.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })
 ok(reuse.status === 400, 'old refresh token no longer works')
-ok((await rpc('tools/list', {}, refreshed.access_token)).result?.tools?.length === 15, 'new access token works')
+ok((await rpc('tools/list', {}, refreshed.access_token)).result?.tools?.length === 23, 'new access token works')
 ok((await rpc('tools/list', {}, 'garbage')).error === 'invalid_token', 'bad token -> 401 invalid_token')
+
+// Auslosung through MCP; the vote goes through the normal app API (the mock's /Users/Me is Max).
+ok((await tool('list_users', {})).data?.includes('Diana'), 'list_users')
+const created = await tool('create_draw', { title: 'Sci Fi Abend', type: 'movie', genre: 'Science Fiction', invite: ['diana'], duration_hours: 2 })
+ok(created.data?.titles === 2 && created.data?.participants?.length === 2, `create_draw -> ${created.text?.slice(0, 160)}`)
+const drawId = created.data?.id
+const badInvite = await tool('create_draw', { title: 'x', invite: ['Nobody'] })
+ok(badInvite.error && /Unbekannte/.test(badInvite.text), 'create_draw rejects unknown users')
+ok((await tool('list_draws', {})).data?.some((d) => d.id === drawId && d.status === 'running'), 'list_draws shows it running')
+const running = await tool('draw_results', { id: drawId })
+ok(running.data?.progress && !running.data?.ranking, 'draw_results hides votes while running')
+const vote = await fetch(`${BASE}/api/draws/${drawId}/swipes/jellyfin:m0`, { method: 'PUT', headers: { Authorization: 'MediaBrowser Token="app"', 'Content-Type': 'application/json' }, body: JSON.stringify({ like: true }) })
+ok(vote.status === 204, 'vote through the app API')
+ok(!(await tool('end_draw', { id: drawId })).error, 'end_draw')
+const ended = await tool('draw_results', { id: drawId })
+ok(ended.data?.winner?.title === 'Dune', `draw_results winner -> ${ended.text?.slice(0, 160)}`)
+ok((await tool('draw_stats', {})).data?.top?.[0]?.title === 'Dune', 'draw_stats')
+const later = await tool('create_draw', { title: 'Später', starts_at: new Date(Date.now() + 3_600_000).toISOString(), duration_hours: 1 })
+ok(later.data?.status === 'scheduled', 'create a scheduled draw')
+ok((await tool('start_draw', { id: later.data?.id })).data?.status === 'running', 'start_draw')
+ok((await tool('delete_draw', { id: later.data?.id })).data?.deleted === true, 'delete_draw')
+ok((await tool('draw_results', { id: later.data?.id })).error, 'deleted draw is gone')

@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
+import { createDraw, deleteDraw, drawStats, endDraw, getDraw, knownJellyfinBase, listDraws, startDraw, type ItemInput } from './draws.ts'
 import { resourceMetadataUrl, revokeConnection, verifyAccessToken, type McpUser } from './oauth.ts'
 
 /**
@@ -117,6 +118,27 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
   }
 
   const readOnly = { readOnlyHint: true, openWorldHint: false }
+
+  /**
+   * Posters need the Jellyfin address the devices use, not the server's internal one:
+   * JELLYFIN_PUBLIC_URL, else what earlier folder entries or draws used.
+   */
+  const posterBase = (folders: Folder[] = []) => {
+    if (publicJellyfin) return publicJellyfin
+    const known = folders.flatMap((f) => f.items).find((i) => i.source === 'jellyfin' && i.poster?.includes('/Items/'))?.poster
+    return known ? known.slice(0, known.indexOf('/Items/')) : knownJellyfinBase()
+  }
+  /** Same shape as fromJellyfin in shared/folders.ts, used by folders and draws. */
+  const folderItem = (item: Item, poster: string | undefined): ItemInput => ({
+    key: `jellyfin:${item.Id}`,
+    source: 'jellyfin',
+    id: item.Id,
+    type: item.Type === 'Series' ? 'series' : 'movie',
+    title: item.Name,
+    year: item.ProductionYear,
+    rating: item.CommunityRating,
+    poster: item.ImageTags?.Primary && poster ? `${poster}/Items/${item.Id}/Images/Primary?maxWidth=400&quality=85` : undefined,
+  })
 
   // Every tool reports failures as a readable tool error. An expired Jellyfin login also ends this connection,
   // so the next request is answered with 401 and the client asks the user to log in again.
@@ -307,19 +329,7 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
       const [item] = (await call<Items>(`/Items?${query({ ids: id })}`)).Items
       if (!item || (item.Type !== 'Movie' && item.Type !== 'Series')) return fail('Nur Filme und Serien aus der Bibliothek können in Ordner.')
       const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
-      // Posters need the address the devices use; existing folder entries know it, else JELLYFIN_PUBLIC_URL.
-      const known = folders.flatMap((f) => f.items).find((i) => i.source === 'jellyfin' && i.poster?.includes('/Items/'))?.poster
-      const server = known ? known.slice(0, known.indexOf('/Items/')) : publicJellyfin
-      const entry = {
-        key: `jellyfin:${item.Id}`,
-        source: 'jellyfin',
-        id: item.Id,
-        type: item.Type === 'Series' ? 'series' : 'movie',
-        title: item.Name,
-        year: item.ProductionYear,
-        rating: item.CommunityRating,
-        poster: item.ImageTags?.Primary && server ? `${server}/Items/${item.Id}/Images/Primary?maxWidth=400&quality=85` : undefined,
-      }
+      const entry = folderItem(item, posterBase(folders))
       let folder = folders.find((f) => f.name.toLowerCase() === name.toLowerCase())
       if (!folder) {
         folder = { id: randomUUID(), name, items: [], createdAt: Date.now() }
@@ -415,6 +425,181 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
           : { ...raw, ...options, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { monitor: 'all', searchForMissingEpisodes: true } }
       await fetchArr(kind === 'radarr' ? '/movie' : '/series', { method: 'POST', body: JSON.stringify(body) })
       return result({ title: raw.title, requested: true, searching: true })
+    },
+  )
+
+  // Auslosung: the same rules as in the app (draws.ts): only participants see a draw, only its creator changes it,
+  // votes stay hidden until it ends.
+  const me = { id: user.id, name: user.name }
+  const iso = (ms: number) => new Date(ms).toISOString()
+  const writes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+
+  const users = async () => {
+    type JellyfinUser = { Id: string; Name: string }
+    // Older servers only allow admins to list everyone; then the users shown on the login screen.
+    const all = await call<JellyfinUser[]>('/Users').catch(() => call<JellyfinUser[]>('/Users/Public'))
+    return all.filter((u) => u.Id !== user.id)
+  }
+
+  register(
+    'list_users',
+    { title: 'Jellyfin Benutzer', description: 'Other Jellyfin users that can be invited to a draw.', inputSchema: {}, annotations: readOnly },
+    async () => result((await users()).map((u) => u.Name)),
+  )
+
+  register(
+    'list_draws',
+    {
+      title: 'Auslosungen',
+      description: 'The user\'s draws (Auslosungen: everyone swipes through titles, the matches win) with status, times and how far each participant got.',
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    async () =>
+      result(
+        listDraws(me).map((d) => ({
+          id: d.id,
+          title: d.title,
+          status: d.status,
+          source: d.sourceLabel,
+          type: d.itemType,
+          titles: d.itemCount,
+          startsAt: iso(d.startsAt),
+          endsAt: iso(d.endsAt),
+          owner: d.owner.name,
+          isOwner: d.isOwner,
+          participants: (d.participants as { name: string; swiped: number }[]).map((p) => `${p.name}: ${p.swiped}/${d.itemCount}`),
+        })),
+      ),
+  )
+
+  register(
+    'create_draw',
+    {
+      title: 'Auslosung anlegen',
+      description:
+        'Creates a draw from the library (optionally one genre and only unwatched titles) or from a folder, invites users by name (list_users) and sets when it runs. Without starts_at it starts now; without ends_at it runs duration_hours (default 24).',
+      inputSchema: {
+        title: z.string().min(1),
+        type: z.enum(['movie', 'series', 'both']).default('movie'),
+        source: z.enum(['library', 'folder']).default('library'),
+        folder: z.string().optional().describe('Folder name when source is folder'),
+        genre: z.string().optional().describe('Library only; see list_genres'),
+        unwatched_only: z.boolean().default(false).describe('Library only'),
+        invite: z.array(z.string()).default([]).describe('Jellyfin user names'),
+        starts_at: z.string().optional().describe('ISO date and time'),
+        ends_at: z.string().optional().describe('ISO date and time'),
+        duration_hours: z.number().min(0.25).max(24 * 30).optional(),
+      },
+      annotations: writes,
+    },
+    async (args) => {
+      const itemType = { movie: 'Movie', series: 'Series', both: 'Movie,Series' }[args.type]
+      const wanted = (type: string) => args.type === 'both' || type === args.type
+      let items: ItemInput[]
+      let sourceLabel: string
+      if (args.source === 'folder') {
+        const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
+        const folder = folders.find((f) => f.name.toLowerCase() === (args.folder ?? '').toLowerCase())
+        if (!folder) return fail(`Ordner nicht gefunden. Vorhanden: ${folders.map((f) => f.name).join(', ') || 'keine'}`)
+        items = folder.items.filter((i) => wanted(i.type))
+        sourceLabel = folder.name
+      } else {
+        const data = await call<Items>(
+          `/Items?${query({ IncludeItemTypes: itemType, Recursive: true, Genres: args.genre, Filters: args.unwatched_only ? 'IsUnplayed' : undefined, Fields: 'ProductionYear', Limit: 2000 })}`,
+        )
+        const poster = posterBase(await readPref<Folder[]>('burrowcinema', 'folders', []).catch(() => []))
+        items = data.Items.map((item) => folderItem(item, poster))
+        sourceLabel = ['Bibliothek', args.genre, args.unwatched_only ? 'ungesehen' : undefined].filter(Boolean).join(', ')
+      }
+      if (!items.length) return fail('Für diese Auswahl gibt es keine Titel.')
+
+      const people = args.invite.length ? await users() : []
+      const invitees = args.invite.map((name) => people.find((u) => u.Name.toLowerCase() === name.trim().toLowerCase()))
+      const unknown = args.invite.filter((_, i) => !invitees[i])
+      if (unknown.length) return fail(`Unbekannte Benutzer: ${unknown.join(', ')}. Vorhanden: ${people.map((u) => u.Name).join(', ')}`)
+
+      const startsAt = args.starts_at ? Date.parse(args.starts_at) : Date.now()
+      const endsAt = args.ends_at ? Date.parse(args.ends_at) : startsAt + (args.duration_hours ?? 24) * 3_600_000
+      if (Number.isNaN(startsAt) || Number.isNaN(endsAt)) return fail('Start oder Ende ist kein gültiges Datum (ISO, zum Beispiel 2026-12-01T20:00:00+01:00).')
+
+      const draw = createDraw(me, {
+        title: args.title,
+        itemType,
+        sourceLabel,
+        startsAt,
+        endsAt,
+        invitees: invitees.map((u) => ({ id: u!.Id, name: u!.Name })),
+        items,
+      })
+      return result({ id: draw.id, title: draw.title, status: draw.status, titles: draw.itemCount, source: sourceLabel, startsAt: iso(draw.startsAt), endsAt: iso(draw.endsAt), participants: (draw.participants as { name: string }[]).map((p) => p.name) })
+    },
+  )
+
+  register(
+    'start_draw',
+    { title: 'Auslosung starten', description: 'Starts a scheduled draw now (creator only).', inputSchema: { id: z.string() }, annotations: { ...writes, idempotentHint: true } },
+    async ({ id }) => {
+      const draw = startDraw(id, me)
+      return result({ id: draw.id, title: draw.title, status: draw.status, endsAt: iso(draw.endsAt) })
+    },
+  )
+
+  register(
+    'end_draw',
+    { title: 'Auslosung beenden', description: 'Ends a draw early (creator only); afterwards draw_results shows the votes.', inputSchema: { id: z.string() }, annotations: { ...writes, idempotentHint: true } },
+    async ({ id }) => {
+      endDraw(id, me)
+      return result({ id, status: 'ended' })
+    },
+  )
+
+  register(
+    'delete_draw',
+    { title: 'Auslosung löschen', description: 'Deletes a draw with all votes (creator only). Cannot be undone.', inputSchema: { id: z.string() }, annotations: { ...writes, destructiveHint: true, idempotentHint: true } },
+    async ({ id }) => {
+      deleteDraw(id, me)
+      return result({ id, deleted: true })
+    },
+  )
+
+  register(
+    'draw_results',
+    {
+      title: 'Auslosung auswerten',
+      description:
+        'Analysis of one draw. Ended: every title ranked by likes, matches (liked by everyone who voted on it) and the winner. Running: only progress, votes stay hidden like in the app.',
+      inputSchema: { id: z.string() },
+      annotations: readOnly,
+    },
+    async ({ id }) => {
+      const draw = getDraw(id, me)
+      const participants = draw.participants as { name: string; swiped: number }[]
+      const base = { id: draw.id, title: draw.title, status: draw.status, source: draw.sourceLabel, titles: draw.itemCount, startsAt: iso(draw.startsAt), endsAt: iso(draw.endsAt) }
+      const progress = participants.map((p) => ({ name: p.name, swiped: p.swiped, of: draw.itemCount }))
+      if (!draw.results) return result({ ...base, progress, mySwipes: Object.keys(draw.mySwipes).length, note: 'Stimmen sind sichtbar, sobald die Auslosung vorbei ist.' })
+
+      const byKey = new Map(draw.items.map((i) => [i.key, i]))
+      const ranked = draw.results
+        .map((r) => ({ title: byKey.get(r.key)?.title ?? r.key, id: byKey.get(r.key)?.id, year: byKey.get(r.key)?.year, likes: r.likes, votes: r.votes, match: r.votes > 1 && r.likes === r.votes }))
+        .sort((a, b) => b.likes - a.likes || b.likes / b.votes - a.likes / a.votes)
+      return result({ ...base, progress, winner: ranked[0]?.likes ? ranked[0] : undefined, matches: ranked.filter((r) => r.match), ranking: ranked.slice(0, 30), withoutVotes: draw.itemCount - ranked.length })
+    },
+  )
+
+  register(
+    'draw_stats',
+    {
+      title: 'Auslosung Statistik',
+      description: 'Over all finished draws of the user: which titles were liked most, how often they came up and their like rate.',
+      inputSchema: { limit: z.number().int().min(1).max(100).default(20) },
+      annotations: readOnly,
+    },
+    async ({ limit }) => {
+      const rows = drawStats(me)
+        .map((r) => ({ title: r.title, id: r.id, year: r.year ?? undefined, inLibrary: r.source === 'jellyfin', likes: r.likes, votes: r.votes, likeRate: Math.round((r.likes / r.votes) * 100), draws: r.draws }))
+        .sort((a, b) => b.likes - a.likes || b.likeRate - a.likeRate)
+      return result({ finishedDrawTitles: rows.length, top: rows.slice(0, limit) })
     },
   )
 
