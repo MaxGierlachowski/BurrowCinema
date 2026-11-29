@@ -62,7 +62,7 @@ export default function ExternalDetail() {
       status={<ArrStatusCard kind={source} id={id} />}
       actions={
         <>
-          <RequestButton item={item} />
+          <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />
           <AddToFolder item={folderItem} variant="secondary" />
           {item.imdbId && (
             <Button asChild size="lg" variant="secondary">

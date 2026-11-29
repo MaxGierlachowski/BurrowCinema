@@ -98,6 +98,15 @@ ok(switched.data?.qualityProfile === 'HD-1080p' && switched.data.previousProfile
 const mock = await (await fetch('http://127.0.0.1:8096/__report')).json()
 ok(mock.radarrProfiles.at(-1) === 2 && mock.radarrCommands.some((c) => c.name === 'MoviesSearch' && c.movieIds?.includes(7)), 'Radarr got the new profile and a search')
 
+// One season of a series: Sonarr monitors season 2 next to season 1 and searches only that season.
+const season = await tool('request_title', { id: '371980', type: 'series', season: 2 })
+ok(season.data?.season === 2 && season.data.searching, `request_title season 2 -> ${season.text?.slice(0, 120)}`)
+const sonarr = await (await fetch('http://127.0.0.1:8096/__report')).json()
+ok(JSON.stringify(sonarr.sonarrSeasons.at(-1)) === '[1,2]', `Sonarr monitors seasons 1 and 2 (${JSON.stringify(sonarr.sonarrSeasons)})`)
+ok(sonarr.sonarrCommands.some((c) => c.name === 'SeasonSearch' && c.seriesId === 1 && c.seasonNumber === 2), 'Sonarr searches season 2')
+const noSeason = await tool('request_title', { id: '371980', type: 'series', season: 9 })
+ok(noSeason.error && /1, 2/.test(noSeason.text), 'unknown season lists the known ones')
+
 const refreshed = await (await fetch(asm.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })).json()
 ok(refreshed.access_token && refreshed.refresh_token !== tokens.refresh_token, 'refresh rotates')
 const reuse = await fetch(asm.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { useParams } from 'react-router'
 import { AddToFolder } from '@/components/AddToFolder'
+import { ArrStatusCard } from '@/components/ArrStatus'
 import { BurrowMark } from '@/components/BurrowMark'
 import { DetailLayout, DetailSkeleton, Row } from '@/components/DetailLayout'
 import { EmptyState } from '@/components/EmptyState'
@@ -9,6 +10,9 @@ import { Poster } from '@/components/PosterCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { RatingCard, SeasonRating } from '@/components/Rating'
+import { RequestButton } from '@/components/RequestButton'
+import { getArrSettings, type ArrKind } from '@shared/arr'
+import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
 import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
 import { fromJellyfin } from '@shared/folders'
@@ -16,13 +20,24 @@ import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/for
 import { getItem, getSeasons, imageUrl, personImageUrl, posterUrl, webUrl, type BaseItem } from '@shared/jellyfin'
 import { shouldAskRating } from '@shared/ratings'
 
+/** Radarr movie (TMDB id) or Sonarr series (TVDB id) behind a Jellyfin title, when that one is set up. */
+function arrRef(item: BaseItem): { kind: ArrKind; id: string } | undefined {
+  const kind: ArrKind | undefined = item.Type === 'Movie' ? 'radarr' : item.Type === 'Series' ? 'sonarr' : undefined
+  const id = kind && item.ProviderIds?.[kind === 'radarr' ? 'Tmdb' : 'Tvdb']
+  return kind && id && getArrSettings()[kind] ? { kind, id } : undefined
+}
+
+/** Seasons in Jellyfin, plus the ones Sonarr knows that are not downloaded yet, so they can be requested. */
 function Seasons({ series }: { series: BaseItem }) {
   const session = useSession()
   const { data: seasons = [] } = useQuery({ queryKey: ['seasons', series.Id], queryFn: () => getSeasons(session, series.Id) })
-  if (!seasons.length) return null
+  const tvdbId = arrRef(series)?.id
+  const have = new Set(seasons.map((s) => s.IndexNumber))
+  const missing = useSonarrSeasons(tvdbId).filter((s) => !have.has(s.seasonNumber))
+  if (!seasons.length && !missing.length) return null
 
   return (
-    <Row title={plural(seasons.length, 'Staffel', 'Staffeln')}>
+    <Row title={plural(seasons.length + missing.length, 'Staffel', 'Staffeln')}>
       {seasons.map((season) => (
         <div key={season.Id} className="w-28 shrink-0 snap-start sm:w-32">
           <div className="aspect-[2/3] overflow-hidden rounded-lg bg-muted ring-1 ring-white/5">
@@ -36,6 +51,26 @@ function Seasons({ series }: { series: BaseItem }) {
             <SeasonRating season={season} />
           </div>
         </div>
+      ))}
+      {missing.map((season) => (
+        <RequestButton
+          key={`sonarr-${season.seasonNumber}`}
+          kind="sonarr"
+          id={tvdbId!}
+          title={series.Name}
+          season={season.seasonNumber}
+          trigger={
+            <button className="w-28 shrink-0 snap-start text-left sm:w-32" aria-label={`Staffel ${season.seasonNumber} anfragen`}>
+              <div className="aspect-[2/3] overflow-hidden rounded-lg bg-muted opacity-50 ring-1 ring-white/5">
+                <Poster src={posterUrl(session, series, 300)} title={`Staffel ${season.seasonNumber}`} />
+              </div>
+              <p className="mt-1.5 truncate text-sm font-medium">Staffel {season.seasonNumber}</p>
+              <p className={season.status.active ? 'truncate text-xs text-primary' : 'truncate text-xs text-muted-foreground'}>
+                {season.status.label}
+              </p>
+            </button>
+          }
+        />
       ))}
     </Row>
   )
@@ -74,6 +109,7 @@ export default function ItemDetail() {
   const inFolders = folders.filter((f) => f.items.some((i) => i.key === folderItem.key))
   const director = item.People?.find((p) => p.Type === 'Director')?.Name
   const isSeries = item.Type === 'Series'
+  const arr = arrRef(item)
 
   return (
     <DetailLayout
@@ -99,10 +135,16 @@ export default function ItemDetail() {
           ))}
         </>
       }
-      status={item.Type === 'Movie' && shouldAskRating(item) ? <RatingCard item={item} /> : undefined}
+      status={
+        <>
+          {arr && <ArrStatusCard kind={arr.kind} id={arr.id} inLibrary />}
+          {item.Type === 'Movie' && shouldAskRating(item) && <RatingCard item={item} />}
+        </>
+      }
       actions={
         <>
           <AddToFolder item={folderItem} />
+          {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
           <Button asChild size="lg" variant="secondary">
             <a href={webUrl(session, item.Id)} target="_blank" rel="noreferrer">
               <ExternalLink /> In Jellyfin öffnen

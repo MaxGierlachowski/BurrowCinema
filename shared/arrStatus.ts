@@ -1,4 +1,4 @@
-import { ARR_LABEL, arrFetch, requireConfig, type ArrKind } from './arr'
+import { ARR_LABEL, arrFetch, requireConfig, type ArrKind, type ArrSeason } from './arr'
 
 /**
  * What Radarr or Sonarr is doing with a title, mirrored from their API:
@@ -39,9 +39,13 @@ export type ArrStatus = {
   profileId?: number
 }
 
+/** A finished search stays interesting for a while: Radarr/Sonarr need a moment until the grab shows in the queue. */
+const RECENT_MS = 2 * 60_000
+
 export type QueueRecord = {
   movieId?: number
   seriesId?: number
+  seasonNumber?: number
   title?: string
   size?: number
   sizeleft?: number
@@ -52,9 +56,10 @@ export type QueueRecord = {
   statusMessages?: { title?: string; messages?: string[] }[]
   errorMessage?: string
 }
-type Command = { name: string; status: string; body?: { movieIds?: number[]; seriesId?: number } }
+type Command = { name: string; status: string; ended?: string; message?: string; body?: { movieIds?: number[]; seriesId?: number; seasonNumber?: number } }
 
-export type ArrActivity = { queue: QueueRecord[]; commands: Command[] }
+/** Running commands, plus searches that finished in the last two minutes. */
+export type ArrActivity = { queue: QueueRecord[]; commands: Command[]; recent: Command[] }
 
 export type ArrEntry = {
   id: number
@@ -70,7 +75,8 @@ export async function getArrActivity(kind: ArrKind): Promise<ArrActivity> {
   const config = requireConfig(kind)
   const queuePath = kind === 'radarr' ? '/queue/details?includeMovie=false' : '/queue/details?includeSeries=false&includeEpisode=false'
   const [queue, commands] = await Promise.all([arrFetch<QueueRecord[]>(config, queuePath), arrFetch<Command[]>(config, '/command')])
-  return { queue, commands: commands.filter((c) => c.status === 'queued' || c.status === 'started') }
+  const recent = commands.filter((c) => c.status === 'completed' && Date.now() - Date.parse(c.ended ?? '') < RECENT_MS)
+  return { queue, commands: commands.filter((c) => c.status === 'queued' || c.status === 'started'), recent }
 }
 
 /** The title in Radarr (TMDB id) or Sonarr (TVDB id), or null when it was never added. */
@@ -82,11 +88,15 @@ export async function getArrEntry(kind: ArrKind, externalId: string): Promise<Ar
 
 const SERIES_SEARCHES = new Set(['SeriesSearch', 'SeasonSearch', 'MissingEpisodeSearch'])
 
-function searching(kind: ArrKind, commands: Command[], id: number) {
-  return commands.some((c) =>
-    kind === 'radarr' ? c.name === 'MoviesSearch' && !!c.body?.movieIds?.includes(id) : SERIES_SEARCHES.has(c.name) && c.body?.seriesId === id,
-  )
-}
+const searchFor = (kind: ArrKind, c: Command, id: number) =>
+  kind === 'radarr' ? c.name === 'MoviesSearch' && !!c.body?.movieIds?.includes(id) : SERIES_SEARCHES.has(c.name) && c.body?.seriesId === id
+
+/** Radarr and Sonarr end a search with "… search completed. 1 reports downloaded." */
+const grabbedCount = (c: Command) => Number(/(\d+) reports? downloaded/.exec(c.message ?? '')?.[1] ?? 0)
+
+/** A search that just sent a release to the download client, which is not in the queue yet. */
+export const justGrabbed = (kind: ArrKind, activity: ArrActivity, id?: number) =>
+  activity.recent.some((c) => grabbedCount(c) > 0 && (id === undefined || searchFor(kind, c, id)))
 
 /** Download client and import state of one queue entry. */
 function recordPhase(r: QueueRecord): ArrPhase {
@@ -189,7 +199,12 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
 
   const records = activity.queue.filter((r) => (kind === 'radarr' ? r.movieId : r.seriesId) === entry.id)
   if (records.length) return queueStatus(kind, records)
-  if (searching(kind, activity.commands, entry.id)) return { phase: 'searching', label: LABEL.searching!, detail: `${label} sucht nach Releases`, active: true }
+  if (activity.commands.some((c) => searchFor(kind, c, entry.id))) {
+    return { phase: 'searching', label: LABEL.searching!, detail: `${label} sucht nach Releases`, active: true }
+  }
+  if (justGrabbed(kind, activity, entry.id)) {
+    return { phase: 'queued', label: 'Release gefunden', detail: 'Der Download startet gleich', active: true }
+  }
 
   if (kind === 'sonarr') {
     const have = entry.statistics?.episodeFileCount ?? 0
@@ -205,4 +220,21 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
     return { phase: 'unreleased', label: LABEL.unreleased!, detail: `${label} lädt, sobald er erscheint`, active: false }
   }
   return { phase: 'missing', label: LABEL.missing!, detail: `${label} sucht regelmäßig weiter`, active: false }
+}
+
+/** Short state of one Sonarr season for the season cards, live from the queue and running searches. */
+export function seasonStatus(season: ArrSeason, seriesId: number | undefined, activity?: ArrActivity): { label: string; active: boolean } {
+  if (seriesId !== undefined && activity) {
+    const records = activity.queue.filter((r) => r.seriesId === seriesId && r.seasonNumber === season.seasonNumber)
+    if (records.length) return { label: queueStatus('sonarr', records).label, active: true }
+    const forSeason = (c: Command) => c.body?.seriesId === seriesId && (c.body.seasonNumber ?? season.seasonNumber) === season.seasonNumber
+    if (activity.commands.some((c) => SERIES_SEARCHES.has(c.name) && forSeason(c))) return { label: LABEL.searching!, active: true }
+    if (activity.recent.some((c) => grabbedCount(c) > 0 && forSeason(c))) return { label: 'Release gefunden', active: true }
+  }
+  const have = season.statistics?.episodeFileCount ?? 0
+  const total = season.statistics?.totalEpisodeCount ?? 0
+  if (total > 0 && have >= total) return { label: 'Geladen', active: false }
+  if (have > 0) return { label: `${have} von ${total} Folgen`, active: false }
+  if (!season.monitored) return { label: 'Nicht angefragt', active: false }
+  return { label: season.statistics && !season.statistics.episodeCount ? LABEL.unreleased! : LABEL.missing!, active: false }
 }

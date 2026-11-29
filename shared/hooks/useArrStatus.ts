@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
-import { getArrSettings, type ArrKind } from '../arr'
-import { arrStatus, getArrActivity, getArrEntry, type ArrActivity } from '../arrStatus'
+import { getArrSettings, getSonarrSeasons, type ArrKind } from '../arr'
+import { arrStatus, getArrActivity, getArrEntry, justGrabbed, seasonStatus, type ArrActivity } from '../arrStatus'
 
 const ACTIVE_MS = 5_000
 const IDLE_MS = 30_000
 
 const SEARCHES = new Set(['MoviesSearch', 'SeriesSearch', 'SeasonSearch', 'MissingEpisodeSearch'])
-const isBusy = (a?: ArrActivity) => !!a && (a.queue.length > 0 || a.commands.some((c) => SEARCHES.has(c.name)))
+// A grab that is not in the queue yet counts too, so the download shows up within seconds.
+const isBusy = (kind: ArrKind, a?: ArrActivity) =>
+  !!a && (a.queue.length > 0 || a.commands.some((c) => SEARCHES.has(c.name)) || justGrabbed(kind, a))
 
 /** Queue and commands of one instance, shared by every title on screen. Polls every 5 s while something runs. */
 export function useArrActivity(kind: ArrKind, enabled = true) {
@@ -16,7 +18,7 @@ export function useArrActivity(kind: ArrKind, enabled = true) {
     queryFn: () => getArrActivity(kind),
     enabled: enabled && !!getArrSettings()[kind],
     staleTime: ACTIVE_MS / 2,
-    refetchInterval: (query) => (isBusy(query.state.data) ? ACTIVE_MS : IDLE_MS),
+    refetchInterval: (query) => (isBusy(kind, query.state.data) ? ACTIVE_MS : IDLE_MS),
   })
 }
 
@@ -59,5 +61,24 @@ export function useRefreshArrStatus() {
   return (kind: ArrKind, externalId: string) => {
     void queryClient.invalidateQueries({ queryKey: ['arr-entry', kind, externalId] })
     void queryClient.invalidateQueries({ queryKey: ['arr-activity', kind] })
+    if (kind === 'sonarr') void queryClient.invalidateQueries({ queryKey: ['sonarr-seasons', externalId] })
   }
+}
+
+/** All Sonarr seasons of a series (TVDB id) with their live state, for requesting seasons that are not downloaded. */
+export function useSonarrSeasons(tvdbId: string | undefined) {
+  const configured = !!tvdbId && !!getArrSettings().sonarr
+  const activity = useArrActivity('sonarr', configured)
+  const seasons = useQuery({
+    queryKey: ['sonarr-seasons', tvdbId],
+    queryFn: () => getSonarrSeasons(tvdbId!),
+    enabled: configured,
+    staleTime: ACTIVE_MS,
+    refetchInterval: IDLE_MS,
+  })
+  return useMemo(
+    () =>
+      seasons.data?.seasons.map((season) => ({ ...season, status: seasonStatus(season, seasons.data.entryId, activity.data) })) ?? [],
+    [seasons.data, activity.data],
+  )
 }

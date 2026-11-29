@@ -560,6 +560,63 @@ def downloads_tab():
         check('downloads history shows the grab', wait_for('Gefunden, Download gestartet', 8))
 
 
+def library_requests():
+    """Titles in Jellyfin keep the request button: Dune switches its Radarr profile, Severance requests season 2."""
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    scroll_top()
+    node = find_scrolling('Dune')
+    if not check('Dune found in the library', node is not None):
+        return
+    tap(node)
+    time.sleep(4)
+    button = find_scrolling('Profil ändern', 3)
+    if check('Dune in Jellyfin offers Profil ändern', button is not None):
+        tap(button)
+        if check('Dune profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
+            tap_text('HD-1080p')
+            time.sleep(0.5)
+            tap_text('Profil ändern und suchen')
+            searched = lambda r: any(c.get('name') == 'MoviesSearch' and 8 in c.get('movieIds', []) for c in r.get('radarrCommands', []))
+            check('Radarr searches Dune again', wait_report(searched, 8))
+            # Right after the search Radarr grabbed a release that is not in the queue yet: no stale "Noch nicht gefunden".
+            scroll_top()
+            check('Dune shows Release gefunden after the search', wait_for('Release gefunden', 15), str(texts()[:20]))
+    to_tabs()
+
+    tap_text('Suche', last=True)
+    time.sleep(3)
+    if find('Suche löschen'):
+        tap_text('Suche löschen')
+        time.sleep(1)
+    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    if not fields:
+        return check('search field for Severance', False)
+    tap(fields[0])
+    time.sleep(0.5)
+    sh('input', 'text', 'Severance')
+    time.sleep(4)
+    hide_keyboard()
+    time.sleep(1)
+    node = next((n for n in find('Severance') if n.get('class') != 'android.widget.EditText'), None)
+    if not check('Severance found for the season request', node is not None):
+        return
+    tap(node)
+    time.sleep(4)
+    card = find_scrolling('Staffel 2', 4)
+    if not check('Severance shows season 2 from Sonarr', card is not None):
+        return
+    check('season 2 is marked Nicht angefragt', 'Nicht angefragt' in texts())
+    tap(card)
+    if not check('season sheet offers Staffel anfragen', wait_for('Staffel anfragen', 8)):
+        return
+    tap_text('Staffel anfragen')
+    season = lambda r: any(c.get('name') == 'SeasonSearch' and c.get('seasonNumber') == 2 for c in r.get('sonarrCommands', []))
+    check('Sonarr searches season 2', wait_report(season, 8))
+    check('season 2 shows Release gefunden', wait_for('Release gefunden', 15), str(texts()[:20]))
+    to_tabs()
+
+
 def settings():
     tap_text('Bibliothek', last=True)
     time.sleep(3)
@@ -631,6 +688,7 @@ if __name__ == '__main__':
     to_tabs()
     arr_status()
     downloads_tab()
+    library_requests()
     settings()
     if not dune_ok:
         audio_fallback()

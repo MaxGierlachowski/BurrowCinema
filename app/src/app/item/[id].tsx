@@ -3,9 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { ChevronLeft, ChevronRight, ExternalLink, Film, ListVideo, Play } from 'lucide-react-native'
 import { useState } from 'react'
 import { Linking, View } from 'react-native'
+import { getArrSettings, type ArrKind } from '@shared/arr'
 import { fromJellyfin } from '@shared/folders'
 import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
+import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
 import { useFolders } from '@shared/hooks/useFolders'
 import {
   backdropUrl,
@@ -27,12 +29,14 @@ import { shouldAskRating } from '@shared/ratings'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
+import { ArrStatusCard } from '@/components/media/ArrStatus'
 import { DetailLayout, DetailMessage, DetailSkeleton, Row } from '@/components/media/DetailLayout'
 import { nextEpisodeOf } from '@/components/media/EpisodeList'
 import { FavoriteButton } from '@/components/media/FavoriteButton'
 import { episodeCode, PersonCard, Thumb } from '@/components/media/MediaCard'
 import { PlayActions } from '@/components/media/PlayActions'
 import { RatingCard, StarsBadge } from '@/components/media/Rating'
+import { RequestButton } from '@/components/media/RequestButton'
 import { VersionPicker } from '@/components/media/VersionPicker'
 import { WatchedButton } from '@/components/media/WatchedButton'
 import { Poster, PosterCard } from '@/components/PosterCard'
@@ -44,34 +48,93 @@ import { qk } from '@/lib/queryKeys'
 import { itemHref, playHref, seasonHref } from '@/lib/routes'
 import { Focusable, isTV } from '@/lib/tv'
 
-function Seasons({ series }: { series: BaseItem }) {
-  const session = useSession()
-  const { data: seasons = [] } = useQuery({ queryKey: qk.seasons(series.Id), queryFn: () => getSeasons(session, series.Id) })
-  if (!seasons.length) return null
+/** Radarr movie (TMDB id) or Sonarr series (TVDB id) behind a Jellyfin title, when that one is set up. */
+function arrRef(item: BaseItem): { kind: ArrKind; id: string } | undefined {
+  const kind: ArrKind | undefined = item.Type === 'Movie' ? 'radarr' : item.Type === 'Series' ? 'sonarr' : undefined
+  const id = kind && item.ProviderIds?.[kind === 'radarr' ? 'Tmdb' : 'Tvdb']
+  return kind && id && getArrSettings()[kind] ? { kind, id } : undefined
+}
 
+/** A Sonarr season that is not in Jellyfin yet: shows its state and requests it on press. */
+function MissingSeason({
+  series,
+  tvdbId,
+  season,
+}: {
+  series: BaseItem
+  tvdbId: string
+  season: ReturnType<typeof useSonarrSeasons>[number]
+}) {
+  const session = useSession()
+  const name = `Staffel ${season.seasonNumber}`
   return (
-    <Row
-      title={plural(seasons.length, 'Staffel', 'Staffeln')}
-      data={seasons}
-      itemWidth={112}
-      keyExtractor={(season) => season.Id}
-      renderItem={(season) => (
-        <Focusable accessibilityLabel={season.Name} onPress={() => router.push(seasonHref(season.Id, series.Id))} className="rounded-lg">
-          <View className="aspect-[2/3] overflow-hidden rounded-lg border border-white/5 bg-muted">
-            <Poster src={posterUrl(session, season, 300) ?? posterUrl(session, series, 300)} title={season.Name} />
+    <RequestButton
+      kind="sonarr"
+      id={tvdbId}
+      title={series.Name}
+      season={season.seasonNumber}
+      trigger={(open) => (
+        <Focusable accessibilityLabel={`${name} anfragen`} onPress={open} className="rounded-lg">
+          <View className="aspect-[2/3] overflow-hidden rounded-lg border border-white/5 bg-muted opacity-50">
+            <Poster src={posterUrl(session, series, 300)} title={name} />
           </View>
           <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
-            {season.Name}
+            {name}
           </Text>
-          <View className="flex-row items-center gap-2">
-            {season.ChildCount !== undefined && (
-              <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
-            )}
-            <StarsBadge item={season} />
-          </View>
+          <Text className={season.status.active ? 'text-xs text-primary' : 'text-xs text-muted-foreground'} numberOfLines={1}>
+            {season.status.label}
+          </Text>
         </Focusable>
       )}
     />
+  )
+}
+
+type SeasonEntry = { number: number; season?: BaseItem; missing?: ReturnType<typeof useSonarrSeasons>[number] }
+
+/** Seasons in Jellyfin, plus the ones Sonarr knows that are not downloaded yet, so they can be requested. */
+function Seasons({ series }: { series: BaseItem }) {
+  const session = useSession()
+  const { data: seasons = [] } = useQuery({ queryKey: qk.seasons(series.Id), queryFn: () => getSeasons(session, series.Id) })
+  const tvdbId = arrRef(series)?.id
+  const sonarr = useSonarrSeasons(tvdbId)
+  const have = new Set(seasons.map((s) => s.IndexNumber))
+  const entries: SeasonEntry[] = [
+    ...seasons.map((season) => ({ number: season.IndexNumber ?? 0, season })),
+    ...sonarr.filter((s) => !have.has(s.seasonNumber)).map((missing) => ({ number: missing.seasonNumber, missing })),
+  ].sort((a, b) => a.number - b.number)
+  if (!entries.length) return null
+
+  return (
+    <Row
+      title={plural(entries.length, 'Staffel', 'Staffeln')}
+      data={entries}
+      itemWidth={112}
+      keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
+      renderItem={({ season, missing }) =>
+        missing ? <MissingSeason series={series} tvdbId={tvdbId!} season={missing} /> : <JellyfinSeason series={series} season={season!} />
+      }
+    />
+  )
+}
+
+function JellyfinSeason({ series, season }: { series: BaseItem; season: BaseItem }) {
+  const session = useSession()
+  return (
+    <Focusable accessibilityLabel={season.Name} onPress={() => router.push(seasonHref(season.Id, series.Id))} className="rounded-lg">
+      <View className="aspect-[2/3] overflow-hidden rounded-lg border border-white/5 bg-muted">
+        <Poster src={posterUrl(session, season, 300) ?? posterUrl(session, series, 300)} title={season.Name} />
+      </View>
+      <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
+        {season.Name}
+      </Text>
+      <View className="flex-row items-center gap-2">
+        {season.ChildCount !== undefined && (
+          <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
+        )}
+        <StarsBadge item={season} />
+      </View>
+    </Focusable>
   )
 }
 
@@ -227,6 +290,7 @@ function ItemDetail({ id }: { id: string }) {
   const isEpisode = item.Type === 'Episode'
   const trailer = item.RemoteTrailers?.[0]?.Url
   const seriesBackdrop = item.SeriesId ? imageUrl(session, item.SeriesId, 'Backdrop', 1600) : undefined
+  const arr = arrRef(item)
 
   return (
     <DetailLayout
@@ -269,7 +333,12 @@ function ItemDetail({ id }: { id: string }) {
           ))}
         </>
       }
-      status={item.Type === 'Movie' && shouldAskRating(item) ? <RatingCard item={item} /> : undefined}
+      status={
+        <>
+          {arr && <ArrStatusCard kind={arr.kind} id={arr.id} inLibrary />}
+          {item.Type === 'Movie' && shouldAskRating(item) && <RatingCard item={item} />}
+        </>
+      }
       actions={
         <>
           {isSeries ? (
@@ -283,6 +352,7 @@ function ItemDetail({ id }: { id: string }) {
           <WatchedButton item={item} />
           <FavoriteButton item={item} />
           {!isEpisode && <AddToFolder item={folderItem} variant="secondary" />}
+          {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
           {!!trailer && (
             <Button size="lg" variant="secondary" icon={Film} onPress={() => Linking.openURL(trailer)}>
               Trailer

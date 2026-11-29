@@ -16,10 +16,12 @@ const movies = ['Dune', 'Arrival', 'Her', 'Drive', 'Sicario', 'Whiplash'].map((N
 }))
 // Dune and Arrival are also science fiction, for the genre filter.
 movies[0].Genres = movies[1].Genres = ['Drama', 'Science Fiction']
+// Dune is also in Radarr (downloaded), so its detail offers a profile switch.
+movies[0].ProviderIds = { Tmdb: '438631' }
 movies[0].Trickplay = { 'ms-m0': { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 6, Interval: 10000 } } }
 movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }]
 
-const series = { Id: 's0', Name: 'Severance', Type: 'Series', ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z' }
+const series = { Id: 's0', Name: 'Severance', Type: 'Series', ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
 const season = { Id: 's0-1', Name: 'Staffel 1', Type: 'Season', IndexNumber: 1, SeriesId: 's0', SeriesName: 'Severance', ChildCount: 3 }
 const episodes = ['Gute Nachrichten', 'Halbe Loop', 'Im Takt'].map((Name, i) => ({
   Id: `e${i + 1}`, Name, Type: 'Episode', MediaType: 'Video', IndexNumber: i + 1, ParentIndexNumber: 1, Overview: `Folge ${i + 1} der Testserie`,
@@ -39,18 +41,64 @@ const positions = { m1: 20 * TICKS }
 const ratings = {}
 const played = new Set(['e1'])
 const favorites = new Set()
-// Radarr is set up in the user's profile and points at the small Radarr below (same server, /radarr).
+// Radarr and Sonarr are set up in the user's profile and point at the small ones below (same server, /radarr and /sonarr).
+const RADARR_URL = process.env.MOCK_RADARR_URL ?? 'http://10.0.2.2:8096/radarr'
 const prefs = {
   '/DisplayPreferences/burrowcinema-settings': {
     // 10.0.2.2 is the host as seen from the Android emulator; the server test runs on the host itself.
-    settings: JSON.stringify({ arr: { radarr: { url: process.env.MOCK_RADARR_URL ?? 'http://10.0.2.2:8096/radarr', apiKey: 'test' } } }),
+    settings: JSON.stringify({ arr: { radarr: { url: RADARR_URL, apiKey: 'test' }, sonarr: { url: RADARR_URL.replace('/radarr', '/sonarr'), apiKey: 'test' } } }),
   },
 }
 
 // Interstellar is in Radarr and downloading: 42 % of 4 GB, five minutes left.
 const GB = 1024 ** 3
 const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, qualityProfileId: 1, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
+const dune = { id: 8, title: 'Dune', year: 2010, tmdbId: 438631, qualityProfileId: 1, monitored: true, hasFile: true, isAvailable: true, genres: ['Drama'], images: [] }
 const qualityProfiles = [{ id: 1, name: 'Ultra-HD' }, { id: 2, name: 'HD-1080p' }]
+
+/** POSTed searches come back from GET /command as just finished, with one release grabbed, like the real ones. */
+function finished(command, what) {
+  return { name: command.name, status: 'completed', ended: new Date().toISOString(), message: `${what} search completed. 1 reports downloaded.`, body: command }
+}
+const radarrDone = []
+const sonarrDone = []
+
+// Severance in Sonarr: season 1 downloaded, season 2 known but not requested.
+const severance = {
+  id: 1, title: 'Severance', year: 2022, tvdbId: 371980, qualityProfileId: 1, monitored: true, images: [],
+  seasons: [
+    { seasonNumber: 0, monitored: false, statistics: { episodeFileCount: 0, episodeCount: 0, totalEpisodeCount: 0 } },
+    { seasonNumber: 1, monitored: true, statistics: { episodeFileCount: 3, episodeCount: 3, totalEpisodeCount: 3 } },
+    { seasonNumber: 2, monitored: false, statistics: { episodeFileCount: 0, episodeCount: 0, totalEpisodeCount: 10 } },
+  ],
+  statistics: { episodeFileCount: 3, episodeCount: 3 },
+}
+
+function sonarr(res, p, q, m, body) {
+  const api = p.replace(/^\/sonarr\/api\/v3/, '')
+  if (api === '/system/status') return json(res, { version: '4.0.0' })
+  if (api === '/qualityprofile') return json(res, qualityProfiles)
+  if (api === '/rootfolder') return json(res, [{ id: 1, path: '/tv' }])
+  if (api === '/series') return json(res, q.tvdbid === undefined || q.tvdbid === '371980' ? [severance] : [])
+  if (api === '/series/lookup') return json(res, (q.term ?? '').includes('371980') ? [severance] : [])
+  if (api === '/series/1' && m === 'PUT') {
+    const update = JSON.parse(body)
+    Object.assign(severance, { qualityProfileId: update.qualityProfileId, seasons: update.seasons })
+    report.sonarrSeasons.push(update.seasons.filter((s) => s.monitored).map((s) => s.seasonNumber))
+    return json(res, severance)
+  }
+  if (api === '/series/1') return json(res, severance)
+  if (api === '/command' && m === 'POST') {
+    const command = JSON.parse(body)
+    report.sonarrCommands.push(command)
+    sonarrDone.push(finished(command, 'Season'))
+    return json(res, { id: 1, status: 'queued' })
+  }
+  if (api === '/command') return json(res, sonarrDone)
+  if (api === '/queue/details' || api === '/calendar') return json(res, [])
+  if (api === '/history' || api === '/wanted/missing') return json(res, { records: [] })
+  return notFound(res)
+}
 const interstellarQueue = {
   movieId: 7,
   title: 'Interstellar.2014.1080p.BluRay',
@@ -67,20 +115,28 @@ function radarr(res, p, q, m, body) {
   const api = p.replace(/^\/radarr\/api\/v3/, '')
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/movies' }])
+  if (api === '/movie/8' && m === 'PUT') {
+    Object.assign(dune, { qualityProfileId: JSON.parse(body).qualityProfileId })
+    report.radarrProfiles.push(dune.qualityProfileId)
+    return json(res, dune)
+  }
+  if (api === '/movie/8') return json(res, dune)
   if (api === '/movie/7' && m === 'PUT') {
     Object.assign(interstellar, { qualityProfileId: JSON.parse(body).qualityProfileId })
     report.radarrProfiles.push(interstellar.qualityProfileId)
     return json(res, interstellar)
   }
   if (api === '/command' && m === 'POST') {
-    report.radarrCommands.push(JSON.parse(body))
+    const command = JSON.parse(body)
+    report.radarrCommands.push(command)
+    radarrDone.push(finished(command, 'Movie'))
     return json(res, { id: 1, status: 'queued' })
   }
   if (api === '/system/status') return json(res, { version: '5.0.0' })
   if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
   // Like the real Radarr: the lookup by TMDB id has no library id, even for movies that are added.
   if (api === '/movie/lookup/tmdb') return json(res, { ...interstellar, id: 0 })
-  if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : [])
+  if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : q.tmdbid === '438631' ? [dune] : [])
   if (api === '/movie/7') return json(res, interstellar)
   if (api === '/queue/details') return json(res, [q.includemovie === 'true' ? { ...interstellarQueue, id: 1, movie: interstellar } : interstellarQueue])
   if (api === '/history') {
@@ -88,14 +144,14 @@ function radarr(res, p, q, m, body) {
     return json(res, { records: [grabbed] })
   }
   if (api === '/wanted/missing') return json(res, { records: [] })
-  if (api === '/command') return json(res, [])
+  if (api === '/command') return json(res, radarrDone)
   return notFound(res)
 }
 let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], sonarrSeasons: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 
@@ -221,6 +277,7 @@ function handle(req, res, body) {
 
   if (p === '/__report') return json(res, report)
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
+  if (p.startsWith('/sonarr/')) return sonarr(res, p, q, m, body)
   if (p === '/System/Info/Public') return json(res, { ServerName: 'Mock', Version: '10.11.5', Id: 'mock', StartupWizardCompleted: true })
   if (p === '/Users/AuthenticateByName') {
     const { Username, Pw } = JSON.parse(body || '{}')

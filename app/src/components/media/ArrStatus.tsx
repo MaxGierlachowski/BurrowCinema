@@ -66,10 +66,14 @@ function ProgressBar({ value }: { value: number }) {
   )
 }
 
-/** Detail page card: what Radarr/Sonarr does right now, live, with "Jetzt suchen" where that helps. */
-export function ArrStatusCard({ kind, id }: { kind: ArrKind; id: string }) {
+/**
+ * Detail page card: what Radarr/Sonarr does right now, live, with "Jetzt suchen" where that helps.
+ * For titles already in Jellyfin only while something happens (a replacement downloads) or went wrong.
+ */
+export function ArrStatusCard({ kind, id, inLibrary = false }: { kind: ArrKind; id: string; inLibrary?: boolean }) {
   const status = useArrStatus(kind, id)
   if (!status || status.phase === 'none') return null
+  if (inLibrary && !status.active && !isProblem(status.phase)) return null
   return <StatusCard kind={kind} id={id} status={status} />
 }
 

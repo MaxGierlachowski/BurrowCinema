@@ -22,6 +22,12 @@ export type ArrItem = {
   inArr: boolean
 }
 
+export type ArrSeason = {
+  seasonNumber: number
+  monitored: boolean
+  statistics?: { episodeFileCount?: number; episodeCount?: number; totalEpisodeCount?: number }
+}
+
 type ArrImage = { coverType: string; remoteUrl?: string }
 type ArrRating = { value?: number }
 type ArrRaw = {
@@ -34,7 +40,8 @@ type ArrRaw = {
   ratings?: ArrRating & { tmdb?: ArrRating; imdb?: ArrRating }
   runtime?: number
   network?: string
-  seasons?: { seasonNumber: number }[]
+  seasons?: ArrSeason[]
+  qualityProfileId?: number
   imdbId?: string
   tmdbId?: number
   tvdbId?: number
@@ -136,7 +143,6 @@ export async function getRequestOptions(kind: ArrKind) {
   return { profiles, folders }
 }
 
-/** Adds the title to Radarr/Sonarr, monitored, and starts the search right away. */
 /** Puts a title that is already in Radarr/Sonarr on another quality profile, monitored, and searches again. */
 async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, qualityProfileId: number) {
   const path = `${kind === 'radarr' ? '/movie' : '/series'}/${entryId}`
@@ -166,4 +172,31 @@ export async function requestArr(kind: ArrKind, id: string, options: RequestOpti
           addOptions: { monitor: 'all', searchForMissingEpisodes: true },
         }
   await arrFetch(config, kind === 'radarr' ? '/movie' : '/series', { method: 'POST', body: JSON.stringify(body) })
+}
+
+/** Sonarr's seasons of a series (TVDB id), from the library entry once it is added. Specials are left out. */
+export async function getSonarrSeasons(tvdbId: string) {
+  const raw = await lookup(requireConfig('sonarr'), 'sonarr', tvdbId)
+  return { entryId: raw.id, seasons: (raw.seasons ?? []).filter((s) => s.seasonNumber > 0) }
+}
+
+/**
+ * Requests one season: it gets monitored and searched, the series moves to the chosen profile.
+ * A series that is not in Sonarr yet is added with only this season monitored.
+ */
+export async function requestSeason(tvdbId: string, seasonNumber: number, options: RequestOptions) {
+  const config = requireConfig('sonarr')
+  const raw = await lookup(config, 'sonarr', tvdbId)
+  const seasons = (raw.seasons ?? []).map((s) => ({ ...s, monitored: s.seasonNumber === seasonNumber || (!!raw.id && s.monitored) }))
+  let seriesId = raw.id
+  if (seriesId) {
+    const entry = await arrFetch<Record<string, unknown>>(config, `/series/${seriesId}`)
+    const body = { ...entry, seasons, qualityProfileId: options.qualityProfileId, monitored: true }
+    await arrFetch(config, `/series/${seriesId}`, { method: 'PUT', body: JSON.stringify(body) })
+  } else {
+    // Without addOptions.monitor Sonarr follows the season flags above.
+    const body = { ...raw, ...options, seasons, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { searchForMissingEpisodes: false } }
+    seriesId = (await arrFetch<{ id: number }>(config, '/series', { method: 'POST', body: JSON.stringify(body) })).id
+  }
+  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'SeasonSearch', seriesId, seasonNumber }) })
 }

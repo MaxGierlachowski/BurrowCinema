@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, Loader2, SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ARR_LABEL, getRequestOptions, requestArr, type ArrItem, type RequestOptions } from '@shared/arr'
+import { ARR_LABEL, getRequestOptions, requestArr, requestSeason, type ArrKind, type RequestOptions } from '@shared/arr'
 import { useArrStatus, useRefreshArrStatus } from '@shared/hooks/useArrStatus'
 import { getSettings, updateSettings } from '@shared/userSettings'
 import { cn } from '@/lib/utils'
@@ -40,14 +40,29 @@ function OptionList({ title, options, value, onChange }: { title: string; option
 
 const formatSpace = (bytes?: number) => (bytes ? `${(bytes / 1024 ** 4).toFixed(1)} TB frei` : undefined)
 
-export function RequestButton({ item }: { item: ArrItem }) {
-  const kind = item.source
+type Props = {
+  kind: ArrKind
+  /** TMDB id (Radarr) or TVDB id (Sonarr). */
+  id: string
+  title: string
+  /** Guess until Radarr/Sonarr answered, e.g. from the search results. */
+  inArr?: boolean
+  /** Request only this season of a series. */
+  season?: number
+  /** Own trigger instead of the button, e.g. a season card. */
+  trigger?: ReactNode
+}
+
+/**
+ * Request a title, or switch the quality profile when it is already in Radarr/Sonarr (nothing found, or a
+ * downloaded title that should be replaced in another quality). With a season only that season is requested.
+ */
+export function RequestButton({ kind, id, title, inArr, season, trigger }: Props) {
   const label = ARR_LABEL[kind]
   const queryClient = useQueryClient()
   const refreshStatus = useRefreshArrStatus()
-  // Already in Radarr/Sonarr (e.g. nothing found with that profile): the same drawer switches the profile.
-  const change = item.inArr
-  const status = useArrStatus(kind, item.id, change)
+  const status = useArrStatus(kind, id)
+  const change = status ? status.phase !== 'none' : !!inArr
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
@@ -67,22 +82,32 @@ export function RequestButton({ item }: { item: ArrItem }) {
     mutationFn: () => {
       const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath }
       updateSettings({ lastRequest: { ...getSettings().lastRequest, [kind]: chosen } }).catch(() => undefined)
-      return requestArr(kind, item.id, chosen)
+      return season === undefined ? requestArr(kind, id, chosen) : requestSeason(id, season, chosen)
     },
     onSuccess: () => {
-      toast.success(change ? `${label} sucht ${item.title} jetzt mit ${profileName}` : `${item.title} wurde in ${label} angefragt`)
+      const what = season === undefined ? title : `Staffel ${season} von ${title}`
+      toast.success(change ? `${label} sucht ${what} jetzt mit ${profileName}` : `${what} wurde in ${label} angefragt`)
       setOpen(false)
-      queryClient.invalidateQueries({ queryKey: ['arr-item', kind, item.id] })
+      queryClient.invalidateQueries({ queryKey: ['arr-item', kind, id] })
       queryClient.invalidateQueries({ queryKey: ['arr-search', kind] })
-      refreshStatus(kind, item.id)
+      refreshStatus(kind, id)
     },
     onError: (err) => toast.error(`${label}: ${err.message}`),
   })
 
+  const sheetTitle =
+    season !== undefined ? `Staffel ${season} anfragen` : change ? 'Qualitätsprofil ändern' : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
+  const description =
+    season !== undefined
+      ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
+      : change
+        ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
+        : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
+
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        {change ? (
+        {trigger ?? (change ? (
           <Button size="lg" variant="secondary">
             <SlidersHorizontal /> Profil ändern
           </Button>
@@ -90,17 +115,13 @@ export function RequestButton({ item }: { item: ArrItem }) {
           <Button size="lg">
             <Download /> Anfragen
           </Button>
-        )}
+        ))}
       </DrawerTrigger>
       <DrawerContent>
         <div className="mx-auto w-full max-w-md pb-[env(safe-area-inset-bottom)]">
           <DrawerHeader>
-            <DrawerTitle>{change ? 'Qualitätsprofil ändern' : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`}</DrawerTitle>
-            <DrawerDescription>
-              {change
-                ? `${item.title} bekommt das gewählte Profil und ${label} sucht sofort erneut.`
-                : `${item.title} wird in ${label} hinzugefügt und sofort gesucht.`}
-            </DrawerDescription>
+            <DrawerTitle>{sheetTitle}</DrawerTitle>
+            <DrawerDescription>{description}</DrawerDescription>
           </DrawerHeader>
 
           <div className="max-h-[50vh] space-y-5 overflow-y-auto px-4">
@@ -131,8 +152,8 @@ export function RequestButton({ item }: { item: ArrItem }) {
               disabled={!profileId || (!change && !folderPath) || request.isPending}
               onClick={() => request.mutate()}
             >
-              {request.isPending ? <Loader2 className="animate-spin" /> : change ? <SlidersHorizontal /> : <Download />}
-              {change ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
+              {request.isPending ? <Loader2 className="animate-spin" /> : change && season === undefined ? <SlidersHorizontal /> : <Download />}
+              {season !== undefined ? 'Staffel anfragen' : change ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
             </Button>
           </div>
         </div>
