@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Download, Loader2 } from 'lucide-react'
+import { Check, Download, Loader2, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ARR_LABEL, getRequestOptions, requestArr, type ArrItem, type RequestOptions } from '@shared/arr'
-import { useRefreshArrStatus } from '@shared/hooks/useArrStatus'
+import { useArrStatus, useRefreshArrStatus } from '@shared/hooks/useArrStatus'
 import { getSettings, updateSettings } from '@shared/userSettings'
 import { cn } from '@/lib/utils'
 
@@ -45,6 +45,9 @@ export function RequestButton({ item }: { item: ArrItem }) {
   const label = ARR_LABEL[kind]
   const queryClient = useQueryClient()
   const refreshStatus = useRefreshArrStatus()
+  // Already in Radarr/Sonarr (e.g. nothing found with that profile): the same drawer switches the profile.
+  const change = item.inArr
+  const status = useArrStatus(kind, item.id, change)
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
@@ -55,7 +58,9 @@ export function RequestButton({ item }: { item: ArrItem }) {
 
   // Preselect what was used last time, otherwise the first entry.
   const last: Partial<RequestOptions> = getSettings().lastRequest?.[kind] ?? {}
-  const profileId = profile ?? String((profiles.find((p) => p.id === last.qualityProfileId) ?? profiles[0])?.id ?? '')
+  const preferred = change ? status?.profileId : last.qualityProfileId
+  const profileId = profile ?? String((profiles.find((p) => p.id === preferred) ?? profiles[0])?.id ?? '')
+  const profileName = profiles.find((p) => String(p.id) === profileId)?.name
   const folderPath = folder ?? (folders.find((f) => f.path === last.rootFolderPath) ?? folders[0])?.path ?? ''
 
   const request = useMutation({
@@ -65,7 +70,7 @@ export function RequestButton({ item }: { item: ArrItem }) {
       return requestArr(kind, item.id, chosen)
     },
     onSuccess: () => {
-      toast.success(`${item.title} wurde in ${label} angefragt`)
+      toast.success(change ? `${label} sucht ${item.title} jetzt mit ${profileName}` : `${item.title} wurde in ${label} angefragt`)
       setOpen(false)
       queryClient.invalidateQueries({ queryKey: ['arr-item', kind, item.id] })
       queryClient.invalidateQueries({ queryKey: ['arr-search', kind] })
@@ -74,22 +79,27 @@ export function RequestButton({ item }: { item: ArrItem }) {
     onError: (err) => toast.error(`${label}: ${err.message}`),
   })
 
-  // Already in Radarr/Sonarr: the status card above the actions shows what happens with it.
-  if (item.inArr) return null
-
   return (
     <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
-        <Button size="lg">
-          <Download /> Anfragen
-        </Button>
+        {change ? (
+          <Button size="lg" variant="secondary">
+            <SlidersHorizontal /> Profil ändern
+          </Button>
+        ) : (
+          <Button size="lg">
+            <Download /> Anfragen
+          </Button>
+        )}
       </DrawerTrigger>
       <DrawerContent>
         <div className="mx-auto w-full max-w-md pb-[env(safe-area-inset-bottom)]">
           <DrawerHeader>
-            <DrawerTitle>{kind === 'radarr' ? 'Film' : 'Serie'} anfragen</DrawerTitle>
+            <DrawerTitle>{change ? 'Qualitätsprofil ändern' : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`}</DrawerTitle>
             <DrawerDescription>
-              {item.title} wird in {label} hinzugefügt und sofort gesucht.
+              {change
+                ? `${item.title} bekommt das gewählte Profil und ${label} sucht sofort erneut.`
+                : `${item.title} wird in ${label} hinzugefügt und sofort gesucht.`}
             </DrawerDescription>
           </DrawerHeader>
 
@@ -104,7 +114,7 @@ export function RequestButton({ item }: { item: ArrItem }) {
                 options={profiles.map((p) => ({ value: String(p.id), label: p.name }))}
               />
             )}
-            {folders.length > 1 && (
+            {!change && folders.length > 1 && (
               <OptionList
                 title="Speicherort"
                 value={folderPath}
@@ -118,11 +128,11 @@ export function RequestButton({ item }: { item: ArrItem }) {
             <Button
               size="lg"
               className="w-full"
-              disabled={!profileId || !folderPath || request.isPending}
+              disabled={!profileId || (!change && !folderPath) || request.isPending}
               onClick={() => request.mutate()}
             >
-              {request.isPending ? <Loader2 className="animate-spin" /> : <Download />}
-              Jetzt anfragen
+              {request.isPending ? <Loader2 className="animate-spin" /> : change ? <SlidersHorizontal /> : <Download />}
+              {change ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
             </Button>
           </div>
         </div>

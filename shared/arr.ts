@@ -133,9 +133,23 @@ export async function getRequestOptions(kind: ArrKind) {
 }
 
 /** Adds the title to Radarr/Sonarr, monitored, and starts the search right away. */
+/** Puts a title that is already in Radarr/Sonarr on another quality profile, monitored, and searches again. */
+async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, qualityProfileId: number) {
+  const path = `${kind === 'radarr' ? '/movie' : '/series'}/${entryId}`
+  const entry = await arrFetch<Record<string, unknown>>(config, path)
+  await arrFetch(config, path, { method: 'PUT', body: JSON.stringify({ ...entry, qualityProfileId, monitored: true }) })
+  const search = kind === 'radarr' ? { name: 'MoviesSearch', movieIds: [entryId] } : { name: 'SeriesSearch', seriesId: entryId }
+  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify(search) })
+}
+
+/**
+ * Adds the title to Radarr/Sonarr, monitored, and starts the search right away. A title that is already there
+ * (for example added with a profile that found nothing) switches to the chosen profile and is searched again.
+ */
 export async function requestArr(kind: ArrKind, id: string, options: RequestOptions) {
   const config = requireConfig(kind)
   const raw = await lookup(config, kind, id)
+  if (raw.id) return changeProfile(config, kind, raw.id, options.qualityProfileId)
   const body =
     kind === 'radarr'
       ? { ...raw, ...options, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }

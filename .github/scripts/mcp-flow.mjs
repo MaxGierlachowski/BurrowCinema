@@ -88,6 +88,16 @@ const again = await tool('add_to_folder', { folder: 'filmabend', id: '157336', s
 ok(again.data?.added === false && again.data.titles === 2, 'adding the same title again keeps one entry')
 ok((await tool('list_folders', {})).data?.[0]?.titles?.some((t) => t.title === 'Interstellar' && !t.inLibrary), 'list_folders shows the wish list entry')
 
+// Already in Radarr with a profile that found nothing: switch the profile and search again.
+const existing = await tool('request_title', { id: '157336', type: 'movie' })
+ok(existing.data?.alreadyRequested === true && existing.data.qualityProfile === 'Ultra-HD', `request_title on an existing title -> ${existing.text?.slice(0, 120)}`)
+const wrongProfile = await tool('request_title', { id: '157336', type: 'movie', quality_profile: 'SD' })
+ok(wrongProfile.error && /HD-1080p/.test(wrongProfile.text), 'unknown profile lists the available ones')
+const switched = await tool('request_title', { id: '157336', type: 'movie', quality_profile: 'hd-1080p' })
+ok(switched.data?.qualityProfile === 'HD-1080p' && switched.data.previousProfile === 'Ultra-HD' && switched.data.searching, `profile switched -> ${switched.text?.slice(0, 120)}`)
+const mock = await (await fetch('http://127.0.0.1:8096/__report')).json()
+ok(mock.radarrProfiles.at(-1) === 2 && mock.radarrCommands.some((c) => c.name === 'MoviesSearch' && c.movieIds?.includes(7)), 'Radarr got the new profile and a search')
+
 const refreshed = await (await fetch(asm.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })).json()
 ok(refreshed.access_token && refreshed.refresh_token !== tokens.refresh_token, 'refresh rotates')
 const reuse = await fetch(asm.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })

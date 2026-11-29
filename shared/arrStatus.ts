@@ -35,6 +35,8 @@ export type ArrStatus = {
   active: boolean
   /** Radarr/Sonarr id of the title, for "Jetzt suchen". */
   entryId?: number
+  /** Quality profile it is on, for "Profil ändern". */
+  profileId?: number
 }
 
 export type QueueRecord = {
@@ -57,6 +59,7 @@ export type ArrActivity = { queue: QueueRecord[]; commands: Command[] }
 export type ArrEntry = {
   id: number
   monitored: boolean
+  qualityProfileId?: number
   hasFile?: boolean
   isAvailable?: boolean
   statistics?: { episodeFileCount?: number; episodeCount?: number }
@@ -178,7 +181,7 @@ export function searchArrNow(kind: ArrKind, entryId: number) {
 
 export function arrStatus(kind: ArrKind, entry: ArrEntry | null, activity: ArrActivity): ArrStatus {
   if (!entry) return { phase: 'none', label: `Noch nicht in ${ARR_LABEL[kind]}`, active: false }
-  return { ...entryStatus(kind, entry, activity), entryId: entry.id }
+  return { ...entryStatus(kind, entry, activity), entryId: entry.id, profileId: entry.qualityProfileId }
 }
 
 function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): ArrStatus {

@@ -428,11 +428,16 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
     'request_title',
     {
       title: 'Titel anfragen',
-      description: 'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in BurrowCinema. Uses the quality profile and folder chosen last time in the app.',
-      inputSchema: { id: z.string().describe('TMDB id (movie) or TVDB id (series) from search_requestable'), type: z.enum(['movie', 'series']) },
+      description:
+        'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in BurrowCinema. quality_profile is a profile name; without it the one chosen last in the app is used. A title that is already there (e.g. nothing found with its profile) switches to the given quality_profile and is searched again.',
+      inputSchema: {
+        id: z.string().describe('TMDB id (movie) or TVDB id (series) from search_requestable'),
+        type: z.enum(['movie', 'series']),
+        quality_profile: z.string().optional().describe('Profile name, e.g. "HD-1080p"'),
+      },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    async ({ id, type }) => {
+    async ({ id, type, quality_profile }) => {
       const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr'
       const { fetchArr, settings } = await arr(kind)
       const raw =
@@ -440,11 +445,27 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
           ? await fetchArr<Record<string, unknown>>(`/movie/lookup/tmdb?tmdbId=${encodeURIComponent(id)}`)
           : (await fetchArr<Record<string, unknown>[]>(`/series/lookup?term=tvdb:${encodeURIComponent(id)}`))[0]
       if (!raw) return fail('Titel nicht gefunden')
-      if (raw.id) return result({ title: raw.title, alreadyRequested: true })
+
+      const profiles = await fetchArr<{ id: number; name: string }[]>('/qualityprofile')
+      const named = quality_profile ? profiles.find((p) => p.name.toLowerCase() === quality_profile.trim().toLowerCase()) : undefined
+      if (quality_profile && !named) return fail(`Profil nicht gefunden. Vorhanden: ${profiles.map((p) => p.name).join(', ')}`)
+      const search = (entryId: number) =>
+        fetchArr('/command', { method: 'POST', body: JSON.stringify(kind === 'radarr' ? { name: 'MoviesSearch', movieIds: [entryId] } : { name: 'SeriesSearch', seriesId: entryId }) })
+
+      if (raw.id) {
+        const path = `${kind === 'radarr' ? '/movie' : '/series'}/${raw.id}`
+        const entry = await fetchArr<Record<string, unknown>>(path)
+        const current = profiles.find((p) => p.id === entry.qualityProfileId)?.name
+        if (!named) return result({ title: raw.title, alreadyRequested: true, qualityProfile: current, hint: 'Mit quality_profile lässt sich das Profil wechseln und neu suchen.', profiles: profiles.map((p) => p.name) })
+        await fetchArr(path, { method: 'PUT', body: JSON.stringify({ ...entry, qualityProfileId: named.id, monitored: true }) })
+        await search(Number(raw.id))
+        return result({ title: raw.title, qualityProfile: named.name, previousProfile: current, searching: true })
+      }
+
       const last = settings.lastRequest?.[kind]
-      const [profiles, folders] = await Promise.all([fetchArr<{ id: number }[]>('/qualityprofile'), fetchArr<{ path: string }[]>('/rootfolder')])
+      const folders = await fetchArr<{ path: string }[]>('/rootfolder')
       const options = {
-        qualityProfileId: profiles.find((p) => p.id === last?.qualityProfileId)?.id ?? profiles[0]?.id,
+        qualityProfileId: named?.id ?? profiles.find((p) => p.id === last?.qualityProfileId)?.id ?? profiles[0]?.id,
         rootFolderPath: folders.find((f) => f.path === last?.rootFolderPath)?.path ?? folders[0]?.path,
       }
       if (!options.qualityProfileId || !options.rootFolderPath) return fail(`${kind} hat kein Qualitätsprofil oder keinen Speicherort.`)
@@ -453,7 +474,7 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
           ? { ...raw, ...options, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
           : { ...raw, ...options, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { monitor: 'all', searchForMissingEpisodes: true } }
       await fetchArr(kind === 'radarr' ? '/movie' : '/series', { method: 'POST', body: JSON.stringify(body) })
-      return result({ title: raw.title, requested: true, searching: true })
+      return result({ title: raw.title, requested: true, qualityProfile: profiles.find((p) => p.id === options.qualityProfileId)?.name, searching: true })
     },
   )
 

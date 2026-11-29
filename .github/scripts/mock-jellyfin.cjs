@@ -49,7 +49,8 @@ const prefs = {
 
 // Interstellar is in Radarr and downloading: 42 % of 4 GB, five minutes left.
 const GB = 1024 ** 3
-const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
+const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, qualityProfileId: 1, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
+const qualityProfiles = [{ id: 1, name: 'Ultra-HD' }, { id: 2, name: 'HD-1080p' }]
 const interstellarQueue = {
   movieId: 7,
   title: 'Interstellar.2014.1080p.BluRay',
@@ -61,9 +62,20 @@ const interstellarQueue = {
   trackedDownloadState: 'downloading',
 }
 
-function radarr(res, p, q) {
+function radarr(res, p, q, m, body) {
   report.radarrRequests.push(p)
   const api = p.replace(/^\/radarr\/api\/v3/, '')
+  if (api === '/qualityprofile') return json(res, qualityProfiles)
+  if (api === '/rootfolder') return json(res, [{ id: 1, path: '/movies' }])
+  if (api === '/movie/7' && m === 'PUT') {
+    Object.assign(interstellar, { qualityProfileId: JSON.parse(body).qualityProfileId })
+    report.radarrProfiles.push(interstellar.qualityProfileId)
+    return json(res, interstellar)
+  }
+  if (api === '/command' && m === 'POST') {
+    report.radarrCommands.push(JSON.parse(body))
+    return json(res, { id: 1, status: 'queued' })
+  }
   if (api === '/system/status') return json(res, { version: '5.0.0' })
   if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
   if (api === '/movie/lookup/tmdb') return json(res, interstellar)
@@ -82,7 +94,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 
@@ -207,7 +219,7 @@ function handle(req, res, body) {
   let match
 
   if (p === '/__report') return json(res, report)
-  if (p.startsWith('/radarr/')) return radarr(res, p, q)
+  if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
   if (p === '/System/Info/Public') return json(res, { ServerName: 'Mock', Version: '10.11.5', Id: 'mock', StartupWizardCompleted: true })
   if (p === '/Users/AuthenticateByName') {
     const { Username, Pw } = JSON.parse(body || '{}')
