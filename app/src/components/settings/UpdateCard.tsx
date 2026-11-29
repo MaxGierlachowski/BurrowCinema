@@ -5,12 +5,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { currentRelease, findUpdate, installUpdate, type AppRelease } from '@/lib/appUpdate'
 
-/** Shows the installed release and looks for a newer one on GitHub. One button, so TV focus stays on it. */
+/**
+ * Shows the installed release and looks for a newer one on GitHub.
+ * One button that is never disabled, so the TV focus stays on it while searching.
+ */
 export function UpdateCard() {
   const [checking, setChecking] = useState(false)
   const [update, setUpdate] = useState<AppRelease | null>(null)
 
   const check = async () => {
+    if (checking) return
     setChecking(true)
     try {
       const found = await findUpdate()
@@ -35,10 +39,9 @@ export function UpdateCard() {
         size="lg"
         icon={update ? Download : RefreshCw}
         className="self-start"
-        loading={checking}
         onPress={update ? () => installUpdate(update) : check}
       >
-        {update ? `Version ${update.tag} installieren` : 'Nach Updates suchen'}
+        {update ? `Version ${update.tag} installieren` : checking ? 'Suche läuft' : 'Nach Updates suchen'}
       </Button>
     </Card>
   )
