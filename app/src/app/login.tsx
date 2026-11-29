@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label'
 import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { haptic } from '@/lib/haptics'
+import { isTV } from '@/lib/tv'
+import { cn } from '@/lib/utils'
 
 export default function Login() {
   const { signIn } = useAuth()
@@ -23,7 +25,8 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [quickConnect, setQuickConnect] = useState(false)
+  // A TV that knows its server starts with the QR code: scan it with the phone and done.
+  const [quickConnect, setQuickConnect] = useState(() => isTV && features.quickConnect && !!server)
   const [showPassword, setShowPassword] = useState(false)
   const usernameRef = useRef<InputRef>(null)
   const passwordRef = useRef<InputRef>(null)
@@ -56,7 +59,7 @@ export default function Login() {
       />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
         <ScrollView contentContainerClassName="flex-grow justify-center px-4 py-16" keyboardShouldPersistTaps="handled">
-          <View className="mx-auto w-full max-w-sm gap-14">
+          <View className={cn('mx-auto w-full gap-14', quickConnect && isTV ? 'max-w-2xl' : 'max-w-sm')}>
             <View className="items-center">
               <Logo />
             </View>

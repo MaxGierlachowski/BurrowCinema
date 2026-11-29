@@ -2,16 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import type { Session } from '@shared/jellyfin'
 import { initiateQuickConnect, isQuickConnectAuthorized, loginWithQuickConnect, quickConnectEnabled } from '@shared/quickConnect'
+import { normalizeUrl } from '@shared/storage'
 import { colors } from '@shared/theme'
+import { QrCode } from '@/components/login/QrCode'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
-import { useBackHandler } from '@/lib/tv'
+import { isTV, useBackHandler } from '@/lib/tv'
 
 const POLL_MS = 1000
 const CODE_LIFETIME_MS = 10 * 60_000
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Jellyfin web's Quick Connect page takes the code from the address, so a scan only needs "Autorisieren". */
+const quickConnectLink = (server: string, code: string) => `${normalizeUrl(server)}/web/#/quickconnect?code=${code}`
 
 export function errorText(err: unknown) {
   return err instanceof TypeError ? 'Server nicht erreichbar. Stimmt die Adresse?' : (err as Error).message
@@ -78,19 +83,22 @@ export function QuickConnectPanel({
     <Card>
       <CardTitle>Quick Connect</CardTitle>
       <CardDescription>
-        Öffne Jellyfin auf einem angemeldeten Gerät und bestätige dort den Code unter Quick Connect. In BurrowCinema auf dem Handy findest
-        du das unter Einstellungen, TV verbinden.
+        Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in
+        Jellyfin unter Quick Connect ein, oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden.
       </CardDescription>
       {error ? (
         <Text className="text-sm text-destructive">{error}</Text>
       ) : code ? (
-        <View className="items-center gap-2 py-2">
-          <Text selectable className="text-5xl font-bold text-primary" style={{ letterSpacing: 8 }}>
-            {code}
-          </Text>
-          <View className="flex-row items-center gap-2">
-            <ActivityIndicator size="small" color={colors.mutedForeground} />
-            <Text className="text-sm text-muted-foreground">Warte auf Bestätigung</Text>
+        <View className={isTV ? 'flex-row items-center justify-center gap-10 py-2' : 'items-center gap-4 py-2'}>
+          <QrCode value={quickConnectLink(server, code)} size={isTV ? 200 : 180} />
+          <View className="items-center gap-2">
+            <Text selectable className="text-5xl font-bold text-primary" style={{ letterSpacing: 8 }}>
+              {code}
+            </Text>
+            <View className="flex-row items-center gap-2">
+              <ActivityIndicator size="small" color={colors.mutedForeground} />
+              <Text className="text-sm text-muted-foreground">Warte auf Bestätigung</Text>
+            </View>
           </View>
         </View>
       ) : (

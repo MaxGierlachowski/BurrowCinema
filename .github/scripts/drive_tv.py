@@ -77,7 +77,11 @@ def login():
     if not check('focus Mit Quick Connect anmelden', focus_to('Mit Quick Connect anmelden', 'DOWN')):
         return False
     key('KEYCODE_DPAD_CENTER')
-    check('Quick Connect code 482913 shown', wait_for('482913', 5), must=False)  # visible for about 3 s only
+    shown = wait_for('482913', 5)
+    if shown:
+        shot('tv-0-quickconnect')
+    check('Quick Connect code 482913 shown', shown, must=False)  # visible for about 3 s only
+    check('Quick Connect shows the QR code', shown and find('QR Code für Quick Connect'), must=False)
     return check('home after Quick Connect', wait_for('Weiterschauen', 15))
 
 
