@@ -14,6 +14,8 @@ const movies = ['Dune', 'Arrival', 'Her', 'Drive', 'Sicario', 'Whiplash'].map((N
   Id: `m${i}`, Name, Type: 'Movie', MediaType: 'Video', ProductionYear: 2010 + i, CommunityRating: 7 + i / 10,
   Overview: 'Testfilm', Genres: ['Drama'], RunTimeTicks: RUNTIME, People: [PERSON], DateCreated: `2026-11-0${i + 1}T12:00:00Z`,
 }))
+// Dune and Arrival are also science fiction, for the genre filter.
+movies[0].Genres = movies[1].Genres = ['Drama', 'Science Fiction']
 movies[0].Trickplay = { 'ms-m0': { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 6, Interval: 10000 } } }
 movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }]
 
@@ -141,6 +143,7 @@ function listItems(q) {
   } else if (!q.ids) items = items.filter((item) => item.Type !== 'Season' && item.Type !== 'Episode')
   if (q.searchterm) items = items.filter((item) => item.Name.toLowerCase().includes(q.searchterm.toLowerCase()))
   if (q.personids) items = items.filter((item) => item.People?.some((p) => p.Id === q.personids))
+  if (q.genres) items = items.filter((item) => q.genres.split('|').some((g) => item.Genres?.includes(g)))
   for (const filter of (q.filters ?? '').split(',').filter(Boolean)) {
     if (filter === 'IsPlayed') items = items.filter((item) => played.has(item.Id))
     if (filter === 'IsUnplayed') items = items.filter((item) => !played.has(item.Id))
@@ -237,6 +240,11 @@ function handle(req, res, body) {
     return json(res, { CustomPrefs: prefs[p] ?? {} })
   }
 
+  if (p === '/Genres') {
+    const types = (q.includeitemtypes ?? '').split(',')
+    const names = [...new Set(all.filter((item) => types.includes(item.Type)).flatMap((item) => item.Genres ?? []))].sort()
+    return json(res, { Items: names.map((Name) => ({ Name, Id: Name })), TotalRecordCount: names.length })
+  }
   if (p === '/UserViews') return json(res, { Items: views, TotalRecordCount: views.length })
   if (p === '/UserItems/Resume') {
     const items = all.filter((item) => positions[item.Id] > 0 && !played.has(item.Id)).map(withData)

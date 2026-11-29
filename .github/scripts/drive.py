@@ -347,6 +347,25 @@ def home_rows():
         swipe(up=False)
 
 
+def genre_filter():
+    """Library genre filter: Science Fiction leaves Dune and Arrival."""
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    scroll_top()
+    if not check('genre picker', find_scrolling('Genre', 3) is not None and tap_text('Genre')):
+        return
+    time.sleep(2)
+    check('genre list', tap_text('Science Fiction'))
+    time.sleep(4)
+    # The home rows above the grid ignore the filter, so the count in the header tells: Dune and Arrival.
+    check('genre filter shows 2 titles', find_scrolling('2 Titel', 2) is not None, str(texts()[:12]))
+    scroll_top()
+    if find_scrolling('Genre', 3) is not None and tap_text('Genre'):
+        time.sleep(2)
+        tap_text('Alle Genres')
+        time.sleep(3)
+
+
 def direct_play():
     """Dune: direct play, intro skip, pause, subtitles, stop, resume and watched."""
     since = play('m0', 'Dune')
@@ -536,6 +555,7 @@ if __name__ == '__main__':
     login_and_tabs()
     folder_sheets()
     home_rows()
+    genre_filter()
     dune_ok = direct_play()
     to_tabs()
     transcode()

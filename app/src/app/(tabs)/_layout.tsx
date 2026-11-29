@@ -18,6 +18,10 @@ export default function TabLayout() {
       indicatorColor={colors.accent}
       labelVisibilityMode="labeled"
       tintColor={colors.primary}
+      // Without explicit icon colors Android falls back to the Material 3 purple.
+      iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
+      rippleColor={colors.accent}
+      badgeBackgroundColor={colors.primary}
       labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary } }}
     >
       <NativeTabs.Trigger name="index">

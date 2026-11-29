@@ -223,6 +223,8 @@ export function getItems(
     parentId?: string
     filters?: ItemFilter
     personIds?: string
+    /** Genre name; several are pipe separated. */
+    genres?: string
   },
 ) {
   const sort = opts.sort ?? 'SortName'
@@ -240,8 +242,16 @@ export function getItems(
     ParentId: opts.parentId,
     Filters: opts.filters,
     PersonIds: opts.personIds,
+    Genres: opts.genres,
   })
   return request<ItemsResponse>(s, `/Items?${params}`)
+}
+
+/** Genre names present in the library for movies or series, alphabetically. */
+export async function getGenres(s: Session, type: ItemType) {
+  const params = query({ userId: s.userId, IncludeItemTypes: type, Recursive: true, SortBy: 'SortName' })
+  const { Items } = await request<ItemsResponse>(s, `/Genres?${params}`)
+  return Items.map((genre) => genre.Name)
 }
 
 async function getItemWithFields(s: Session, id: string, fields: string) {

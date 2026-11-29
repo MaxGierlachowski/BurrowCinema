@@ -1,10 +1,10 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react-native'
 import { useMemo, useState, type ReactElement } from 'react'
 import { RefreshControl, View } from 'react-native'
 import { fromJellyfin } from '@shared/folders'
 import { useSession } from '@shared/hooks/useAuth'
-import { getItems, type ItemFilter, type ItemType, type SortKey } from '@shared/jellyfin'
+import { getGenres, getItems, type ItemFilter, type ItemType, type SortKey } from '@shared/jellyfin'
 import { load, save } from '@shared/storage'
 import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
@@ -39,40 +39,40 @@ const STATUS: { value: Status; label: string }[] = [
   { value: 'IsFavorite', label: 'Favoriten' },
 ]
 
-type Prefs = { sort: SortKey; status: Status }
+/** Empty string: all genres. */
+type Prefs = { sort: SortKey; status: Status; genre: string }
 
-/** Sort and status filter, remembered per library type. Unknown stored values fall back to the defaults. */
+/** Sort, status and genre, remembered per library type. Unknown stored values fall back to the defaults. */
 function loadPrefs(type: ItemType): Prefs {
   const stored = load<Partial<Prefs>>(`bc.library.${type}`, {})
   return {
     sort: stored.sort && Object.hasOwn(SORTS, stored.sort) ? stored.sort : 'DateCreated',
     status: STATUS.find((s) => s.value === stored.status)?.value ?? 'all',
+    genre: typeof stored.genre === 'string' ? stored.genre : '',
   }
 }
 
-function SortPicker({ value, onChange }: { value: SortKey; onChange: (sort: SortKey) => void }) {
+/** A field that opens a sheet with the options (sort, genre). */
+function Picker({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false)
-  const options = Object.entries(SORTS).map(([key, label]) => ({ value: key as SortKey, label }))
-  // No sheet on TV: the options are shown inline and reachable with the D pad.
-  if (isTV) return <Segmented value={value} onChange={onChange} options={options} className="flex-1" />
   return (
     <>
       <Focusable
-        accessibilityLabel="Sortierung"
+        accessibilityLabel={title}
         onPress={() => setOpen(true)}
-        className="h-11 w-40 flex-row items-center justify-between gap-2 rounded-lg border border-input bg-input/30 px-3"
+        className="h-11 flex-1 flex-row items-center justify-between gap-2 rounded-lg border border-input bg-input/30 px-3"
       >
         <Text className="shrink text-sm" numberOfLines={1}>
-          {SORTS[value]}
+          {options.find((o) => o.value === value)?.label ?? title}
         </Text>
         <Icon as={ChevronDown} size={16} color="mutedForeground" />
       </Focusable>
-      <Sheet open={open} onOpenChange={setOpen} title="Sortierung">
+      <Sheet open={open} onOpenChange={setOpen} title={title}>
         <OptionList
           value={value}
           options={options}
-          onChange={(key) => {
-            onChange(key as SortKey)
+          onChange={(next) => {
+            onChange(next)
             setOpen(false)
           }}
         />
@@ -80,6 +80,8 @@ function SortPicker({ value, onChange }: { value: SortKey; onChange: (sort: Sort
     </>
   )
 }
+
+const SORT_OPTIONS = Object.entries(SORTS).map(([key, label]) => ({ value: key as SortKey, label }))
 
 type Props = {
   title: string
@@ -106,7 +108,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
     setPrefsType(type)
     setPrefs(loadPrefs(type))
   }
-  const { sort, status } = prefs
+  const { sort, status, genre } = prefs
   const [refreshing, setRefreshing] = useState(false)
   const filters = status === 'all' ? undefined : status
   const focus = useFocusMemory(`library:${type}`)
@@ -120,10 +122,14 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
   }
   const setSort = (sort: SortKey) => changePrefs({ sort })
   const setStatus = (status: Status) => changePrefs({ status })
+  const setGenre = (genre: string) => changePrefs({ genre })
+
+  const genres = useQuery({ queryKey: ['genres', type], queryFn: () => getGenres(session, type), staleTime: 10 * 60_000 })
+  const genreOptions = [{ value: '', label: 'Alle Genres' }, ...(genres.data ?? []).map((name) => ({ value: name, label: name }))]
 
   const query = useInfiniteQuery({
-    queryKey: ['items', type, sort, status],
-    queryFn: ({ pageParam }) => getItems(session, { type, sort, filters, start: pageParam }),
+    queryKey: ['items', type, sort, status, genre],
+    queryFn: ({ pageParam }) => getItems(session, { type, sort, filters, genres: genre || undefined, start: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((sum, page) => sum + page.Items.length, 0)
@@ -144,10 +150,21 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
     setRefreshing(false)
   }
 
+  // TV shows the sort inline (reachable with the D pad); the genre list is long, so it opens a sheet everywhere.
+  const pickers = (
+    <View className="w-full flex-row gap-2">
+      <Picker title="Genre" value={genre} options={genreOptions} onChange={setGenre} />
+      {isTV ? (
+        <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} className="flex-[2]" />
+      ) : (
+        <Picker title="Sortierung" value={sort} options={SORT_OPTIONS} onChange={(value) => setSort(value as SortKey)} />
+      )}
+    </View>
+  )
   const controls = (
-    <View className={onTypeChange || isTV ? 'w-full flex-row gap-2' : 'flex-row'}>
-      {onTypeChange && <Segmented value={type} onChange={onTypeChange} options={TYPES} className="flex-1" />}
-      <SortPicker value={sort} onChange={setSort} />
+    <View className="w-full gap-2">
+      {onTypeChange && <Segmented value={type} onChange={onTypeChange} options={TYPES} />}
+      {pickers}
     </View>
   )
 
@@ -171,7 +188,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
     <View className="px-1.5">
       {query.isError && <EmptyState icon={BurrowMark} title="Bibliothek konnte nicht geladen werden" text={query.error.message} />}
       {query.isSuccess && (
-        <EmptyState icon={BurrowMark} title={status === 'all' ? 'Der Bau ist noch leer' : 'Nichts passt zu diesem Filter'} />
+        <EmptyState icon={BurrowMark} title={status === 'all' && !genre ? 'Der Bau ist noch leer' : 'Nichts passt zu diesem Filter'} />
       )}
     </View>
   )
