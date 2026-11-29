@@ -42,7 +42,8 @@ const favorites = new Set()
 // Radarr is set up in the user's profile and points at the small Radarr below (same server, /radarr).
 const prefs = {
   '/DisplayPreferences/burrowcinema-settings': {
-    settings: JSON.stringify({ arr: { radarr: { url: 'http://10.0.2.2:8096/radarr', apiKey: 'test' } } }),
+    // 10.0.2.2 is the host as seen from the Android emulator; the server test runs on the host itself.
+    settings: JSON.stringify({ arr: { radarr: { url: process.env.MOCK_RADARR_URL ?? 'http://10.0.2.2:8096/radarr', apiKey: 'test' } } }),
   },
 }
 

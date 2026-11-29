@@ -321,23 +321,52 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
     'add_to_folder',
     {
       title: 'Zu Ordner hinzufügen',
-      description: 'Adds a library movie or series (id from search_library) to a folder, created by name if it does not exist.',
-      inputSchema: { folder: z.string().min(1).describe('Folder name'), id: z.string() },
+      description:
+        'Adds a movie or series to a folder (created by name if missing). From the library with an id from search_library, or not downloaded yet with source radarr/sonarr and the id from search_requestable: that only notes the title like a wish list, it is not requested.',
+      inputSchema: {
+        folder: z.string().min(1).describe('Folder name'),
+        id: z.string(),
+        source: z.enum(['library', 'radarr', 'sonarr']).default('library'),
+      },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ folder: name, id }) => {
-      const [item] = (await call<Items>(`/Items?${query({ ids: id })}`)).Items
-      if (!item || (item.Type !== 'Movie' && item.Type !== 'Series')) return fail('Nur Filme und Serien aus der Bibliothek können in Ordner.')
+    async ({ folder: name, id, source }) => {
       const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
-      const entry = folderItem(item, posterBase(folders))
+      let entry: ItemInput
+      if (source === 'library') {
+        const [item] = (await call<Items>(`/Items?${query({ ids: id })}`)).Items
+        if (!item || (item.Type !== 'Movie' && item.Type !== 'Series')) return fail('Nur Filme und Serien aus der Bibliothek können in Ordner.')
+        entry = folderItem(item, posterBase(folders))
+      } else {
+        // Same shape as fromArr in shared/folders.ts, so the app shows it with its Radarr/Sonarr status.
+        type Raw = { title: string; year?: number; images?: { coverType: string; remoteUrl?: string }[]; ratings?: { value?: number; tmdb?: { value?: number }; imdb?: { value?: number } } }
+        const { fetchArr } = await arr(source)
+        const raw =
+          source === 'radarr'
+            ? await fetchArr<Raw>(`/movie/lookup/tmdb?tmdbId=${encodeURIComponent(id)}`)
+            : (await fetchArr<Raw[]>(`/series/lookup?term=tvdb:${encodeURIComponent(id)}`))[0]
+        if (!raw?.title) return fail('Titel nicht gefunden')
+        const poster = raw.images?.find((i) => i.coverType === 'poster')?.remoteUrl?.replace('/t/p/original/', '/t/p/w342/')
+        entry = {
+          key: `${source}:${id}`,
+          source,
+          id,
+          type: source === 'radarr' ? 'movie' : 'series',
+          title: raw.title,
+          year: raw.year || undefined,
+          rating: raw.ratings?.tmdb?.value ?? raw.ratings?.imdb?.value ?? raw.ratings?.value,
+          poster,
+        }
+      }
       let folder = folders.find((f) => f.name.toLowerCase() === name.toLowerCase())
       if (!folder) {
         folder = { id: randomUUID(), name, items: [], createdAt: Date.now() }
         folders.push(folder)
       }
-      if (!folder.items.some((i) => i.key === entry.key)) folder.items.push(entry)
+      const added = !folder.items.some((i) => i.key === entry.key)
+      if (added) folder.items.push(entry)
       await writePref('burrowcinema', 'folders', folders)
-      return result({ folder: folder.name, added: item.Name, titles: folder.items.length })
+      return result({ folder: folder.name, title: entry.title, added, inLibrary: source === 'library', titles: folder.items.length })
     },
   )
 
