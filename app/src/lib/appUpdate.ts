@@ -30,6 +30,7 @@ export async function findUpdate(): Promise<AppRelease | null> {
 }
 
 let installing = false
+const apkFile = () => new File(Paths.cache, 'BurrowCinema-update.apk')
 
 /** Downloads the APK with a progress toast and opens the Android installer. */
 export async function installUpdate(release: AppRelease) {
@@ -37,7 +38,7 @@ export async function installUpdate(release: AppRelease) {
   installing = true
   const toastId = toast.loading(`Update ${release.tag} wird geladen`)
   try {
-    const file = new File(Paths.cache, 'BurrowCinema-update.apk')
+    const file = apkFile()
     if (file.exists) file.delete()
     const task = new DownloadTask(release.apkUrl, file)
     let shown = 0
@@ -78,6 +79,12 @@ export function useUpdateCheck(enabled: boolean) {
   useEffect(() => {
     if (!enabled || checked || Platform.OS !== 'android' || !currentRelease) return
     checked = true
+    // The APK of the last update is installed by now; on TVs with little storage its 60 MB matter.
+    try {
+      if (apkFile().exists) apkFile().delete()
+    } catch {
+      // Not worth more than a try.
+    }
     findUpdate()
       .then((release) => {
         if (release && load(SKIPPED_KEY, '') !== release.tag) askToInstall(release, () => save(SKIPPED_KEY, release.tag))
