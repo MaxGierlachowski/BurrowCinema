@@ -57,6 +57,8 @@ export type UserData = {
   IsFavorite?: boolean
   LastPlayedDate?: string
   UnplayedItemCount?: number
+  /** The user's own rating, 0 to 10; 0 or missing means not rated. */
+  Rating?: number
 }
 
 export type MediaStreamType = 'Video' | 'Audio' | 'Subtitle' | 'EmbeddedImage' | 'Data' | 'Lyric'
@@ -429,6 +431,14 @@ export async function getPersonItems(s: Session, personId: string) {
 
 export function setPlayed(s: Session, id: string, played: boolean) {
   return request<UserData>(s, `/UserPlayedItems/${id}?${query({ userId: s.userId })}`, { method: played ? 'POST' : 'DELETE' })
+}
+
+/** Stores the user's rating (0 to 10, 0 clears it) in Jellyfin; seasons have their own. */
+export function setUserRating(s: Session, id: string, rating: number) {
+  return request<UserData>(s, `/UserItems/${id}/UserData?${query({ userId: s.userId })}`, {
+    method: 'POST',
+    body: JSON.stringify({ Rating: rating }),
+  })
 }
 
 export function setFavorite(s: Session, id: string, favorite: boolean) {

@@ -29,6 +29,8 @@ Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.
 
 **Downloads Tab** (`(tabs)/downloads.tsx`, Web `src/pages/Downloads.tsx`): Warteschlange, laufende Suchen, gesuchte Titel und Verlauf aus Radarr und Sonarr (`@shared/arrDownloads`, `@shared/hooks/useDownloads`). Der Status einzelner Titel (Badges, Status Karte) kommt aus `@shared/arrStatus` und `useArrStatus`. Android erlaubt fünf Tabs, deshalb liegen die Einstellungen auf dem Stack (`settings.tsx`), geöffnet über das Zahnrad in der Bibliothek.
 
+**Bewertungen** (`@shared/ratings`, `@shared/hooks/useRating`, App `components/media/Rating.tsx`, Web `src/components/Rating.tsx`): 1 bis 5 Sterne, gespeichert in Jellyfin als `UserData.Rating` (2 bis 10) pro Benutzer über `POST /UserItems/{id}/UserData`. Filme als Ganzes, Serien pro Staffel. Gesehen und noch nicht bewertet: die Karte fragt nach.
+
 **Android TV.** Eine APK für Handy und TV (react-native-tvos, `@react-native-tvos/config-tv`).
 * Alles, was man antippen kann, ist auf dem TV ein `Focusable` aus `@/lib/tv` (gleiche Props wie `Pressable`, zeigt den Fokusrahmen). Ein normales `Pressable` ist mit der Fernbedienung nicht erreichbar.
 * Vollflächige Hintergründe (Sheet Backdrop, Overlays) bekommen `focusable={false}`, sonst fangen sie den Fokus.

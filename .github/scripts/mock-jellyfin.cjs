@@ -34,6 +34,7 @@ const segments = { m0: [['Intro', 2, 20]], e1: [['Intro', 2, 20]], e2: [['Intro'
 
 // Per user state, changed by the app.
 const positions = { m1: 20 * TICKS }
+const ratings = {}
 const played = new Set(['e1'])
 const favorites = new Set()
 // Radarr is set up in the user's profile and points at the small Radarr below (same server, /radarr).
@@ -78,7 +79,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [],
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 
@@ -87,6 +88,7 @@ function userData(item) {
   const data = {
     PlaybackPositionTicks: position, PlayedPercentage: item.RunTimeTicks && position ? (100 * position) / item.RunTimeTicks : undefined,
     Played: played.has(item.Id), PlayCount: played.has(item.Id) ? 1 : 0, IsFavorite: favorites.has(item.Id), Key: item.Id,
+    Rating: ratings[item.Id],
   }
   if (item.Type === 'Series' || item.Type === 'Season') data.UnplayedItemCount = episodes.filter((e) => !played.has(e.Id)).length
   return data
@@ -263,6 +265,11 @@ function handle(req, res, body) {
     return json(res, { Items: items.map(withData), TotalRecordCount: items.length })
   }
 
+  if ((match = /^\/UserItems\/([^/]+)\/UserData$/.exec(p)) && m === 'POST') {
+    const { Rating } = JSON.parse(body || '{}')
+    if (Rating !== undefined) ratings[match[1]] = report.ratings[match[1]] = Rating
+    return json(res, userData(byId[match[1]]))
+  }
   if ((match = /^\/User(Played|Favorite)Items\/([^/]+)$/.exec(p))) {
     const [, kind, id] = match
     const set = kind === 'Played' ? played : favorites

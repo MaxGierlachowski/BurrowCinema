@@ -8,11 +8,13 @@ import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/PosterCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { RatingCard, SeasonRating } from '@/components/Rating'
 import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
 import { fromJellyfin } from '@shared/folders'
 import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/format'
 import { getItem, getSeasons, imageUrl, personImageUrl, posterUrl, webUrl, type BaseItem } from '@shared/jellyfin'
+import { shouldAskRating } from '@shared/ratings'
 
 function Seasons({ series }: { series: BaseItem }) {
   const session = useSession()
@@ -30,6 +32,9 @@ function Seasons({ series }: { series: BaseItem }) {
           {season.ChildCount !== undefined && (
             <p className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</p>
           )}
+          <div className="mt-1">
+            <SeasonRating season={season} />
+          </div>
         </div>
       ))}
     </Row>
@@ -94,6 +99,7 @@ export default function ItemDetail() {
           ))}
         </>
       }
+      status={item.Type === 'Movie' && shouldAskRating(item) ? <RatingCard item={item} /> : undefined}
       actions={
         <>
           <AddToFolder item={folderItem} />
@@ -106,6 +112,11 @@ export default function ItemDetail() {
       }
     >
       {isSeries && <Seasons series={item} />}
+      {item.Type === 'Movie' && !shouldAskRating(item) && (
+        <div className="mt-8 max-w-md">
+          <RatingCard item={item} />
+        </div>
+      )}
       <Cast item={item} />
     </DetailLayout>
   )

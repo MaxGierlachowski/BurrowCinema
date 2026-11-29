@@ -377,6 +377,11 @@ def direct_play():
     check('m0: detail shows Fortsetzen', wait_for('Fortsetzen', 8))
     tap_text('Als gesehen markieren')
     check('m0: marked as watched', wait_report(lambda r: 'm0' in r.get('played', []), 8))
+    # Seen and not rated: the detail page asks for stars.
+    check('m0: asks for a rating', wait_for('Du hast Dune gesehen. Wie fandest du ihn?', 8))
+    tap_text('4 von 5 Sternen')
+    check('m0: rated with 4 stars', wait_report(lambda r: r.get('ratings', {}).get('m0') == 8, 8))
+    check('m0: rating label', wait_for('Sehr gut', 5))
     return True
 
 

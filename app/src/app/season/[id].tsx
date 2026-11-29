@@ -7,6 +7,7 @@ import { backdropUrl, getEpisodes, getItem, seriesPosterUrl } from '@shared/jell
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
+import { RatingCard } from '@/components/media/Rating'
 import { EpisodeList, nextEpisodeOf } from '@/components/media/EpisodeList'
 import { episodeCode } from '@/components/media/MediaCard'
 import { PlayActions } from '@/components/media/PlayActions'
@@ -63,7 +64,8 @@ export default function SeasonScreen() {
       overview={season.data.Overview ?? show?.Overview}
       actions={next ? <PlayActions item={next} caption={episodeCode(next)} preferredFocus /> : undefined}
     >
-      <View className="mt-8">
+      <View className="mt-8 gap-6">
+        <RatingCard item={season.data} />
         {episodes.isLoading && <Skeleton className="h-48 rounded-xl" />}
         {episodes.isError && <Text className="text-sm text-destructive">{episodes.error.message}</Text>}
         {/* Without the player the next episode itself takes the TV focus. */}

@@ -23,6 +23,7 @@ import {
   type BaseItem,
 } from '@shared/jellyfin'
 import { shouldOfferResume } from '@shared/playback'
+import { shouldAskRating } from '@shared/ratings'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
@@ -31,6 +32,7 @@ import { nextEpisodeOf } from '@/components/media/EpisodeList'
 import { FavoriteButton } from '@/components/media/FavoriteButton'
 import { episodeCode, PersonCard, Thumb } from '@/components/media/MediaCard'
 import { PlayActions } from '@/components/media/PlayActions'
+import { RatingCard, StarsBadge } from '@/components/media/Rating'
 import { VersionPicker } from '@/components/media/VersionPicker'
 import { WatchedButton } from '@/components/media/WatchedButton'
 import { Poster, PosterCard } from '@/components/PosterCard'
@@ -61,9 +63,12 @@ function Seasons({ series }: { series: BaseItem }) {
           <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
             {season.Name}
           </Text>
-          {season.ChildCount !== undefined && (
-            <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
-          )}
+          <View className="flex-row items-center gap-2">
+            {season.ChildCount !== undefined && (
+              <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
+            )}
+            <StarsBadge item={season} />
+          </View>
         </Focusable>
       )}
     />
@@ -264,6 +269,7 @@ function ItemDetail({ id }: { id: string }) {
           ))}
         </>
       }
+      status={item.Type === 'Movie' && shouldAskRating(item) ? <RatingCard item={item} /> : undefined}
       actions={
         <>
           {isSeries ? (
@@ -293,6 +299,11 @@ function ItemDetail({ id }: { id: string }) {
       {isEpisode && <EpisodeNav episode={item} />}
       {isSeries && <SeriesNextUp series={item} />}
       {isSeries && <Seasons series={item} />}
+      {item.Type === 'Movie' && !shouldAskRating(item) && (
+        <View className="mt-8">
+          <RatingCard item={item} />
+        </View>
+      )}
       <Cast item={item} />
       {!isEpisode && <Similar item={item} />}
     </DetailLayout>
