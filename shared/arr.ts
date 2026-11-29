@@ -108,7 +108,11 @@ export async function searchArr(kind: ArrKind, term: string) {
   return results.map((raw) => toItem(kind, raw))
 }
 
+/** The library entry when the title is already in Radarr/Sonarr, otherwise the metadata lookup. */
 async function lookup(config: ArrConfig, kind: ArrKind, id: string) {
+  // Radarr's lookup by TMDB id never says whether the movie is already added, so the library is asked first.
+  const [existing] = await arrFetch<ArrRaw[]>(config, kind === 'radarr' ? `/movie?tmdbId=${id}` : `/series?tvdbId=${id}`)
+  if (existing) return existing
   if (kind === 'radarr') return arrFetch<ArrRaw>(config, `/movie/lookup/tmdb?tmdbId=${id}`)
   const [series] = await arrFetch<ArrRaw[]>(config, `/series/lookup?term=tvdb:${id}`)
   if (!series) throw new Error('Serie nicht gefunden')

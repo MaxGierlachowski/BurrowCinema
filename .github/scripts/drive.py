@@ -529,7 +529,23 @@ def arr_status():
     check('detail card shows time and size', any(t.startswith('noch 5 Min.') for t in found))
     queue = [p for p in report().get('radarrRequests', []) if p.endswith('/queue/details')]
     check('Radarr queue polled', len(queue) >= 2, str(len(queue)))
+    change_profile()
     to_tabs()
+
+
+def change_profile():
+    """Interstellar is already in Radarr, so the detail offers a profile switch instead of a second request."""
+    button = find_scrolling('Profil ändern', 3)
+    if not check('detail offers Profil ändern for a movie already in Radarr', button is not None):
+        return
+    tap(button)
+    if not check('profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
+        return
+    tap_text('HD-1080p')
+    time.sleep(0.5)
+    tap_text('Profil ändern und suchen')
+    check('Radarr got the new profile', wait_report(lambda r: 2 in r.get('radarrProfiles', []), 8))
+    check('Radarr searches again', any(c.get('name') == 'MoviesSearch' for c in report().get('radarrCommands', [])))
 
 
 def downloads_tab():

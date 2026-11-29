@@ -440,10 +440,15 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
     async ({ id, type, quality_profile }) => {
       const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr'
       const { fetchArr, settings } = await arr(kind)
+      // Radarr's lookup by TMDB id never says whether the movie is already added, so the library is asked first.
+      const [existing] = await fetchArr<Record<string, unknown>[]>(
+        kind === 'radarr' ? `/movie?tmdbId=${encodeURIComponent(id)}` : `/series?tvdbId=${encodeURIComponent(id)}`,
+      )
       const raw =
-        kind === 'radarr'
+        existing ??
+        (kind === 'radarr'
           ? await fetchArr<Record<string, unknown>>(`/movie/lookup/tmdb?tmdbId=${encodeURIComponent(id)}`)
-          : (await fetchArr<Record<string, unknown>[]>(`/series/lookup?term=tvdb:${encodeURIComponent(id)}`))[0]
+          : (await fetchArr<Record<string, unknown>[]>(`/series/lookup?term=tvdb:${encodeURIComponent(id)}`))[0])
       if (!raw) return fail('Titel nicht gefunden')
 
       const profiles = await fetchArr<{ id: number; name: string }[]>('/qualityprofile')

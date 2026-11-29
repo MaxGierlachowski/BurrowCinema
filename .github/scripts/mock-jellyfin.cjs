@@ -78,7 +78,8 @@ function radarr(res, p, q, m, body) {
   }
   if (api === '/system/status') return json(res, { version: '5.0.0' })
   if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
-  if (api === '/movie/lookup/tmdb') return json(res, interstellar)
+  // Like the real Radarr: the lookup by TMDB id has no library id, even for movies that are added.
+  if (api === '/movie/lookup/tmdb') return json(res, { ...interstellar, id: 0 })
   if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : [])
   if (api === '/movie/7') return json(res, interstellar)
   if (api === '/queue/details') return json(res, [q.includemovie === 'true' ? { ...interstellarQueue, id: 1, movie: interstellar } : interstellarQueue])
