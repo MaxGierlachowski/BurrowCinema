@@ -358,8 +358,8 @@ def genre_filter():
     check('genre list', tap_text('Science Fiction'))
     time.sleep(4)
     # The home rows above the grid ignore the filter, so the count in the header tells: Dune and Arrival.
-    check('genre filter shows 2 titles', find_scrolling('2 Titel', 2) is not None, str(texts()[:12]))
-    scroll_top()
+    scroll_top()  # the count sits in the header at the top
+    check('genre filter shows 2 titles', wait_for('2 Titel', 8), str(texts()[:12]))
     if find_scrolling('Genre', 3) is not None and tap_text('Genre'):
         time.sleep(2)
         tap_text('Alle Genres')
@@ -453,6 +453,9 @@ def up_next():
         return
     time.sleep(4)
     found = texts()
+    swipe(up=True)  # the rating card pushes the last episode below the fold
+    found += texts()
+    swipe(up=False)
     check('season shows three episodes', all(t in found for t in ['Gute Nachrichten', 'Halbe Loop', 'Im Takt']), str(found[:20]))
     if not tap_text('Halbe Loop'):
         return
