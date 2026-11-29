@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react'
+import { Check, Copy, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { Page, PageHeader } from '@/components/AppShell'
 import { ARR_HINT, ArrForm, ConnectedIcon } from '@/components/ArrConnect'
@@ -45,6 +45,38 @@ function DrawServerCard() {
   )
 }
 
+/** The MCP address of the BurrowCinema server, for Claude and other MCP clients. */
+function McpCard() {
+  const server = getDrawServer()
+  const [copied, setCopied] = useState(false)
+  if (!server) return null
+  const url = `${server}/mcp`
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Claude verbinden</CardTitle>
+        <CardDescription>
+          In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-muted px-3 py-2 text-sm">{url}</code>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            navigator.clipboard.writeText(url).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 2000)
+            })
+          }
+        >
+          {copied ? <Check /> : <Copy />} {copied ? 'Kopiert' : 'Kopieren'}
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function Settings() {
   const session = useSession()
   const { signOut } = useAuth()
@@ -67,6 +99,7 @@ export default function Settings() {
         <ArrCard kind="radarr" />
         <ArrCard kind="sonarr" />
         <DrawServerCard />
+        <McpCard />
         <p className="px-1 text-xs text-muted-foreground">
           API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und
           sind auf allen Geräten verfügbar.

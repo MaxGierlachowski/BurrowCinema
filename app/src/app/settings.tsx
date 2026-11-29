@@ -57,6 +57,23 @@ function DrawServerCard() {
   )
 }
 
+/** The MCP address of the BurrowCinema server, for Claude and other MCP clients. Long press copies it. */
+function McpCard() {
+  const server = getDrawServer()
+  if (!server) return null
+  return (
+    <Card>
+      <CardTitle>Claude verbinden</CardTitle>
+      <CardDescription>
+        In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden.
+      </CardDescription>
+      <Text selectable className="rounded-lg bg-muted px-3 py-2.5 font-mono text-sm">
+        {`${server}/mcp`}
+      </Text>
+    </Card>
+  )
+}
+
 function JellyfinCard() {
   const session = useSession()
   const { signOut } = useAuth()
@@ -105,6 +122,7 @@ export default function Settings() {
               <ArrCard kind="radarr" />
               <ArrCard kind="sonarr" />
               <DrawServerCard />
+              {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
               <Text className="px-1 text-xs text-muted-foreground">
                 API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.

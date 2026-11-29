@@ -1,0 +1,441 @@
+import { randomUUID } from 'node:crypto'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import type { Hono } from 'hono'
+import { cors } from 'hono/cors'
+import { z } from 'zod'
+import { resourceMetadataUrl, revokeConnection, verifyAccessToken, type McpUser } from './oauth.ts'
+
+/**
+ * MCP endpoint (Streamable HTTP, stateless): every request gets a fresh server whose tools act as the Jellyfin user
+ * behind the OAuth token. Data formats (folders, settings, ratings) are the same as in the app and web app.
+ */
+
+class JellyfinAuthError extends Error {}
+
+type Item = {
+  Id: string
+  Name: string
+  Type: string
+  ProductionYear?: number
+  CommunityRating?: number
+  Overview?: string
+  Genres?: string[]
+  RunTimeTicks?: number
+  SeriesName?: string
+  SeriesId?: string
+  ParentIndexNumber?: number
+  IndexNumber?: number
+  ChildCount?: number
+  ImageTags?: Record<string, string>
+  UserData?: { Played?: boolean; IsFavorite?: boolean; Rating?: number; PlaybackPositionTicks?: number; UnplayedItemCount?: number }
+}
+type Items = { Items: Item[]; TotalRecordCount?: number }
+
+const FIELDS = 'Overview,Genres,ChildCount,ProductionYear'
+const TYPE = { movie: 'Movie', series: 'Series', episode: 'Episode', season: 'Season' } as const
+
+function jellyfin(base: string, user: McpUser) {
+  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const res = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Client="BurrowCinema MCP", Token="${user.jellyfinToken}"` },
+    })
+    if (res.status === 401) throw new JellyfinAuthError('Die Jellyfin Anmeldung ist nicht mehr gültig. Bitte BurrowCinema in Claude neu verbinden.')
+    if (!res.ok) throw new Error(`Jellyfin antwortet mit ${res.status}`)
+    return (res.status === 204 ? undefined : await res.json().catch(() => undefined)) as T
+  }
+  const query = (params: Record<string, string | number | boolean | undefined>) =>
+    new URLSearchParams(Object.entries({ userId: user.id, ...params }).flatMap(([k, v]) => (v === undefined || v === '' ? [] : [[k, String(v)]]))).toString()
+  return { call, query }
+}
+
+const stars = (item: Item) => {
+  const rating = item.UserData?.Rating
+  return rating && rating > 0 ? Math.round(rating / 2) : undefined
+}
+
+/** What the model sees of a title: compact, with the user's own state. */
+function summary(item: Item) {
+  const code = item.ParentIndexNumber !== undefined && item.IndexNumber !== undefined ? `S${item.ParentIndexNumber}E${item.IndexNumber}` : undefined
+  return {
+    id: item.Id,
+    title: item.Name,
+    type: item.Type,
+    series: item.SeriesName,
+    episode: item.Type === 'Episode' ? code : undefined,
+    year: item.ProductionYear,
+    genres: item.Genres?.length ? item.Genres : undefined,
+    communityRating: item.CommunityRating ? Math.round(item.CommunityRating * 10) / 10 : undefined,
+    myStars: stars(item),
+    watched: item.UserData?.Played || undefined,
+    favorite: item.UserData?.IsFavorite || undefined,
+    resumeAtMinutes: item.UserData?.PlaybackPositionTicks ? Math.round(item.UserData.PlaybackPositionTicks / 600_000_000) : undefined,
+    unwatchedEpisodes: item.Type === 'Series' || item.Type === 'Season' ? item.UserData?.UnplayedItemCount : undefined,
+  }
+}
+
+const result = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] })
+const fail = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true })
+
+type ArrKind = 'radarr' | 'sonarr'
+type ArrConfig = { url: string; apiKey: string }
+type Settings = { arr?: Partial<Record<ArrKind, ArrConfig>>; lastRequest?: Partial<Record<ArrKind, { qualityProfileId: number; rootFolderPath: string }>> }
+type Folder = { id: string; name: string; items: { key: string; source: string; id: string; type: string; title: string; year?: number; rating?: number; poster?: string }[]; createdAt: number }
+
+function buildServer(base: string, publicJellyfin: string | undefined, user: McpUser) {
+  const { call, query } = jellyfin(base, user)
+  const server = new McpServer({ name: 'burrowcinema', version: '1.0.0' })
+
+  // Same documents and client as the app (shared/jellyfin.ts prefsPath).
+  const prefs = (doc: string) => `/DisplayPreferences/${doc}?${query({ client: 'BurrowCinema' })}`
+  const readPref = async <T>(doc: string, key: string, fallback: T): Promise<T> => {
+    const value = (await call<{ CustomPrefs?: Record<string, string> }>(prefs(doc))).CustomPrefs?.[key]
+    return value ? (JSON.parse(value) as T) : fallback
+  }
+  const writePref = async (doc: string, key: string, value: unknown) => {
+    const current = await call<{ CustomPrefs?: Record<string, string> }>(prefs(doc))
+    await call(prefs(doc), { method: 'POST', body: JSON.stringify({ ...current, CustomPrefs: { ...current.CustomPrefs, [key]: JSON.stringify(value) } }) })
+  }
+
+  const arr = async (kind: ArrKind) => {
+    const settings = await readPref<Settings>('burrowcinema-settings', 'settings', {})
+    const config = settings.arr?.[kind]
+    if (!config) throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} ist in BurrowCinema nicht eingerichtet (Einstellungen in der App).`)
+    const label = kind === 'radarr' ? 'Radarr' : 'Sonarr'
+    const fetchArr = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+      const res = await fetch(`${config.url}/api/v3${path}`, { ...init, headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' } }).catch(() => {
+        throw new Error(`${label} ist vom BurrowCinema Server aus nicht erreichbar (${config.url}).`)
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { errorMessage?: string }[] | { message?: string } | null
+        throw new Error((Array.isArray(body) ? body[0]?.errorMessage : body?.message) ?? `${label} antwortet mit ${res.status}`)
+      }
+      return res.json() as Promise<T>
+    }
+    return { fetchArr, settings }
+  }
+
+  const readOnly = { readOnlyHint: true, openWorldHint: false }
+
+  // Every tool reports failures as a readable tool error. An expired Jellyfin login also ends this connection,
+  // so the next request is answered with 401 and the client asks the user to log in again.
+  const register = ((name: string, config: unknown, handler: (...args: unknown[]) => Promise<unknown>) =>
+    server.registerTool(name, config as never, (async (...args: unknown[]) => {
+      try {
+        return await handler(...args)
+      } catch (error) {
+        if (error instanceof JellyfinAuthError) revokeConnection(user)
+        return fail(error instanceof Error ? error.message : String(error))
+      }
+    }) as never)) as typeof server.registerTool
+
+  register(
+    'search_library',
+    {
+      title: 'Bibliothek durchsuchen',
+      description: 'Searches the Jellyfin library by title. Returns ids for the other tools, plus the user\'s stars, watched state and progress.',
+      inputSchema: {
+        query: z.string().min(1).describe('Title or part of it'),
+        type: z.enum(['movie', 'series', 'episode', 'all']).default('all'),
+        limit: z.number().int().min(1).max(50).default(20),
+      },
+      annotations: readOnly,
+    },
+    async ({ query: term, type, limit }) => {
+      const types = type === 'all' ? 'Movie,Series,Episode' : TYPE[type]
+      const data = await call<Items>(`/Items?${query({ searchTerm: term, IncludeItemTypes: types, Recursive: true, Limit: limit, Fields: FIELDS })}`)
+      return result(data.Items.map(summary))
+    },
+  )
+
+  register(
+    'browse_library',
+    {
+      title: 'Bibliothek stöbern',
+      description: 'Lists movies or series of the library, optionally by genre and watched state, sorted. Use list_genres for valid genre names.',
+      inputSchema: {
+        type: z.enum(['movie', 'series']),
+        genre: z.string().optional(),
+        filter: z.enum(['all', 'unwatched', 'watched', 'favorites']).default('all'),
+        sort: z.enum(['added', 'name', 'year', 'rating', 'random']).default('added'),
+        limit: z.number().int().min(1).max(100).default(30),
+      },
+      annotations: readOnly,
+    },
+    async ({ type, genre, filter, sort, limit }) => {
+      const sortBy = { added: 'DateCreated', name: 'SortName', year: 'ProductionYear', rating: 'CommunityRating', random: 'Random' }[sort]
+      const filters = { all: undefined, unwatched: 'IsUnplayed', watched: 'IsPlayed', favorites: 'IsFavorite' }[filter]
+      const data = await call<Items>(
+        `/Items?${query({ IncludeItemTypes: TYPE[type], Recursive: true, Genres: genre, Filters: filters, SortBy: sortBy, SortOrder: sort === 'name' ? 'Ascending' : 'Descending', Limit: limit, Fields: FIELDS })}`,
+      )
+      return result({ total: data.TotalRecordCount, items: data.Items.map(summary) })
+    },
+  )
+
+  register(
+    'list_genres',
+    { title: 'Genres', description: 'Genre names present in the library for movies or series.', inputSchema: { type: z.enum(['movie', 'series']) }, annotations: readOnly },
+    async ({ type }) => {
+      const data = await call<Items>(`/Genres?${query({ IncludeItemTypes: TYPE[type], Recursive: true, SortBy: 'SortName' })}`)
+      return result(data.Items.map((g) => g.Name))
+    },
+  )
+
+  register(
+    'get_title',
+    {
+      title: 'Titel Details',
+      description: 'Details of a movie, series, season or episode. Series include their seasons (with season ids for rate_title), seasons their episodes.',
+      inputSchema: { id: z.string() },
+      annotations: readOnly,
+    },
+    async ({ id }) => {
+      const [item] = (await call<Items>(`/Items?${query({ ids: id, Fields: `${FIELDS},People,Studios,Taglines` })}`)).Items
+      if (!item) return fail('Titel nicht gefunden')
+      const details = { ...summary(item), overview: item.Overview, runtimeMinutes: item.RunTimeTicks ? Math.round(item.RunTimeTicks / 600_000_000) : undefined }
+      if (item.Type === 'Series') {
+        const seasons = await call<Items>(`/Shows/${id}/Seasons?${query({ Fields: 'ChildCount' })}`)
+        return result({ ...details, seasons: seasons.Items.map((s) => ({ ...summary(s), episodes: s.ChildCount })) })
+      }
+      if (item.Type === 'Season' && item.SeriesId) {
+        const episodes = await call<Items>(`/Shows/${item.SeriesId}/Episodes?${query({ seasonId: id, Fields: 'Overview' })}`)
+        return result({ ...details, episodes: episodes.Items.map(summary) })
+      }
+      return result(details)
+    },
+  )
+
+  register(
+    'continue_watching',
+    { title: 'Weiterschauen', description: 'Titles the user started and has not finished.', inputSchema: { limit: z.number().int().min(1).max(50).default(15) }, annotations: readOnly },
+    async ({ limit }) => {
+      const data = await call<Items>(`/UserItems/Resume?${query({ Limit: limit, MediaTypes: 'Video', Fields: FIELDS })}`)
+      return result(data.Items.map(summary))
+    },
+  )
+
+  register(
+    'next_up',
+    { title: 'Nächste Folgen', description: 'The next unwatched episode of each series the user is watching.', inputSchema: { limit: z.number().int().min(1).max(50).default(15) }, annotations: readOnly },
+    async ({ limit }) => {
+      const data = await call<Items>(`/Shows/NextUp?${query({ Limit: limit, Fields: FIELDS })}`)
+      return result(data.Items.map(summary))
+    },
+  )
+
+  register(
+    'recently_added',
+    {
+      title: 'Neu hinzugefügt',
+      description: 'Newest titles in the library.',
+      inputSchema: { type: z.enum(['movie', 'series', 'all']).default('all'), limit: z.number().int().min(1).max(50).default(20) },
+      annotations: readOnly,
+    },
+    async ({ type, limit }) => {
+      const types = type === 'all' ? 'Movie,Series' : TYPE[type]
+      const data = await call<Item[]>(`/Items/Latest?${query({ IncludeItemTypes: types, Limit: limit, Fields: FIELDS })}`)
+      return result(data.map(summary))
+    },
+  )
+
+  register(
+    'my_ratings',
+    {
+      title: 'Meine Bewertungen',
+      description: 'All movies and seasons the user rated (1 to 5 stars), best first, with genres. A good basis for recommendations.',
+      inputSchema: { type: z.enum(['movie', 'season', 'all']).default('all') },
+      annotations: readOnly,
+    },
+    async ({ type }) => {
+      const types = type === 'all' ? 'Movie,Season' : TYPE[type]
+      const data = await call<Items>(`/Items?${query({ IncludeItemTypes: types, Recursive: true, Fields: 'Genres,ProductionYear', EnableImages: false })}`)
+      const rated = data.Items.filter((item) => stars(item)).map(summary)
+      return result(rated.sort((a, b) => (b.myStars ?? 0) - (a.myStars ?? 0)))
+    },
+  )
+
+  register(
+    'rate_title',
+    {
+      title: 'Bewerten',
+      description: 'Rates a movie or a season with 1 to 5 stars (0 removes the rating). Series are rated season by season; get_title lists the season ids.',
+      inputSchema: { id: z.string(), stars: z.number().int().min(0).max(5) },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ id, stars: value }) => {
+      const [item] = (await call<Items>(`/Items?${query({ ids: id })}`)).Items
+      if (!item) return fail('Titel nicht gefunden')
+      if (item.Type !== 'Movie' && item.Type !== 'Season') return fail('Bewertet werden Filme und einzelne Staffeln. Mit get_title bekommst du die Staffel ids einer Serie.')
+      await call(`/UserItems/${id}/UserData?${query({})}`, { method: 'POST', body: JSON.stringify({ Rating: value * 2 }) })
+      return result({ id, title: item.Type === 'Season' ? `${item.SeriesName} ${item.Name}` : item.Name, myStars: value || undefined })
+    },
+  )
+
+  register(
+    'set_watched',
+    {
+      title: 'Als gesehen markieren',
+      description: 'Marks a movie, episode, season or whole series as watched or unwatched.',
+      inputSchema: { id: z.string(), watched: z.boolean() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ id, watched }) => {
+      await call(`/UserPlayedItems/${id}?${query({})}`, { method: watched ? 'POST' : 'DELETE' })
+      return result({ id, watched })
+    },
+  )
+
+  register(
+    'list_folders',
+    { title: 'Ordner', description: 'The user\'s BurrowCinema folders (own collections like a watchlist) with their titles.', inputSchema: {}, annotations: readOnly },
+    async () => {
+      const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
+      return result(folders.map((f) => ({ id: f.id, name: f.name, titles: f.items.map((i) => ({ id: i.id, title: i.title, year: i.year, inLibrary: i.source === 'jellyfin' })) })))
+    },
+  )
+
+  register(
+    'add_to_folder',
+    {
+      title: 'Zu Ordner hinzufügen',
+      description: 'Adds a library movie or series (id from search_library) to a folder, created by name if it does not exist.',
+      inputSchema: { folder: z.string().min(1).describe('Folder name'), id: z.string() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ folder: name, id }) => {
+      const [item] = (await call<Items>(`/Items?${query({ ids: id })}`)).Items
+      if (!item || (item.Type !== 'Movie' && item.Type !== 'Series')) return fail('Nur Filme und Serien aus der Bibliothek können in Ordner.')
+      const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
+      // Posters need the address the devices use; existing folder entries know it, else JELLYFIN_PUBLIC_URL.
+      const known = folders.flatMap((f) => f.items).find((i) => i.source === 'jellyfin' && i.poster?.includes('/Items/'))?.poster
+      const server = known ? known.slice(0, known.indexOf('/Items/')) : publicJellyfin
+      const entry = {
+        key: `jellyfin:${item.Id}`,
+        source: 'jellyfin',
+        id: item.Id,
+        type: item.Type === 'Series' ? 'series' : 'movie',
+        title: item.Name,
+        year: item.ProductionYear,
+        rating: item.CommunityRating,
+        poster: item.ImageTags?.Primary && server ? `${server}/Items/${item.Id}/Images/Primary?maxWidth=400&quality=85` : undefined,
+      }
+      let folder = folders.find((f) => f.name.toLowerCase() === name.toLowerCase())
+      if (!folder) {
+        folder = { id: randomUUID(), name, items: [], createdAt: Date.now() }
+        folders.push(folder)
+      }
+      if (!folder.items.some((i) => i.key === entry.key)) folder.items.push(entry)
+      await writePref('burrowcinema', 'folders', folders)
+      return result({ folder: folder.name, added: item.Name, titles: folder.items.length })
+    },
+  )
+
+  register(
+    'downloads',
+    {
+      title: 'Downloads',
+      description: 'What Radarr and Sonarr are downloading right now: title, state, progress and time left.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async () => {
+      const out: unknown[] = []
+      for (const kind of ['radarr', 'sonarr'] as const) {
+        const client = await arr(kind).catch(() => undefined)
+        if (!client) continue
+        const path = kind === 'radarr' ? '/queue/details?includeMovie=true' : '/queue/details?includeSeries=true&includeEpisode=true'
+        type Record = { title?: string; status?: string; trackedDownloadState?: string; size?: number; sizeleft?: number; timeleft?: string; movie?: { title?: string }; series?: { title?: string }; episode?: { seasonNumber?: number; episodeNumber?: number } }
+        // One unreachable instance should not hide the other one's downloads.
+        const records = await client.fetchArr<Record[]>(path).catch((error: Error) => {
+          out.push({ source: kind, error: error.message })
+          return []
+        })
+        for (const r of records) {
+          out.push({
+            source: kind,
+            title: r.movie?.title ?? r.series?.title ?? r.title,
+            episode: r.episode ? `S${r.episode.seasonNumber}E${r.episode.episodeNumber}` : undefined,
+            state: r.trackedDownloadState === 'importPending' || r.trackedDownloadState === 'importing' ? r.trackedDownloadState : r.status,
+            progressPercent: r.size ? Math.floor((1 - (r.sizeleft ?? 0) / r.size) * 100) : undefined,
+            timeLeft: r.timeleft,
+          })
+        }
+      }
+      return result(out)
+    },
+  )
+
+  register(
+    'search_requestable',
+    {
+      title: 'Anfragbare Titel suchen',
+      description: 'Searches Radarr (movies) or Sonarr (series) for titles that are not in the library yet. Returns ids for request_title.',
+      inputSchema: { query: z.string().min(1), type: z.enum(['movie', 'series']) },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ query: term, type }) => {
+      const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr'
+      const { fetchArr } = await arr(kind)
+      type Raw = { id?: number; title: string; year?: number; tmdbId?: number; tvdbId?: number; overview?: string }
+      const found = await fetchArr<Raw[]>(`${kind === 'radarr' ? '/movie/lookup' : '/series/lookup'}?term=${encodeURIComponent(term)}`)
+      return result(
+        found.slice(0, 15).map((r) => ({ id: String(kind === 'radarr' ? r.tmdbId : r.tvdbId), title: r.title, year: r.year, alreadyRequested: Boolean(r.id), overview: r.overview?.slice(0, 200) })),
+      )
+    },
+  )
+
+  register(
+    'request_title',
+    {
+      title: 'Titel anfragen',
+      description: 'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in BurrowCinema. Uses the quality profile and folder chosen last time in the app.',
+      inputSchema: { id: z.string().describe('TMDB id (movie) or TVDB id (series) from search_requestable'), type: z.enum(['movie', 'series']) },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async ({ id, type }) => {
+      const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr'
+      const { fetchArr, settings } = await arr(kind)
+      const raw =
+        kind === 'radarr'
+          ? await fetchArr<Record<string, unknown>>(`/movie/lookup/tmdb?tmdbId=${encodeURIComponent(id)}`)
+          : (await fetchArr<Record<string, unknown>[]>(`/series/lookup?term=tvdb:${encodeURIComponent(id)}`))[0]
+      if (!raw) return fail('Titel nicht gefunden')
+      if (raw.id) return result({ title: raw.title, alreadyRequested: true })
+      const last = settings.lastRequest?.[kind]
+      const [profiles, folders] = await Promise.all([fetchArr<{ id: number }[]>('/qualityprofile'), fetchArr<{ path: string }[]>('/rootfolder')])
+      const options = {
+        qualityProfileId: profiles.find((p) => p.id === last?.qualityProfileId)?.id ?? profiles[0]?.id,
+        rootFolderPath: folders.find((f) => f.path === last?.rootFolderPath)?.path ?? folders[0]?.path,
+      }
+      if (!options.qualityProfileId || !options.rootFolderPath) return fail(`${kind} hat kein Qualitätsprofil oder keinen Speicherort.`)
+      const body =
+        kind === 'radarr'
+          ? { ...raw, ...options, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
+          : { ...raw, ...options, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { monitor: 'all', searchForMissingEpisodes: true } }
+      await fetchArr(kind === 'radarr' ? '/movie' : '/series', { method: 'POST', body: JSON.stringify(body) })
+      return result({ title: raw.title, requested: true, searching: true })
+    },
+  )
+
+  return server
+}
+
+export function mountMcp(app: Hono<any>, jellyfinUrl: string) {
+  const publicJellyfin = process.env.JELLYFIN_PUBLIC_URL?.replace(/\/+$/, '')
+  app.use('/mcp', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type', 'Mcp-Session-Id', 'Mcp-Protocol-Version', 'Last-Event-ID'], exposeHeaders: ['Mcp-Session-Id', 'WWW-Authenticate'] }))
+
+  app.all('/mcp', async (c) => {
+    const user = verifyAccessToken(c.req.header('Authorization'))
+    if (!user) {
+      // The pointer to the metadata starts the OAuth flow in the client.
+      return c.json({ error: 'invalid_token', error_description: 'Anmeldung nötig' }, 401, {
+        'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl(c)}"`,
+      })
+    }
+    const server = buildServer(jellyfinUrl, publicJellyfin, user)
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+    await server.connect(transport)
+    return transport.handleRequest(c.req.raw)
+  })
+}

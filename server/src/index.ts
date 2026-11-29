@@ -6,6 +6,8 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { db, transaction } from './db.ts'
+import { mountMcp } from './mcp.ts'
+import { mountOAuth } from './oauth.ts'
 
 const JELLYFIN_URL = (process.env.JELLYFIN_URL ?? '').replace(/\/+$/, '')
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN ?? 'https://maxgierlachowski.github.io').split(',')
@@ -212,6 +214,10 @@ app.get('/api/stats', (c) => {
     .all(user.id, Date.now())
   return c.json(rows)
 })
+
+// MCP for Claude and other clients at /mcp, with an OAuth login against Jellyfin.
+mountOAuth(app, JELLYFIN_URL)
+mountMcp(app, JELLYFIN_URL)
 
 // In the all in one image the built web app sits next to the API, so both share one address.
 if (existsSync(PUBLIC_DIR)) {

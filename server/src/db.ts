@@ -54,6 +54,27 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS participants_by_user ON participants (user_id);
+
+  -- MCP over OAuth: registered clients (e.g. Claude) and issued tokens. Tokens are stored as SHA-256 hashes only;
+  -- the Jellyfin token of the login is kept so the tools can act as that user.
+  CREATE TABLE IF NOT EXISTS oauth_clients (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    redirect_uris TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS oauth_tokens (
+    hash TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    user_name TEXT NOT NULL,
+    jellyfin_token TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS oauth_tokens_by_expiry ON oauth_tokens (expires_at);
 `)
 
 export function transaction(run: () => void) {
