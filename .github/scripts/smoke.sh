@@ -63,6 +63,7 @@ crash=$(crashes "smoke-$MODE-logcat-driver.txt")
 [ -n "$crash" ] && { echo "$crash"; fail "crash while driving"; }
 
 # Screenshots from the driver, small and base64 encoded, so they can be read from the job log as well.
+cp "smoke-$MODE-screen-end.png" "smoke-shot-$MODE-end.png" 2> /dev/null
 for f in smoke-shot-*.png; do
   [ -f "$f" ] || continue
   ffmpeg -loglevel error -y -i "$f" -vf scale=1280:-2 -q:v 5 "${f%.png}.jpg" && echo "SHOT-BEGIN ${f%.png}" && base64 "${f%.png}.jpg" && echo "SHOT-END"

@@ -69,10 +69,13 @@ export function askToInstall(release: AppRelease, onLater?: () => void) {
   ])
 }
 
+let checked = false
+
 /** Looks for an update once per start and asks, unless this release was skipped with "Später". */
 export function useUpdateCheck(enabled: boolean) {
   useEffect(() => {
-    if (!enabled || Platform.OS !== 'android' || !currentRelease) return
+    if (!enabled || checked || Platform.OS !== 'android' || !currentRelease) return
+    checked = true
     findUpdate()
       .then((release) => {
         if (release && load(SKIPPED_KEY, '') !== release.tag) askToInstall(release, () => save(SKIPPED_KEY, release.tag))
