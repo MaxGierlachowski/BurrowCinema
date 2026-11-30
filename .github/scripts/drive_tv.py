@@ -212,6 +212,7 @@ def sidebar(label):
     for _ in range(8):
         key('KEYCODE_DPAD_UP', pause=0.3)
     if not focus_to(label, 'DOWN', 8):
+        print(f'!! sidebar entry {label} not reached, focus {focused()}')
         return False
     key('KEYCODE_DPAD_CENTER', pause=4)
     return True
@@ -270,7 +271,7 @@ if __name__ == '__main__':
         home()
         if resume_arrival():
             back_home()
-        app_update()
         tour()
+        app_update()
     check('app alive at the end', alive())
     finish()
