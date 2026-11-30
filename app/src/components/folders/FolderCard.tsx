@@ -8,7 +8,7 @@ import { Poster } from '@/components/PosterCard'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { Focusable } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
 
 function Cover({ item }: { item?: FolderItem }) {
   return <View className="flex-1 overflow-hidden">{item && <Poster src={item.poster} title={item.title} />}</View>
@@ -44,15 +44,19 @@ export const FolderCard = memo(function FolderCard({ folder }: { folder: Folder 
         router.push(`/folders/${folder.id}` as Href)
       }}
       accessibilityLabel={folder.name}
-      className="rounded-xl"
+      focusStyle="none"
     >
-      <View className="aspect-square overflow-hidden rounded-xl border border-border bg-muted">
-        <Collage items={folder.items} />
-      </View>
-      <Text className="mt-2 font-medium" numberOfLines={1}>
-        {folder.name}
-      </Text>
-      <Text className="text-xs text-muted-foreground">{plural(folder.items.length, 'Titel', 'Titel')}</Text>
+      {({ focused }) => (
+        <>
+          <FocusFrame focused={focused} radius={12} className="aspect-square border border-border">
+            <Collage items={folder.items} />
+          </FocusFrame>
+          <Text className="font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 : 8 }} numberOfLines={1}>
+            {folder.name}
+          </Text>
+          <Text className="text-xs text-muted-foreground">{plural(folder.items.length, 'Titel', 'Titel')}</Text>
+        </>
+      )}
     </Focusable>
   )
 })

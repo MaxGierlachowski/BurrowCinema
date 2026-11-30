@@ -2,7 +2,9 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { Info, Play } from 'lucide-react-native'
-import { useWindowDimensions, View } from 'react-native'
+import { useEffect } from 'react'
+import { View } from 'react-native'
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { formatRating, formatRuntime, ticksToMinutes } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { backdropUrl, type BaseItem } from '@shared/jellyfin'
@@ -12,11 +14,13 @@ import { useLatest, useLibraryViews, useResume, type FocusMemory } from '@/compo
 import { episodeCode, ProgressBar, progressPercent } from '@/components/media/MediaCard'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
+import { feature } from '@/lib/featured'
 import { features } from '@/lib/features'
 import { itemHref, playHref } from '@/lib/routes'
+import { TV } from '@/lib/tv'
 
 /** The first title to continue, otherwise the newest movie. */
-function useHeroItem(): BaseItem | undefined {
+export function useHeroItem(): BaseItem | undefined {
   const resume = useResume()
   const views = useLibraryViews()
   const movies = views.data?.find((view) => view.CollectionType === 'movies')
@@ -25,56 +29,104 @@ function useHeroItem(): BaseItem | undefined {
   return resume.data?.[0] ?? latest.data?.[0]
 }
 
-/** Big featured title at the top of the TV home with "Fortsetzen"/"Abspielen" and "Details". */
-export function TvHero({ preferredFocus, focus }: { preferredFocus?: boolean; focus: FocusMemory }) {
+/** Backdrop of the featured title, anchored top right and fading into the page; crossfades when it changes. */
+export function FeaturedBackdrop({ item, height }: { item?: BaseItem; height: number }) {
   const session = useSession()
-  const { height } = useWindowDimensions()
-  const item = useHeroItem()
-  if (!item) return null
+  const source = item && backdropUrl(session, item, 1280)
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, width: '80%', height }}>
+      {!!source && (
+        <Image
+          source={source}
+          contentFit="cover"
+          contentPosition="top"
+          priority="high"
+          transition={400}
+          style={{ position: 'absolute', inset: 0 }}
+        />
+      )}
+      <LinearGradient
+        colors={[colors.background, `${colors.background}cc`, `${colors.background}00`]}
+        locations={[0, 0.3, 0.75]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ position: 'absolute', inset: 0 }}
+      />
+      <LinearGradient
+        colors={[`${colors.background}00`, `${colors.background}99`, colors.background]}
+        locations={[0.45, 0.75, 1]}
+        style={{ position: 'absolute', inset: 0 }}
+      />
+    </View>
+  )
+}
 
-  const resume = shouldOfferResume(item)
-  const percent = progressPercent(item)
+function metaLine(item: BaseItem) {
   const code = episodeCode(item)
-  const meta = [
+  return [
     code ? `${code} · ${item.Name}` : item.ProductionYear?.toString(),
     formatRuntime(ticksToMinutes(item.RunTimeTicks)),
     item.OfficialRating,
     formatRating(item.CommunityRating),
   ]
-  const backdrop = backdropUrl(session, item, 1920)
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/**
+ * Top of the TV start screen: the featured title (the hero item, or the focused card) with title, facts and two
+ * lines of overview. Play and Details belong to the hero item; they fade out while another title is featured and
+ * come back when the focus returns to them.
+ */
+export function FeaturedInfo({
+  item,
+  hero,
+  height,
+  preferredFocus,
+  focus,
+}: {
+  item?: BaseItem
+  hero?: BaseItem
+  height: number
+  preferredFocus?: boolean
+  focus: FocusMemory
+}) {
+  const isHero = !!hero && item?.Id === hero.Id
+  const shown = useSharedValue(1)
+  useEffect(() => {
+    shown.value = withTiming(isHero ? 1 : 0, { duration: 200 })
+  }, [isHero, shown])
+  const buttonsStyle = useAnimatedStyle(() => ({ opacity: shown.value }))
+  if (!item) return <View style={{ height }} />
+
+  const percent = progressPercent(item)
+  const resume = hero && shouldOfferResume(hero)
+  const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
 
   return (
-    <View className="-mx-8 justify-end overflow-hidden" style={{ height: height * 0.5 }}>
-      {!!backdrop && <Image source={backdrop} contentFit="cover" transition={200} style={{ position: 'absolute', inset: 0 }} />}
-      <LinearGradient
-        colors={[`${colors.background}00`, `${colors.background}b0`, colors.background]}
-        style={{ position: 'absolute', inset: 0 }}
-      />
-      <LinearGradient
-        colors={[`${colors.background}e0`, `${colors.background}00`]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.7, y: 0 }}
-        style={{ position: 'absolute', inset: 0 }}
-      />
-      <View className="w-1/2 gap-2 px-8 pb-2">
-        <Text className="text-3xl leading-tight font-bold tracking-tight" numberOfLines={2}>
-          {item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name}
+    <View className="justify-end" style={{ height, paddingHorizontal: TV.safeX, paddingBottom: 8 }}>
+      <Animated.View key={item.Id} entering={FadeIn.duration(220)} className="w-1/2 gap-2">
+        <Text className="text-4xl leading-tight font-bold tracking-tight" numberOfLines={2}>
+          {title}
         </Text>
-        <Text className="text-sm text-muted-foreground">{meta.filter(Boolean).join(' · ')}</Text>
+        <Text className="text-base text-foreground/80">{metaLine(item)}</Text>
         {!!item.Overview && (
-          <Text className="text-sm leading-relaxed text-muted-foreground" numberOfLines={3}>
+          <Text className="text-sm leading-relaxed text-foreground/75" numberOfLines={2}>
             {item.Overview}
           </Text>
         )}
-        {percent !== undefined && <ProgressBar percent={percent} className="w-64" />}
-        <View className="mt-2 flex-row gap-3">
+        {percent !== undefined && <ProgressBar percent={percent} className="mt-1 w-56" />}
+      </Animated.View>
+      {hero && (
+        <Animated.View style={buttonsStyle} className="mt-4 flex-row gap-3">
           {features.player && (
             <Button
               icon={Play}
               preferredFocus={preferredFocus || focus.preferred('hero:play')}
+              onFocus={() => feature(hero, 0)}
               onPress={() => {
                 focus.remember('hero:play')
-                router.push(playHref(item.Id, { start: resume ? 'resume' : 'beginning' }))
+                router.push(playHref(hero.Id, { start: resume ? 'resume' : 'beginning' }))
               }}
             >
               {resume ? 'Fortsetzen' : 'Abspielen'}
@@ -84,15 +136,16 @@ export function TvHero({ preferredFocus, focus }: { preferredFocus?: boolean; fo
             variant="secondary"
             icon={Info}
             preferredFocus={(preferredFocus && !features.player) || focus.preferred('hero:details')}
+            onFocus={() => feature(hero, 0)}
             onPress={() => {
               focus.remember('hero:details')
-              router.push(itemHref(item.Id))
+              router.push(itemHref(hero.Id))
             }}
           >
             Details
           </Button>
-        </View>
-      </View>
+        </Animated.View>
+      )}
     </View>
   )
 }

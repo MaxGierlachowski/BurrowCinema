@@ -46,7 +46,10 @@ import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { qk } from '@/lib/queryKeys'
 import { itemHref, playHref, seasonHref } from '@/lib/routes'
-import { Focusable, isTV } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
+
+/** Gap between a card's artwork and its text; on TV it leaves room for the focus ring. */
+const CARD_TEXT = isTV ? TV.focusRoom - 4 : 6
 
 /** Radarr movie (TMDB id) or Sonarr series (TVDB id) behind a Jellyfin title, when that one is set up. */
 function arrRef(item: BaseItem): { kind: ArrKind; id: string } | undefined {
@@ -74,16 +77,22 @@ function MissingSeason({
       title={series.Name}
       season={season.seasonNumber}
       trigger={(open) => (
-        <Focusable accessibilityLabel={`${name} anfragen`} onPress={open} className="rounded-lg">
-          <View className="aspect-[2/3] overflow-hidden rounded-lg border border-white/5 bg-muted opacity-50">
-            <Poster src={posterUrl(session, series, 300)} title={name} />
-          </View>
-          <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
-            {name}
-          </Text>
-          <Text className={season.status.active ? 'text-xs text-primary' : 'text-xs text-muted-foreground'} numberOfLines={1}>
-            {season.status.label}
-          </Text>
+        <Focusable accessibilityLabel={`${name} anfragen`} onPress={open} focusStyle="none">
+          {({ focused }) => (
+            <>
+              <FocusFrame focused={focused} className="aspect-[2/3] border border-white/5">
+                <View className="size-full opacity-40">
+                  <Poster src={posterUrl(session, series, 300)} title={name} />
+                </View>
+              </FocusFrame>
+              <Text className="text-sm font-medium" style={{ marginTop: CARD_TEXT }} numberOfLines={1}>
+                {name}
+              </Text>
+              <Text className={season.status.active ? 'text-xs text-primary' : 'text-xs text-muted-foreground'} numberOfLines={1}>
+                {season.status.label}
+              </Text>
+            </>
+          )}
         </Focusable>
       )}
     />
@@ -109,7 +118,7 @@ function Seasons({ series }: { series: BaseItem }) {
     <Row
       title={plural(entries.length, 'Staffel', 'Staffeln')}
       data={entries}
-      itemWidth={112}
+      itemWidth={isTV ? 124 : 112}
       keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
       renderItem={({ season, missing }) =>
         missing ? <MissingSeason series={series} tvdbId={tvdbId!} season={missing} /> : <JellyfinSeason series={series} season={season!} />
@@ -121,19 +130,23 @@ function Seasons({ series }: { series: BaseItem }) {
 function JellyfinSeason({ series, season }: { series: BaseItem; season: BaseItem }) {
   const session = useSession()
   return (
-    <Focusable accessibilityLabel={season.Name} onPress={() => router.push(seasonHref(season.Id, series.Id))} className="rounded-lg">
-      <View className="aspect-[2/3] overflow-hidden rounded-lg border border-white/5 bg-muted">
-        <Poster src={posterUrl(session, season, 300) ?? posterUrl(session, series, 300)} title={season.Name} />
-      </View>
-      <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
-        {season.Name}
-      </Text>
-      <View className="flex-row items-center gap-2">
-        {season.ChildCount !== undefined && (
-          <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
-        )}
-        <StarsBadge item={season} />
-      </View>
+    <Focusable accessibilityLabel={season.Name} onPress={() => router.push(seasonHref(season.Id, series.Id))} focusStyle="none">
+      {({ focused }) => (
+        <>
+          <FocusFrame focused={focused} className="aspect-[2/3] border border-white/5">
+            <Poster src={posterUrl(session, season, 300) ?? posterUrl(session, series, 300)} title={season.Name} />
+          </FocusFrame>
+          <Text className="text-sm font-medium" style={{ marginTop: CARD_TEXT }} numberOfLines={1}>
+            {season.Name}
+          </Text>
+          <View className="flex-row items-center gap-2">
+            {season.ChildCount !== undefined && (
+              <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
+            )}
+            <StarsBadge item={season} />
+          </View>
+        </>
+      )}
     </Focusable>
   )
 }
@@ -193,8 +206,8 @@ function NextEpisode({ episode }: { episode: BaseItem }) {
     <View className="mt-10">
       <Text className="mb-3 text-lg font-semibold">Nächste Folge</Text>
       <View className="flex-row gap-3">
-        <Focusable accessibilityLabel={episode.Name} onPress={() => router.push(itemHref(episode.Id))} className="w-40 rounded-lg">
-          <Thumb item={episode} />
+        <Focusable accessibilityLabel={episode.Name} onPress={() => router.push(itemHref(episode.Id))} focusStyle="none" className="w-40">
+          {({ focused }) => <Thumb item={episode} focused={focused} />}
         </Focusable>
         <View className="min-w-0 flex-1 gap-1.5">
           <Text className="font-medium" numberOfLines={2}>

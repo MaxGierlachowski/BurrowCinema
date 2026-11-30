@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { itemHref, personHref } from '@/lib/routes'
-import { Focusable } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 /** "S1:F2" for episodes, undefined otherwise. */
@@ -33,12 +33,12 @@ export function ProgressBar({ percent, className }: { percent: number; className
   )
 }
 
-/** Landscape still with progress, played mark and an optional overlay in the corner. */
-export function Thumb({ item, className }: { item: BaseItem; className?: string }) {
+/** Landscape still with progress, played mark and an optional overlay in the corner. With focused it is a TV focus frame. */
+export function Thumb({ item, className, focused }: { item: BaseItem; className?: string; focused?: boolean }) {
   const session = useSession()
   const percent = progressPercent(item)
   return (
-    <View className={cn('aspect-video overflow-hidden rounded-lg border border-border bg-muted', className)}>
+    <FocusFrame focused={!!focused} radius={12} className={cn('aspect-video border border-border', className)}>
       <Poster src={thumbUrl(session, item, 600)} title={item.SeriesName ?? item.Name} />
       {item.UserData?.Played && (
         <View accessibilityLabel="Gesehen" className="absolute top-1.5 right-1.5 rounded-full bg-black/60">
@@ -46,14 +46,14 @@ export function Thumb({ item, className }: { item: BaseItem; className?: string 
         </View>
       )}
       {percent !== undefined && <ProgressBar percent={percent} className="absolute right-2 bottom-2 left-2" />}
-    </View>
+    </FocusFrame>
   )
 }
 
-type Props = { item: BaseItem; preferredFocus?: boolean; onPress?: () => void }
+type Props = { item: BaseItem; preferredFocus?: boolean; onPress?: () => void; onFocus?: () => void }
 
 /** Landscape card for Continue Watching and Next Up: still, progress bar, title and episode line. */
-export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress }: Props) {
+export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress, onFocus }: Props) {
   const code = episodeCode(item)
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
   const subtitle = code ? `${code} · ${item.Name}` : item.ProductionYear?.toString()
@@ -61,20 +61,29 @@ export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress
     <Focusable
       accessibilityLabel={title}
       preferredFocus={preferredFocus}
+      focusStyle="none"
+      onFocus={onFocus}
       onPress={() => {
         haptic.tap()
         onPress?.()
         router.push(itemHref(item.Id))
       }}
-      className="rounded-lg"
     >
-      <Thumb item={item} />
-      <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
-        {title}
-      </Text>
-      <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-        {subtitle ?? ' '}
-      </Text>
+      {({ focused }) => (
+        <>
+          <Thumb item={item} focused={focused} />
+          <Text
+            className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
+            style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+          <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+            {subtitle ?? ' '}
+          </Text>
+        </>
+      )}
     </Focusable>
   )
 })
@@ -84,23 +93,29 @@ type PersonProps = { id: string; name: string; role?: string; image?: string }
 /** Round photo with name and role; opens the person page. */
 export function PersonCard({ id, name, role, image }: PersonProps) {
   return (
-    <Focusable accessibilityLabel={name} onPress={() => router.push(personHref(id))} className="items-center rounded-lg">
-      <View className="aspect-square w-full overflow-hidden rounded-full border border-white/10 bg-muted">
-        <Poster
-          src={image}
-          title={name
-            .split(' ')
-            .map((w) => w[0])
-            .join('')}
-        />
-      </View>
-      <Text className="mt-1.5 text-center text-xs font-medium" numberOfLines={2}>
-        {name}
-      </Text>
-      {!!role && (
-        <Text className="text-center text-[11px] text-muted-foreground" numberOfLines={1}>
-          {role}
-        </Text>
+    <Focusable accessibilityLabel={name} onPress={() => router.push(personHref(id))} focusStyle="none" className="items-center">
+      {({ focused }) => (
+        <>
+          <View className="w-full">
+            <FocusFrame focused={focused} radius={999} className="aspect-square border border-white/10">
+              <Poster
+                src={image}
+                title={name
+                  .split(' ')
+                  .map((w) => w[0])
+                  .join('')}
+              />
+            </FocusFrame>
+          </View>
+          <Text className="text-center text-xs font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }} numberOfLines={2}>
+            {name}
+          </Text>
+          {!!role && (
+            <Text className="text-center text-[11px] text-muted-foreground" numberOfLines={1}>
+              {role}
+            </Text>
+          )}
+        </>
       )}
     </Focusable>
   )

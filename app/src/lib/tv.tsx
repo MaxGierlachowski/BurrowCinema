@@ -8,6 +8,7 @@ import {
   BackHandler,
   Platform,
   Pressable,
+  StyleSheet,
   TVFocusGuideView,
   useTVEventHandler,
   View,
@@ -16,13 +17,98 @@ import {
   type TVRemoteEvent,
   type ViewStyle,
 } from 'react-native'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { withUniwind } from 'uniwind'
+import { colors } from '@shared/theme'
 import { cn } from '@/lib/utils'
 
 /** One APK for phone and TV: decided at runtime from the Android UI mode (also true on Fire TV). */
 export const isTV = Platform.isTV
 
-export const TV_FOCUS_SCALE = 1.06
+/** TV layout and focus tokens (dp on the 960 × 540 canvas), see docs/tv-design.md. */
+export const TV = {
+  /** Content distance to the screen edges (overscan); backgrounds bleed. */
+  safeX: 48,
+  safeY: 27,
+  /** Collapsed sidebar rail. */
+  rail: 72,
+  gap: 20,
+  /** Room every row and grid keeps around cards for the focus scale and ring. */
+  focusRoom: 16,
+  ring: 3,
+  ringGap: 4,
+  cardScale: 1.08,
+  buttonScale: 1.05,
+  /** Where the focused row of a page lands, from the top of the scroll view. */
+  keyline: 40,
+} as const
+
+const FOCUS_TIMING = { duration: 160, easing: Easing.bezier(0.2, 0, 0, 1) }
+
+/** Native TV scroll that moves the focused item to its keyline marker (scrollSnapAlign or scrollSnapOffset). */
+export const tvScrollProps = isTV
+  ? ({ snapToAlignment: 'item', scrollAnimationDuration: 280, scrollAnimationEasing: 'ease-out' } as const)
+  : {}
+
+/** 0 → 1 while focused, animated on the UI thread. */
+function useFocusProgress(focused: boolean) {
+  const progress = useSharedValue(0)
+  useEffect(() => {
+    progress.value = withTiming(focused ? 1 : 0, FOCUS_TIMING)
+  }, [focused, progress])
+  return progress
+}
+
+/** Cream ring with air around the element, faded in with the focus. */
+function FocusRing({ progress, radius }: { progress: SharedValue<number>; radius: number }) {
+  const style = useAnimatedStyle(() => ({ opacity: progress.value }))
+  const inset = -(TV.ring + TV.ringGap)
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          top: inset,
+          left: inset,
+          right: inset,
+          bottom: inset,
+          borderWidth: TV.ring,
+          borderColor: colors.foreground,
+          borderRadius: radius - inset,
+        },
+        style,
+      ]}
+    />
+  )
+}
+
+/**
+ * Artwork of a card: scales up and gets the ring while the card is focused (TV). The card's text stays below,
+ * outside the frame, so the ring never touches it.
+ */
+export function FocusFrame({
+  focused,
+  radius = 10,
+  className,
+  children,
+}: {
+  focused: boolean
+  radius?: number
+  className?: string
+  children: ReactNode
+}) {
+  const progress = useFocusProgress(focused)
+  const scale = useAnimatedStyle(() => ({ transform: [{ scale: 1 + (TV.cardScale - 1) * progress.value }] }))
+  return (
+    <Animated.View style={[{ borderRadius: radius }, isTV && scale]}>
+      <View className={cn('overflow-hidden bg-muted', className)} style={{ borderRadius: radius }}>
+        {children}
+      </View>
+      {isTV && <FocusRing progress={progress} radius={radius} />}
+    </Animated.View>
+  )
+}
 
 /** Instance of a View or Pressable, for refs and FocusGuide destinations (View is a function component in RN 0.88 types). */
 export type ViewRef = ComponentRef<typeof View>
@@ -104,17 +190,28 @@ export type FocusableProps = Omit<PressableProps, 'children' | 'style'> & {
   /** Gets the focus when the screen opens (hasTVPreferredFocus). Use once per pushed screen. */
   preferredFocus?: boolean
   className?: string
-  /** Extra classes while focused (TV only). The default ring is a primary border. */
+  /** Extra classes while focused (TV only). */
   focusedClassName?: string
+  /**
+   * How focus shows on TV: 'ring' scales slightly and draws a ring with air around it, 'lift' only scales
+   * (the element changes its own colours, like buttons), 'none' leaves it to the children (cards with FocusFrame).
+   */
+  focusStyle?: 'ring' | 'lift' | 'none'
+  /** Corner radius of the ring, matching the element. */
+  ringRadius?: number
   style?: StyleProp<ViewStyle>
   children: ReactNode | ((state: { focused: boolean }) => ReactNode)
 }
 
-/** Pressable that shows focus on TV (primary ring, slight zoom) and behaves like a normal Pressable on phones. */
+const AnimatedPressable = withUniwind(Animated.createAnimatedComponent(Pressable))
+
+/** Pressable that shows focus on TV (see focusStyle) and behaves like a normal Pressable on phones. */
 export function Focusable({
   preferredFocus,
   className,
   focusedClassName,
+  focusStyle = 'ring',
+  ringRadius = 12,
   style,
   children,
   onFocus,
@@ -125,8 +222,11 @@ export function Focusable({
 }: FocusableProps & { ref?: Ref<ViewRef> }): ReactElement {
   const [focused, setFocused] = useState(false)
   const showFocus = isTV && focused
+  const progress = useFocusProgress(showFocus)
+  const scale = focusStyle === 'none' ? 1 : TV.buttonScale
+  const lift = useAnimatedStyle(() => ({ transform: [{ scale: 1 + (scale - 1) * progress.value }] }))
   return (
-    <Pressable
+    <AnimatedPressable
       ref={ref}
       accessibilityRole={accessibilityRole}
       hasTVPreferredFocus={isTV && preferredFocus}
@@ -138,16 +238,13 @@ export function Focusable({
         setFocused(false)
         onBlur?.(e)
       }}
-      className={cn(
-        isTV ? 'border-2 border-transparent' : 'active:opacity-80',
-        className,
-        showFocus && cn('border-primary', focusedClassName),
-      )}
-      style={[style, showFocus && { transform: [{ scale: TV_FOCUS_SCALE }] }]}
+      className={cn(!isTV && 'active:opacity-80', className, showFocus && focusedClassName)}
+      style={[style, isTV && lift]}
       {...props}
     >
       {typeof children === 'function' ? children({ focused: showFocus }) : children}
-    </Pressable>
+      {isTV && focusStyle === 'ring' && <FocusRing progress={progress} radius={ringRadius} />}
+    </AnimatedPressable>
   )
 }
 

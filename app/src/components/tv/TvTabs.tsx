@@ -2,12 +2,10 @@ import { router, useIsFocused, usePathname } from 'expo-router'
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
 import { Download, Film, FolderHeart, House, Search, Settings, Tv } from 'lucide-react-native'
 import { useRef } from 'react'
-import { View } from 'react-native'
 import { toast } from 'sonner-native'
-import { Logo } from '@/components/BurrowMark'
 import { libraryHref } from '@/lib/routes'
 import { useBackHandler } from '@/lib/tv'
-import { SidebarItem, sidebarStyle } from './TvSidebar'
+import { SidebarItem, SidebarLogo, SidebarPanel, SidebarProvider, sidebarStyle } from './TvSidebar'
 
 const EXIT_WINDOW_MS = 2000
 
@@ -35,28 +33,29 @@ function useTvBack() {
 export function TvTabs() {
   useTvBack()
   return (
-    <Tabs style={{ flexDirection: 'row' }}>
-      <TabList style={sidebarStyle}>
-        <View className="mb-8 px-4">
-          <Logo />
-        </View>
-        <TabTrigger name="index" href="/" asChild>
-          <SidebarItem icon={House} label="Start" />
-        </TabTrigger>
-        <TabTrigger name="search" href="/search" asChild>
-          <SidebarItem icon={Search} label="Suche" />
-        </TabTrigger>
-        <SidebarItem icon={Film} label="Filme" onPress={() => router.push(libraryHref('Movie'))} />
-        <SidebarItem icon={Tv} label="Serien" onPress={() => router.push(libraryHref('Series'))} />
-        <TabTrigger name="folders" href="/folders" asChild>
-          <SidebarItem icon={FolderHeart} label="Ordner" />
-        </TabTrigger>
-        <TabTrigger name="downloads" href="/downloads" asChild>
-          <SidebarItem icon={Download} label="Downloads" />
-        </TabTrigger>
-        <SidebarItem icon={Settings} label="Einstellungen" onPress={() => router.push('/settings')} />
-      </TabList>
-      <TabSlot style={{ flex: 1 }} />
-    </Tabs>
+    <SidebarProvider>
+      <Tabs style={{ flexDirection: 'row' }}>
+        <TabList style={sidebarStyle}>
+          <SidebarPanel />
+          <SidebarLogo />
+          <TabTrigger name="index" href="/" asChild>
+            <SidebarItem icon={House} label="Start" />
+          </TabTrigger>
+          <TabTrigger name="search" href="/search" asChild>
+            <SidebarItem icon={Search} label="Suche" />
+          </TabTrigger>
+          <SidebarItem icon={Film} label="Filme" onPress={() => router.push(libraryHref('Movie'))} />
+          <SidebarItem icon={Tv} label="Serien" onPress={() => router.push(libraryHref('Series'))} />
+          <TabTrigger name="folders" href="/folders" asChild>
+            <SidebarItem icon={FolderHeart} label="Ordner" />
+          </TabTrigger>
+          <TabTrigger name="downloads" href="/downloads" asChild>
+            <SidebarItem icon={Download} label="Downloads" />
+          </TabTrigger>
+          <SidebarItem icon={Settings} label="Einstellungen" onPress={() => router.push('/settings')} />
+        </TabList>
+        <TabSlot style={{ flex: 1 }} />
+      </Tabs>
+    </SidebarProvider>
   )
 }

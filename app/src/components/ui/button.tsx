@@ -4,13 +4,13 @@ import type { ReactNode } from 'react'
 import { ActivityIndicator } from 'react-native'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
-import { Focusable, type FocusableProps } from '@/lib/tv'
+import { Focusable, isTV, type FocusableProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { Icon, type IconColor } from './icon'
 import { Text } from './text'
 
-// Focusable adds the press feedback on phones and the focus ring on TV.
-const buttonVariants = cva('flex-row items-center justify-center gap-2 rounded-xl', {
+// Focusable adds the press feedback on phones; on TV buttons are pills that turn cream while focused.
+const buttonVariants = cva(cn('flex-row items-center justify-center gap-2', isTV ? 'rounded-full' : 'rounded-xl'), {
   variants: {
     variant: {
       default: 'bg-primary',
@@ -20,9 +20,9 @@ const buttonVariants = cva('flex-row items-center justify-center gap-2 rounded-x
       destructive: 'bg-destructive/15',
     },
     size: {
-      default: 'h-11 px-4',
+      default: isTV ? 'h-11 px-5' : 'h-11 px-4',
       sm: 'h-9 px-3',
-      lg: 'h-12 px-5',
+      lg: isTV ? 'h-12 px-6' : 'h-12 px-5',
       icon: 'size-11',
       'icon-sm': 'size-9',
       'icon-lg': 'size-14 rounded-full',
@@ -63,7 +63,7 @@ export function Button({
   hitSlop = size === 'sm' || size === 'icon-sm' ? 4 : undefined,
   ...props
 }: Props) {
-  const color = textColor[variant ?? 'default']
+  const base = textColor[variant ?? 'default']
   return (
     <Focusable
       disabled={disabled || loading}
@@ -72,17 +72,30 @@ export function Button({
         onPress?.(e)
       }}
       hitSlop={hitSlop}
+      focusStyle="lift"
+      focusedClassName="bg-foreground"
       className={cn(buttonVariants({ variant, size }), (disabled || loading) && 'opacity-50', className)}
       {...props}
     >
-      {loading ? <ActivityIndicator size="small" color={colors[color]} /> : icon && <Icon as={icon} color={color} size={size === 'icon-lg' ? 26 : 18} />}
-      {typeof children === 'string' ? (
-        <Text className="font-medium" style={{ color: colors[color] }}>
-          {children}
-        </Text>
-      ) : (
-        children
-      )}
+      {({ focused }) => {
+        const color: IconColor = focused ? 'background' : base
+        return (
+          <>
+            {loading ? (
+              <ActivityIndicator size="small" color={colors[color]} />
+            ) : (
+              icon && <Icon as={icon} color={color} size={size === 'icon-lg' ? 26 : 18} />
+            )}
+            {typeof children === 'string' ? (
+              <Text className="font-medium" style={{ color: colors[color] }}>
+                {children}
+              </Text>
+            ) : (
+              children
+            )}
+          </>
+        )
+      }}
     </Focusable>
   )
 }

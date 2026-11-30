@@ -390,7 +390,7 @@ export async function getNextUp(s: Session, opts: { limit?: number; seriesId?: s
 
 /** Recently added items of one library. The answer is a plain array. */
 export function getLatest(s: Session, parentId: string, limit = 20) {
-  const params = query({ userId: s.userId, parentId, limit, fields: LIST_FIELDS, imageTypeLimit: 1 })
+  const params = query({ userId: s.userId, parentId, limit, fields: `${LIST_FIELDS},Overview`, imageTypeLimit: 1 })
   return request<BaseItem[]>(s, `/Items/Latest?${params}`)
 }
 

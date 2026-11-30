@@ -1,13 +1,18 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { Clapperboard, Tv } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ScrollView, useWindowDimensions, View } from 'react-native'
+import { useSession } from '@shared/hooks/useAuth'
+import { getItem, type BaseItem } from '@shared/jellyfin'
 import { HomeRows } from '@/components/home/HomeRows'
-import { TvHero } from '@/components/home/TvHero'
+import { FeaturedBackdrop, FeaturedInfo, useHeroItem } from '@/components/home/TvHero'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
+import { feature, useFeatured } from '@/lib/featured'
+import { qk } from '@/lib/queryKeys'
 import { libraryHref } from '@/lib/routes'
-import { Focusable, useFocusMemory } from '@/lib/tv'
+import { Focusable, TV, tvScrollProps, useFocusMemory } from '@/lib/tv'
 
 const LIBRARIES = [
   { type: 'Movie', label: 'Alle Filme', icon: Clapperboard },
@@ -17,8 +22,16 @@ const LIBRARIES = [
 // The hero takes the focus once per app start; afterwards the remembered card wins.
 let heroFocused = false
 
-/** TV start screen: hero, the home rows and the way into the full libraries. The sidebar (TvTabs) adds its own spacing. */
+/**
+ * TV start screen as an immersive list: the top shows the featured title big over its backdrop, the rows slide up
+ * underneath with the focused row right below it. Details of a card that keeps the focus are loaded ahead.
+ */
 export function TvHome() {
+  const session = useSession()
+  const queryClient = useQueryClient()
+  const { height } = useWindowDimensions()
+  const hero = useHeroItem()
+  const featured = useFeatured() ?? hero
   const memory = useFocusMemory('home')
   const [heroFocus, setHeroFocus] = useState(!heroFocused)
   useEffect(() => {
@@ -32,30 +45,49 @@ export function TvHome() {
     },
   }
 
+  const prefetch = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onFocusItem = useCallback(
+    (item: BaseItem) => {
+      feature(item)
+      clearTimeout(prefetch.current)
+      prefetch.current = setTimeout(() => {
+        void queryClient.prefetchQuery({ queryKey: qk.item(item.Id), queryFn: () => getItem(session, item.Id), staleTime: 60_000 })
+      }, 400)
+    },
+    [queryClient, session],
+  )
+
+  const heroHeight = Math.round(height * 0.46)
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="px-8 pb-12">
-      <TvHero preferredFocus={heroFocus} focus={focus} />
-      <HomeRows focus={focus} />
-      <View className="mt-6">
-        <Text className="mb-3 text-lg font-semibold">Bibliotheken</Text>
-        <View className="flex-row gap-4 py-2">
-          {LIBRARIES.map(({ type, label, icon }) => (
-            <Focusable
-              key={type}
-              accessibilityLabel={label}
-              preferredFocus={focus.preferred(type)}
-              onPress={() => {
-                focus.remember(type)
-                router.push(libraryHref(type))
-              }}
-              className="h-24 w-64 flex-row items-center gap-4 rounded-xl bg-card px-6"
-            >
-              <Icon as={icon} size={28} color="primary" />
-              <Text className="text-lg font-semibold">{label}</Text>
-            </Focusable>
-          ))}
+    <View className="flex-1 bg-background">
+      <FeaturedBackdrop item={featured} height={Math.round(height * 0.72)} />
+      <FeaturedInfo item={featured} hero={hero} height={heroHeight} preferredFocus={heroFocus} focus={focus} />
+      <ScrollView {...tvScrollProps} className="flex-1" contentContainerStyle={{ paddingTop: 4, paddingBottom: height * 0.6 }}>
+        <View style={{ paddingHorizontal: TV.safeX }}>
+          <HomeRows focus={focus} onFocusItem={onFocusItem} snapOffset={0} />
         </View>
-      </View>
-    </ScrollView>
+        <View scrollSnapOffset={0} collapsable={false} style={{ paddingHorizontal: TV.safeX }}>
+          <Text className="text-xl font-semibold">Bibliotheken</Text>
+          <View className="flex-row" style={{ gap: TV.gap, paddingVertical: TV.focusRoom }}>
+            {LIBRARIES.map(({ type, label, icon }) => (
+              <Focusable
+                key={type}
+                accessibilityLabel={label}
+                preferredFocus={focus.preferred(type)}
+                ringRadius={16}
+                onPress={() => {
+                  focus.remember(type)
+                  router.push(libraryHref(type))
+                }}
+                className="h-24 w-64 flex-row items-center gap-4 rounded-2xl bg-card/90 px-6"
+              >
+                <Icon as={icon} size={28} color="primary" />
+                <Text className="text-lg font-semibold">{label}</Text>
+              </Focusable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   )
 }

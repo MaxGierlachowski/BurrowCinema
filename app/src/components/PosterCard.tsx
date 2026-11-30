@@ -7,7 +7,7 @@ import { FlatList, useWindowDimensions, View, type RefreshControlProps, type Scr
 import { itemLink, type FolderItem } from '@shared/folders'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
-import { Focusable, isTV } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV, tvScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './ui/skeleton'
 import { Text } from './ui/text'
@@ -45,37 +45,48 @@ type CardProps = {
   preferredFocus?: boolean
   /** Called before opening the title, e.g. to remember the card for the TV focus. */
   onPress?: () => void
+  /** TV: the card got the focus, e.g. to show it in the hero. */
+  onFocus?: () => void
 }
 
-export const PosterCard = memo(function PosterCard({ item, badge, action, preferredFocus, onPress }: CardProps) {
+export const PosterCard = memo(function PosterCard({ item, badge, action, preferredFocus, onPress, onFocus }: CardProps) {
   return (
     <View>
       <Focusable
         accessibilityLabel={item.title}
         preferredFocus={preferredFocus}
+        focusStyle="none"
+        onFocus={onFocus}
         onPress={() => {
           haptic.tap()
           onPress?.()
           router.push(itemLink(item) as Href)
         }}
-        className="rounded-lg"
       >
-        <View className="aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted">
-          <Poster src={item.poster} title={item.title} />
-          {badge && <View className="absolute bottom-1.5 left-1.5">{badge}</View>}
-        </View>
-        <Text className="mt-1.5 text-sm font-medium" numberOfLines={1}>
-          {item.title}
-        </Text>
-        <View className="flex-row justify-between">
-          <Text className="text-xs text-muted-foreground">{item.year ?? ' '}</Text>
-          {!!item.rating && (
-            <View className="flex-row items-center gap-0.5">
-              <Star size={12} color={colors.primary} fill={colors.primary} />
-              <Text className="text-xs text-muted-foreground">{item.rating.toFixed(1)}</Text>
+        {({ focused }) => (
+          <>
+            <FocusFrame focused={focused} className="aspect-[2/3] border border-border">
+              <Poster src={item.poster} title={item.title} />
+              {badge && <View className="absolute bottom-1.5 left-1.5">{badge}</View>}
+            </FocusFrame>
+            <Text
+              className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
+              style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }}
+              numberOfLines={1}
+            >
+              {item.title}
+            </Text>
+            <View className="flex-row justify-between">
+              <Text className="text-xs text-muted-foreground">{item.year ?? ' '}</Text>
+              {!!item.rating && (
+                <View className="flex-row items-center gap-0.5">
+                  <Star size={12} color={colors.primary} fill={colors.primary} />
+                  <Text className="text-xs text-muted-foreground">{item.rating.toFixed(1)}</Text>
+                </View>
+              )}
             </View>
-          )}
-        </View>
+          </>
+        )}
       </Focusable>
       {action && <View className="absolute top-1.5 right-1.5">{action}</View>}
     </View>
@@ -116,20 +127,27 @@ export function PosterGrid<T>({
   ...props
 }: GridProps<T>) {
   const columns = useGridColumns()
-  // TV: keep posters out of the overscan area at the screen edges.
-  const style = { paddingHorizontal: isTV ? 40 : 10, ...contentContainerStyle }
+  const { height } = useWindowDimensions()
+  // TV: posters keep the safe area at the edges and 20 dp between each other.
+  const style = { paddingHorizontal: isTV ? TV.safeX - TV.gap / 2 : 10, ...contentContainerStyle }
   if (isTV) {
     return (
       <FlatList
         numColumns={columns}
         key={columns}
         renderItem={({ item }) => (
-          <View className="px-1.5 pt-2 pb-4" style={{ width: `${100 / columns}%` }}>
+          // The focused row lands at a quarter of the screen.
+          <View
+            scrollSnapOffset={Math.round(height * 0.25)}
+            collapsable={false}
+            style={{ width: `${100 / columns}%`, paddingHorizontal: TV.gap / 2, paddingTop: TV.focusRoom, paddingBottom: 8 }}
+          >
             {renderItem(item)}
           </View>
         )}
         removeClippedSubviews={false}
-        contentContainerStyle={style}
+        {...tvScrollProps}
+        contentContainerStyle={{ paddingBottom: height * 0.4, ...style }}
         ListHeaderComponent={ListHeaderComponent ?? undefined}
         ListEmptyComponent={ListEmptyComponent ?? undefined}
         ListFooterComponent={ListFooterComponent ?? undefined}

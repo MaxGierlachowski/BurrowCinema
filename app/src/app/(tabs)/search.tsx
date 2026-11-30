@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Search as SearchIcon, X } from 'lucide-react-native'
+import { CheckCircle2, Mic, Search as SearchIcon, X } from 'lucide-react-native'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
-import { ARR_LABEL, getArrSettings, searchArr, type ArrKind } from '@shared/arr'
+import { toast } from 'sonner-native'
+import { ARR_LABEL, getArrSettings, searchArr, type ArrItem, type ArrKind } from '@shared/arr'
 import { fromArr, fromJellyfin } from '@shared/folders'
 import { useSession } from '@shared/hooks/useAuth'
 import { getItems, posterUrl, searchPeople } from '@shared/jellyfin'
@@ -24,7 +25,8 @@ import { Sheet } from '@/components/ui/sheet'
 import { SheetInput } from '@/components/ui/sheet-input'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { isTV } from '@/lib/tv'
+import { isTV, tvScrollProps } from '@/lib/tv'
+import { listen, voiceAvailable } from '@/lib/voice'
 
 function useDebounced(value: string, delay = 400) {
   const [debounced, setDebounced] = useState(value)
@@ -70,7 +72,42 @@ function ArrLink({ kind, connected, onPress }: { kind: ArrKind; connected: boole
   )
 }
 
-function ArrSheet({ kind, open, onOpenChange, onChange }: { kind: ArrKind; open: boolean; onOpenChange: (open: boolean) => void; onChange: () => void }) {
+/** TV: microphone next to the search field, opens the system voice input. */
+function VoiceButton({ onResult }: { onResult: (text: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      variant="secondary"
+      size="icon-lg"
+      icon={Mic}
+      loading={busy}
+      accessibilityLabel="Sprachsuche"
+      onPress={async () => {
+        setBusy(true)
+        try {
+          const text = await listen()
+          if (text) onResult(text)
+        } catch {
+          toast.error('Sprachsuche ist auf diesem Gerät nicht verfügbar')
+        } finally {
+          setBusy(false)
+        }
+      }}
+    />
+  )
+}
+
+function ArrSheet({
+  kind,
+  open,
+  onOpenChange,
+  onChange,
+}: {
+  kind: ArrKind
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onChange: () => void
+}) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`${ARR_LABEL[kind]} verbinden`} description={ARR_HINT(kind)}>
       <ArrForm
@@ -125,6 +162,31 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
   const results = query.data?.filter((item) => !knownIds.has(item.id)) ?? []
   const label = kind === 'radarr' ? 'Filme' : 'Serien'
 
+  const card = (item: ArrItem) => (
+    <PosterCard
+      item={fromArr(item)}
+      badge={
+        item.inArr ? (
+          <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" />
+        ) : (
+          <Badge variant="secondary" className="bg-black/70">
+            Nicht geladen
+          </Badge>
+        )
+      }
+    />
+  )
+  if (isTV && results.length) {
+    return (
+      <Row
+        title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}
+        data={results.slice(0, 24)}
+        itemWidth={124}
+        keyExtractor={(item) => item.id}
+        renderItem={card}
+      />
+    )
+  }
   return (
     <Section title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}>
       {query.isLoading && <Skeletons />}
@@ -134,24 +196,7 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
         </Text>
       )}
       {query.isSuccess && results.length === 0 && <Text className="text-sm text-muted-foreground">Keine weiteren Treffer.</Text>}
-      <WrapGrid
-        data={results.slice(0, 24)}
-        keyExtractor={(item) => item.id}
-        renderItem={(item) => (
-          <PosterCard
-            item={fromArr(item)}
-            badge={
-              item.inArr ? (
-                <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" />
-              ) : (
-                <Badge variant="secondary" className="bg-black/70">
-                  Nicht geladen
-                </Badge>
-              )
-            }
-          />
-        )}
-      />
+      <WrapGrid data={results.slice(0, 24)} keyExtractor={(item) => item.id} renderItem={card} />
     </Section>
   )
 }
@@ -188,24 +233,36 @@ export default function Search() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pt-4 pb-10"
+        contentContainerClassName={isTV ? 'px-12 pt-8' : 'px-4 pt-4 pb-10'}
+        contentContainerStyle={isTV ? { paddingBottom: 320 } : undefined}
+        {...(isTV ? tvScrollProps : {})}
       >
-        <View className="justify-center">
-          <Input
-            value={input}
-            onChangeText={setInput}
-            placeholder="Filme und Serien suchen"
-            returnKeyType="search"
-            autoCorrect={false}
-            className="pl-11 pr-12"
-          />
-          <View pointerEvents="none" className="absolute left-3.5">
-            <Icon as={SearchIcon} color="mutedForeground" />
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1 justify-center">
+            <Input
+              value={input}
+              onChangeText={setInput}
+              placeholder="Filme und Serien suchen"
+              returnKeyType="search"
+              autoCorrect={false}
+              className="pl-11 pr-12"
+            />
+            <View pointerEvents="none" className="absolute left-3.5">
+              <Icon as={SearchIcon} color="mutedForeground" />
+            </View>
+            {!!input && (
+              // clearButtonMode is iOS only, so the clear button is drawn here.
+              <Button
+                variant="ghost"
+                size="icon"
+                icon={X}
+                accessibilityLabel="Suche löschen"
+                onPress={() => setInput('')}
+                className="absolute right-0.5"
+              />
+            )}
           </View>
-          {!!input && (
-            // clearButtonMode is iOS only, so the clear button is drawn here.
-            <Button variant="ghost" size="icon" icon={X} accessibilityLabel="Suche löschen" onPress={() => setInput('')} className="absolute right-0.5" />
-          )}
+          {isTV && voiceAvailable && <VoiceButton onResult={setInput} />}
         </View>
 
         {!searching && (
@@ -234,10 +291,23 @@ export default function Search() {
           </View>
         )}
 
-        {searching && library.isSuccess && (
+        {searching && library.isSuccess && isTV && items.length > 0 && (
+          <Row
+            title="In deiner Bibliothek"
+            data={items}
+            itemWidth={124}
+            keyExtractor={(item) => item.Id}
+            renderItem={(item) => <PosterCard item={fromJellyfin(session, item)} />}
+          />
+        )}
+        {searching && library.isSuccess && (!isTV || items.length === 0) && (
           <Section title="In deiner Bibliothek">
             {items.length === 0 && <Text className="text-sm text-muted-foreground">Nichts gefunden.</Text>}
-            <WrapGrid data={items} keyExtractor={(item) => item.Id} renderItem={(item) => <PosterCard item={fromJellyfin(session, item)} />} />
+            <WrapGrid
+              data={items}
+              keyExtractor={(item) => item.Id}
+              renderItem={(item) => <PosterCard item={fromJellyfin(session, item)} />}
+            />
           </Section>
         )}
         {searching && library.isSuccess && <MoreResults term={term} />}
@@ -259,7 +329,9 @@ export default function Search() {
         {/* Wait for the library so items already downloaded can be filtered out of the Radarr/Sonarr results. */}
         {searching &&
           library.isSuccess &&
-          (['radarr', 'sonarr'] as const).map((kind) => (arr[kind] ? <ArrResults key={kind} kind={kind} term={term} knownIds={knownIds} /> : null))}
+          (['radarr', 'sonarr'] as const).map((kind) =>
+            arr[kind] ? <ArrResults key={kind} kind={kind} term={term} knownIds={knownIds} /> : null,
+          )}
 
         {searching && !arr.radarr && !arr.sonarr && (
           <View className="mt-8 rounded-xl border border-border bg-card p-4">

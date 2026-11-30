@@ -2,8 +2,9 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, useWindowDimensions, View } from 'react-native'
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@shared/theme'
 import { Poster } from '@/components/PosterCard'
@@ -11,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { isTV } from '@/lib/tv'
+import { isTV, TV, tvScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -33,7 +34,7 @@ type Props = {
 }
 
 /** Side padding; TVs keep text and buttons out of the overscan area at the screen edges. */
-const PAD = isTV ? 'px-12' : 'px-4'
+const PAD = isTV ? 'px-12' : 'px-4' // px-12 = TV.safeX
 
 /** Same as the web: 38% of the screen height, at least 14rem. */
 function useBackdropHeight() {
@@ -68,14 +69,94 @@ function Title({ title, logo }: { title: string; logo?: string }) {
         contentPosition="left"
         onError={() => setFailed(true)}
         accessibilityLabel={title}
-        style={{ height: 56, width: '100%' }}
+        style={{ height: isTV ? 72 : 56, width: '100%' }}
       />
     )
   }
-  return <Text className="text-2xl leading-tight font-bold tracking-tight">{title}</Text>
+  return <Text className={cn('leading-tight font-bold tracking-tight', isTV ? 'text-4xl' : 'text-2xl')}>{title}</Text>
+}
+
+/** True a moment after mount: secondary sections wait until the page transition is done (TV performance). */
+export function useDeferredMount(delay = 300) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let idle: number | undefined
+    const timer = setTimeout(() => {
+      idle = requestIdleCallback(() => setReady(true))
+    }, delay)
+    return () => {
+      clearTimeout(timer)
+      if (idle !== undefined) cancelIdleCallback(idle)
+    }
+  }, [delay])
+  return ready
+}
+
+/**
+ * TV detail: the backdrop fills the screen and stays, a left and a bottom scrim carry the text. Title, facts and
+ * actions sit on the left; seasons, cast and similar titles scroll up under the keyline once the page is shown.
+ */
+function TvDetailLayout(props: Props) {
+  const { title, kicker, backdrop, logo, meta, genres, overview, badges, status, actions, children } = props
+  const { height } = useWindowDimensions()
+  const ready = useDeferredMount()
+  const top = Math.round(height * 0.2)
+
+  return (
+    <View className="flex-1 bg-background">
+      {backdrop && (
+        <Image
+          source={backdrop}
+          contentFit="cover"
+          contentPosition="top right"
+          priority="high"
+          transition={300}
+          style={{ position: 'absolute', inset: 0 }}
+        />
+      )}
+      <LinearGradient
+        colors={[`${colors.background}f2`, `${colors.background}b3`, `${colors.background}00`]}
+        locations={[0, 0.45, 0.8]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{ position: 'absolute', inset: 0 }}
+      />
+      <LinearGradient
+        colors={[`${colors.background}00`, `${colors.background}cc`, colors.background]}
+        locations={[0.35, 0.7, 1]}
+        style={{ position: 'absolute', inset: 0 }}
+      />
+      <ScrollView {...tvScrollProps} contentContainerStyle={{ paddingTop: top, paddingBottom: height * 0.5 }}>
+        <Animated.View entering={FadeInDown.duration(260)} scrollSnapOffset={top} collapsable={false} className="w-3/5 gap-3 px-12">
+          {kicker}
+          <Title title={title} logo={logo} />
+          <Text className="text-base text-foreground/80">{meta.filter(Boolean).join(' · ')}</Text>
+          {badges && <View className="flex-row flex-wrap gap-1.5">{badges}</View>}
+          {!!genres?.length && <Text className="text-sm text-muted-foreground">{genres.join(' · ')}</Text>}
+          {overview && (
+            <Text className="text-base leading-relaxed text-foreground/85" numberOfLines={4}>
+              {overview}
+            </Text>
+          )}
+          {status}
+          {actions && <View className="mt-2 flex-row flex-wrap gap-3">{actions}</View>}
+        </Animated.View>
+        {ready && (
+          <Animated.View entering={FadeIn.duration(300)} className="px-12">
+            {children}
+          </Animated.View>
+        )}
+      </ScrollView>
+    </View>
+  )
 }
 
 export function DetailLayout(props: Props) {
+  if (isTV) return <TvDetailLayout {...props} />
+  return <PhoneDetailLayout {...props} />
+}
+
+function PhoneDetailLayout(props: Props) {
   const { title, kicker, backdrop, poster, logo, meta, genres, tagline, overview, badges, status, actions, children } = props
   const insets = useSafeAreaInsets()
   const height = useBackdropHeight()
@@ -84,7 +165,9 @@ export function DetailLayout(props: Props) {
     <View className="flex-1 bg-background">
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View className="overflow-hidden" style={{ height }}>
-          {backdrop && <Image source={backdrop} contentFit="cover" contentPosition="top" transition={200} style={{ width: '100%', height: '100%' }} />}
+          {backdrop && (
+            <Image source={backdrop} contentFit="cover" contentPosition="top" transition={200} style={{ width: '100%', height: '100%' }} />
+          )}
           <LinearGradient
             colors={[`${colors.background}00`, `${colors.background}80`, colors.background]}
             style={{ position: 'absolute', inset: 0 }}
@@ -163,27 +246,53 @@ type RowProps<T> = {
   keyExtractor: (item: T) => string
   renderItem: (item: T) => ReactElement
   className?: string
+  /** TV: where the focused row lands, from the top of the page's scroll view. */
+  snapOffset?: number
 }
 
-const GAP = 12
+const GAP = isTV ? TV.gap : 12
+/** Rows run edge to edge, their content keeps the page padding. */
+const ROW_PAD = isTV ? TV.safeX : 16
 
-/** Horizontal, snapping list with a heading, like the web Row. */
-export function Row<T>({ title, data, itemWidth, keyExtractor, renderItem, className = 'mt-10' }: RowProps<T>) {
+/**
+ * Horizontal list with a heading. On TV the focused card stays at the left keyline and the row slides under it,
+ * and the vertical page brings the focused row to its keyline.
+ */
+export function Row<T>({
+  title,
+  data,
+  itemWidth,
+  keyExtractor,
+  renderItem,
+  className = isTV ? 'mt-6' : 'mt-10',
+  snapOffset = TV.keyline,
+}: RowProps<T>) {
   return (
-    <View className={className}>
-      <Text className="mb-3 text-lg font-semibold">{title}</Text>
+    <View className={className} scrollSnapOffset={isTV ? snapOffset : undefined} collapsable={false}>
+      <Text className={cn('font-semibold', isTV ? 'text-xl' : 'mb-3 text-lg')}>{title}</Text>
       <FlatList
         horizontal
         data={data}
         keyExtractor={keyExtractor}
-        renderItem={({ item }) => <View style={{ width: itemWidth }}>{renderItem(item)}</View>}
+        renderItem={({ item }) => (
+          <View style={{ width: itemWidth }} scrollSnapAlign={isTV ? 'start' : undefined} collapsable={false}>
+            {renderItem(item)}
+          </View>
+        )}
         showsHorizontalScrollIndicator={false}
         snapToInterval={isTV ? undefined : itemWidth + GAP}
         decelerationRate="fast"
         removeClippedSubviews={false}
-        style={{ marginHorizontal: -16 }}
-        // TV: room for the focus ring and zoom.
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: isTV ? 8 : 0, paddingBottom: isTV ? 12 : 8, gap: GAP }}
+        {...tvScrollProps}
+        snapToItemPadding={isTV ? ROW_PAD : undefined}
+        style={{ marginHorizontal: -ROW_PAD }}
+        // TV: room above and below for the focus scale and ring.
+        contentContainerStyle={{
+          paddingHorizontal: ROW_PAD,
+          paddingVertical: isTV ? TV.focusRoom : 0,
+          paddingBottom: isTV ? TV.focusRoom : 8,
+          gap: GAP,
+        }}
       />
     </View>
   )

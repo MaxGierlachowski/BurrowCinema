@@ -26,6 +26,9 @@ import { useDrawNotifications } from '@/lib/backgroundTask'
 import { useUpdateCheck } from '@/lib/appUpdate'
 
 SplashScreen.preventAutoHideAsync()
+
+// TVs fade: sliding two full screen layers costs more on weak TV GPUs and looks busy at 3 m.
+const PUSH = isTV ? 'fade' : 'slide_from_right'
 // Phones stay upright (the player switches to landscape itself); TVs are never locked.
 if (!isTV) ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined)
 
@@ -73,20 +76,20 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade_from_bottom' }}>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-          <Stack.Screen name="item/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="season/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="person/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="library/[type]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="item/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="season/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="person/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="library/[type]" options={{ animation: PUSH }} />
           <Stack.Screen
             name="player/[id]"
             options={{ animation: 'fade', gestureEnabled: false, statusBarHidden: true, navigationBarHidden: true }}
           />
-          <Stack.Screen name="external/[source]/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="folders/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="external/[source]/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="folders/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="settings" options={{ animation: PUSH }} />
           <Stack.Screen name="draws/new" />
-          <Stack.Screen name="draws/[id]" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="draws/stats" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="draws/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="draws/stats" options={{ animation: PUSH }} />
         </Stack.Protected>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" options={{ animation: 'fade' }} />

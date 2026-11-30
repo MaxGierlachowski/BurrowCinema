@@ -12,8 +12,11 @@ import { isTV } from '@/lib/tv'
 /** What useFocusMemory returns: which card gets the TV focus back, and remembering the chosen one. */
 export type FocusMemory = { preferred: (key: string) => boolean; remember: (key: string) => void }
 
-const WIDE = isTV ? 260 : 240
-const POSTER = isTV ? 132 : 112
+/** TV start screen: a card got the focus (the hero shows it), and where focused rows land. */
+type TvRows = { onFocusItem?: (item: BaseItem) => void; snapOffset?: number }
+
+const WIDE = isTV ? 228 : 240
+const POSTER = isTV ? 124 : 112
 const LIBRARY_TYPES = new Set(['movies', 'tvshows'])
 
 export function useResume() {
@@ -36,31 +39,52 @@ export function useLatest(viewId?: string) {
   return useQuery({ queryKey: qk.homeLatest(viewId ?? ''), queryFn: () => getLatest(session, viewId!), enabled: !!viewId })
 }
 
-function WideRow({ title, rowKey, items, focus }: { title: string; rowKey: string; items?: BaseItem[]; focus: FocusMemory }) {
+function WideRow({
+  title,
+  rowKey,
+  items,
+  focus,
+  tv,
+}: {
+  title: string
+  rowKey: string
+  items?: BaseItem[]
+  focus: FocusMemory
+  tv: TvRows
+}) {
   if (!items?.length) return null
   return (
     <Row
       title={title}
-      className="mt-6"
+      className={isTV ? 'mb-4' : 'mt-6'}
+      snapOffset={tv.snapOffset}
       data={items}
       itemWidth={WIDE}
       keyExtractor={(item) => item.Id}
       renderItem={(item) => {
         const key = `${rowKey}:${item.Id}`
-        return <MediaCard item={item} preferredFocus={focus.preferred(key)} onPress={() => focus.remember(key)} />
+        return (
+          <MediaCard
+            item={item}
+            preferredFocus={focus.preferred(key)}
+            onPress={() => focus.remember(key)}
+            onFocus={() => tv.onFocusItem?.(item)}
+          />
+        )
       }}
     />
   )
 }
 
-function LatestRow({ view, focus }: { view: UserView; focus: FocusMemory }) {
+function LatestRow({ view, focus, tv }: { view: UserView; focus: FocusMemory; tv: TvRows }) {
   const session = useSession()
   const { data } = useLatest(view.Id)
   if (!data?.length) return null
   return (
     <Row
       title={`Zuletzt hinzugefügt: ${view.Name}`}
-      className="mt-6"
+      className={isTV ? 'mb-4' : 'mt-6'}
+      snapOffset={tv.snapOffset}
       data={data}
       itemWidth={POSTER}
       keyExtractor={(item) => item.Id}
@@ -68,14 +92,21 @@ function LatestRow({ view, focus }: { view: UserView; focus: FocusMemory }) {
         const key = `latest:${item.Id}`
         // Single new episodes come back as episodes; show the series poster for them.
         const card = { ...fromJellyfin(session, item), poster: seriesPosterUrl(session, item) }
-        return <PosterCard item={card} preferredFocus={focus.preferred(key)} onPress={() => focus.remember(key)} />
+        return (
+          <PosterCard
+            item={card}
+            preferredFocus={focus.preferred(key)}
+            onPress={() => focus.remember(key)}
+            onFocus={() => tv.onFocusItem?.(item)}
+          />
+        )
       }}
     />
   )
 }
 
 /** Weiterschauen, Nächste Folgen and the newest titles per library. Empty rows are left out. */
-export function HomeRows({ focus }: { focus: FocusMemory }) {
+export function HomeRows({ focus, ...tv }: { focus: FocusMemory } & TvRows) {
   const session = useSession()
   const resume = useResume()
   const nextUp = useQuery({ queryKey: qk.homeNextUp, queryFn: () => getNextUp(session) })
@@ -83,10 +114,10 @@ export function HomeRows({ focus }: { focus: FocusMemory }) {
 
   return (
     <View>
-      <WideRow title="Weiterschauen" rowKey="resume" items={resume.data} focus={focus} />
-      <WideRow title="Nächste Folgen" rowKey="next" items={nextUp.data} focus={focus} />
+      <WideRow title="Weiterschauen" rowKey="resume" items={resume.data} focus={focus} tv={tv} />
+      <WideRow title="Nächste Folgen" rowKey="next" items={nextUp.data} focus={focus} tv={tv} />
       {views.data?.map((view) => (
-        <LatestRow key={view.Id} view={view} focus={focus} />
+        <LatestRow key={view.Id} view={view} focus={focus} tv={tv} />
       ))}
     </View>
   )
