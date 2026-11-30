@@ -123,6 +123,7 @@ def resume_arrival():
     t = int(time.time() * 1000)
     key('KEYCODE_MEDIA_PLAY_PAUSE')
     check('m1: play pause key pauses', wait_report(lambda r: [e for e in after(t)(r) if e['IsPaused']], 6))
+    shot('tour-00-player-paused')
     t = int(time.time() * 1000)
     key('KEYCODE_MEDIA_PLAY_PAUSE')
     check('m1: play pause key resumes', wait_report(lambda r: [e for e in after(t)(r) if not e['IsPaused']], 6))
@@ -198,11 +199,78 @@ def app_update():
     key('KEYCODE_BACK', 'KEYCODE_BACK')
 
 
+def sidebar(label):
+    """Opens a sidebar entry with the remote: left into the sidebar, up to the top, down to the label."""
+    for _ in range(3):  # pushed screens (detail, settings) have no sidebar: back first
+        for _ in range(6):
+            if in_sidebar(focused()):
+                break
+            key('KEYCODE_DPAD_LEFT')
+        if in_sidebar(focused()):
+            break
+        key('KEYCODE_BACK', pause=2)
+    for _ in range(8):
+        key('KEYCODE_DPAD_UP', pause=0.3)
+    if not focus_to(label, 'DOWN', 8):
+        return False
+    key('KEYCODE_DPAD_CENTER', pause=4)
+    return True
+
+
+def tour():
+    """Screenshots of every TV screen for the design review. Nothing here fails the test."""
+    step('screenshot tour')
+    if not sidebar('Start'):
+        return
+    key('KEYCODE_DPAD_RIGHT', pause=2)
+    shot('tour-01-home')
+    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
+    shot('tour-02-home-rows')
+    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
+    shot('tour-03-home-bottom')
+    key('KEYCODE_DPAD_UP', 'KEYCODE_DPAD_UP', 'KEYCODE_DPAD_UP', pause=1)
+    key('KEYCODE_DPAD_CENTER', pause=5)
+    shot('tour-04-detail')
+    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
+    shot('tour-05-detail-scrolled')
+    key('KEYCODE_BACK', pause=3)
+    if sidebar('Filme'):
+        shot('tour-06-movies')
+        key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
+        shot('tour-07-movies-scrolled')
+        key('KEYCODE_BACK', pause=3)
+    if sidebar('Serien'):
+        key('KEYCODE_DPAD_CENTER', pause=5)
+        shot('tour-08-series')
+        for _ in range(6):
+            key('KEYCODE_DPAD_DOWN', pause=1)
+            if shows(focused(), 'Staffel'):
+                break
+        shot('tour-09-series-seasons')
+        key('KEYCODE_DPAD_CENTER', pause=5)
+        shot('tour-10-season')
+        key('KEYCODE_BACK', pause=3)
+        key('KEYCODE_BACK', pause=3)
+        key('KEYCODE_BACK', pause=3)
+    if sidebar('Suche'):
+        shot('tour-11-search')
+        sh('input', 'text', 'Dune')
+        time.sleep(4)
+        hide_keyboard(when_unknown=False)
+        shot('tour-12-search-results')
+    for label in ['Ordner', 'Downloads', 'Einstellungen']:
+        if sidebar(label):
+            shot(f'tour-{label.lower()}')
+            if label == 'Einstellungen':
+                key('KEYCODE_BACK', pause=3)
+
+
 if __name__ == '__main__':
     if login():
         home()
         if resume_arrival():
             back_home()
         app_update()
+        tour()
     check('app alive at the end', alive())
     finish()
