@@ -10,7 +10,8 @@ import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { haptic } from '@/lib/haptics'
 import { itemHref, playHref } from '@/lib/routes'
-import { Focusable } from '@/lib/tv'
+import { Focusable, isTV, TV } from '@/lib/tv'
+import { cn } from '@/lib/utils'
 
 /** The episode to continue with: one in progress, else the first unwatched, else the first. */
 export function nextEpisodeOf(episodes: BaseItem[]) {
@@ -21,17 +22,18 @@ function EpisodeRow({ episode, preferredFocus }: { episode: BaseItem; preferredF
   const number = episode.IndexNumber
   const runtime = formatRuntime(ticksToMinutes(episode.RunTimeTicks))
   return (
-    <View className="flex-row items-start gap-2">
+    <View className="flex-row items-start gap-2" scrollSnapOffset={isTV ? TV.keyline : undefined} collapsable={false}>
       <Focusable
         preferredFocus={preferredFocus}
+        ringRadius={16}
         onPress={() => {
           haptic.tap()
           router.push(itemHref(episode.Id))
         }}
-        className="flex-1 gap-2 rounded-xl p-1"
+        className={cn('flex-1 gap-2 rounded-2xl', isTV ? 'p-2' : 'p-1')}
       >
         <View className="flex-row gap-3">
-          <Thumb item={episode} className="w-36" />
+          <Thumb item={episode} className={isTV ? 'w-52' : 'w-36'} />
           <View className="min-w-0 flex-1 justify-center gap-0.5">
             <View className="flex-row gap-2">
               {number !== undefined && <Text className="text-xs text-muted-foreground">Folge {number}</Text>}
