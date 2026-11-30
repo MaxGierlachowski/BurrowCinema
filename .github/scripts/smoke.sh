@@ -53,9 +53,9 @@ adb logcat -c
 adb logcat > "smoke-$MODE-logcat-driver.txt" 2>&1 &
 logcat_pid=$!
 if [ "$MODE" = tv ]; then driver=drive_tv.py; else driver=drive.py; fi
-python3 "$SCRIPTS/$driver" || fail "driver checks failed"
+timeout 1500 python3 "$SCRIPTS/$driver" || fail "driver checks failed"
 kill "$logcat_pid" 2> /dev/null
-adb shell screencap -p /sdcard/shot.png && adb pull /sdcard/shot.png "smoke-$MODE-screen-end.png" > /dev/null || true
+timeout 30 adb shell screencap -p /sdcard/shot.png && timeout 30 adb pull /sdcard/shot.png "smoke-$MODE-screen-end.png" > /dev/null || true
 
 echo "===== driver: errors ====="
 grep -E "FATAL|E AndroidRuntime|E ReactNativeJS|E ReactNative|SIGSEGV|SIGABRT" "smoke-$MODE-logcat-driver.txt" | tail -120

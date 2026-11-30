@@ -113,7 +113,10 @@ def scroll_top():
 def diagnose():
     focus = re.findall(r'mCurrentFocus=.*', sh('dumpsys', 'window'))
     print(f'   focus: {focus[:1]}')
-    log = subprocess.run(['adb', 'logcat', '-d', '-t', '400'], capture_output=True, text=True).stdout.splitlines()
+    try:
+        log = subprocess.run(['adb', 'logcat', '-d', '-t', '400'], capture_output=True, text=True, timeout=30).stdout.splitlines()
+    except subprocess.TimeoutExpired:
+        log = []
     for line in [l for l in log if 'ReactNativeJS' in l or 'PictureInPicture' in l or 'ExoPlayer' in l][-12:]:
         print(f'   {line[:200]}')
 
@@ -175,7 +178,10 @@ def max_position(r, item):
 def shot(name):
     """Screenshot for the report; smoke.sh also prints the shots into the log."""
     sh('screencap', '-p', '/sdcard/shot.png')
-    subprocess.run(['adb', 'pull', '/sdcard/shot.png', f'smoke-shot-{name}.png'], capture_output=True)
+    try:
+        subprocess.run(['adb', 'pull', '/sdcard/shot.png', f'smoke-shot-{name}.png'], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        print(f'!! screenshot {name} timed out')
 
 
 def update_prompt(name=None):

@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, useWindowDimensions, View } from 'react-native'
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
+import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@shared/theme'
 import { Poster } from '@/components/PosterCard'
@@ -127,25 +127,24 @@ function TvDetailLayout(props: Props) {
         style={{ position: 'absolute', inset: 0 }}
       />
       <ScrollView {...tvScrollProps} contentContainerStyle={{ paddingTop: top, paddingBottom: height * 0.5 }}>
-        <Animated.View entering={FadeInDown.duration(260)} scrollSnapOffset={top} collapsable={false} className="w-3/5 gap-3 px-12">
-          {kicker}
-          <Title title={title} logo={logo} />
-          <Text className="text-base text-foreground/80">{meta.filter(Boolean).join(' · ')}</Text>
-          {badges && <View className="flex-row flex-wrap gap-1.5">{badges}</View>}
-          {!!genres?.length && <Text className="text-sm text-muted-foreground">{genres.join(' · ')}</Text>}
-          {overview && (
-            <Text className="text-base leading-relaxed text-foreground/85" numberOfLines={4}>
-              {overview}
-            </Text>
-          )}
+        <View scrollSnapOffset={top} collapsable={false} className="w-3/5 gap-3 px-12">
+          {/* Only the text animates in: views that take the first TV focus must not start invisible. */}
+          <Animated.View entering={FadeInDown.duration(260)} className="gap-3">
+            {kicker}
+            <Title title={title} logo={logo} />
+            <Text className="text-base text-foreground/80">{meta.filter(Boolean).join(' · ')}</Text>
+            {badges && <View className="flex-row flex-wrap gap-1.5">{badges}</View>}
+            {!!genres?.length && <Text className="text-sm text-muted-foreground">{genres.join(' · ')}</Text>}
+            {overview && (
+              <Text className="text-base leading-relaxed text-foreground/85" numberOfLines={4}>
+                {overview}
+              </Text>
+            )}
+          </Animated.View>
           {status}
           {actions && <View className="mt-2 flex-row flex-wrap gap-3">{actions}</View>}
-        </Animated.View>
-        {ready && (
-          <Animated.View entering={FadeIn.duration(300)} className="px-12">
-            {children}
-          </Animated.View>
-        )}
+        </View>
+        {ready && <View className="px-12">{children}</View>}
       </ScrollView>
     </View>
   )

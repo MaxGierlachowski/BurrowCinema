@@ -210,8 +210,10 @@ def sidebar(label):
             break
         key('KEYCODE_BACK', pause=2)
     for _ in range(8):
-        key('KEYCODE_DPAD_UP', pause=0.3)
+        key('KEYCODE_DPAD_UP', pause=0.4)
+    print(f'   sidebar after up: {focused()}')
     if not focus_to(label, 'DOWN', 8):
+        shot(f'tour-fail-{label.lower()}')
         print(f'!! sidebar entry {label} not reached, focus {focused()}')
         return False
     key('KEYCODE_DPAD_CENTER', pause=4)
