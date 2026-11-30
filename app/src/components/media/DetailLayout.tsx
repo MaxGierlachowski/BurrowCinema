@@ -211,6 +211,19 @@ function PhoneDetailLayout(props: Props) {
 
 export function DetailSkeleton() {
   const height = useBackdropHeight()
+  if (isTV) {
+    return (
+      <View className="flex-1 justify-center gap-4 bg-background px-12">
+        <Skeleton className="h-10 w-1/3" />
+        <Skeleton className="h-4 w-1/4" />
+        <Skeleton className="h-16 w-1/2" />
+        <View className="mt-2 flex-row gap-3">
+          <Skeleton className="h-12 w-36 rounded-full" />
+          <Skeleton className="h-12 w-36 rounded-full" />
+        </View>
+      </View>
+    )
+  }
   return (
     <View className="flex-1 bg-background">
       <View style={{ height }}>

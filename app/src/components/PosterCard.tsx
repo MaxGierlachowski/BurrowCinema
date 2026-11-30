@@ -30,6 +30,8 @@ export function Poster({ src, title, className }: { src?: string; title: string;
       cachePolicy="memory-disk"
       transition={150}
       contentFit="cover"
+      // TV: 16 bit pixels halve the memory of every poster on low end TVs; posters have no transparency.
+      decodeFormat={isTV ? 'rgb' : undefined}
       onError={() => setFailed(true)}
       style={{ width: '100%', height: '100%', backgroundColor: colors.muted }}
       accessibilityLabel={title}
