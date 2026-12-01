@@ -58,8 +58,8 @@ export type QueueRecord = {
 }
 type Command = { name: string; status: string; ended?: string; message?: string; body?: { movieIds?: number[]; seriesId?: number; seasonNumber?: number } }
 
-/** Running commands, plus searches that finished in the last two minutes. */
-export type ArrActivity = { queue: QueueRecord[]; commands: Command[]; recent: Command[] }
+/** Running commands, plus searches that finished in the last two minutes (missing in caches from older versions). */
+export type ArrActivity = { queue: QueueRecord[]; commands: Command[]; recent?: Command[] }
 
 export type ArrEntry = {
   id: number
@@ -96,7 +96,7 @@ const grabbedCount = (c: Command) => Number(/(\d+) reports? downloaded/.exec(c.m
 
 /** A search that just sent a release to the download client, which is not in the queue yet. */
 export const justGrabbed = (kind: ArrKind, activity: ArrActivity, id?: number) =>
-  activity.recent.some((c) => grabbedCount(c) > 0 && (id === undefined || searchFor(kind, c, id)))
+  !!activity.recent?.some((c) => grabbedCount(c) > 0 && (id === undefined || searchFor(kind, c, id)))
 
 /** Download client and import state of one queue entry. */
 function recordPhase(r: QueueRecord): ArrPhase {
@@ -229,7 +229,7 @@ export function seasonStatus(season: ArrSeason, seriesId: number | undefined, ac
     if (records.length) return { label: queueStatus('sonarr', records).label, active: true }
     const forSeason = (c: Command) => c.body?.seriesId === seriesId && (c.body.seasonNumber ?? season.seasonNumber) === season.seasonNumber
     if (activity.commands.some((c) => SERIES_SEARCHES.has(c.name) && forSeason(c))) return { label: LABEL.searching!, active: true }
-    if (activity.recent.some((c) => grabbedCount(c) > 0 && forSeason(c))) return { label: 'Release gefunden', active: true }
+    if (activity.recent?.some((c) => grabbedCount(c) > 0 && forSeason(c))) return { label: 'Release gefunden', active: true }
   }
   const have = season.statistics?.episodeFileCount ?? 0
   const total = season.statistics?.totalEpisodeCount ?? 0
