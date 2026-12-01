@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { Info, Play } from 'lucide-react-native'
 import { useEffect } from 'react'
 import { View } from 'react-native'
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { formatRating, formatRuntime, ticksToMinutes } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { backdropUrl, type BaseItem } from '@shared/jellyfin'
@@ -97,6 +97,13 @@ export function FeaturedInfo({
     shown.value = withTiming(isHero ? 1 : 0, { duration: 200 })
   }, [isHero, shown])
   const buttonsStyle = useAnimatedStyle(() => ({ opacity: shown.value }))
+  // The text fades in and rises a little whenever another title is featured.
+  const text = useSharedValue(1)
+  useEffect(() => {
+    text.value = 0
+    text.value = withTiming(1, { duration: 260 })
+  }, [item?.Id, text])
+  const textStyle = useAnimatedStyle(() => ({ opacity: text.value, transform: [{ translateY: (1 - text.value) * 8 }] }))
   if (!item) return <View style={{ height }} />
 
   const percent = progressPercent(item)
@@ -105,7 +112,7 @@ export function FeaturedInfo({
 
   return (
     <View className="justify-end" style={{ height, paddingHorizontal: TV.safeX, paddingBottom: 8 }}>
-      <Animated.View key={item.Id} entering={FadeIn.duration(220)} className="w-1/2 gap-2">
+      <Animated.View style={[{ width: '55%', gap: 8 }, textStyle]}>
         <Text className="text-4xl leading-tight font-bold tracking-tight" numberOfLines={2}>
           {title}
         </Text>
@@ -118,7 +125,8 @@ export function FeaturedInfo({
         {percent !== undefined && <ProgressBar percent={percent} className="mt-1 w-56" />}
       </Animated.View>
       {hero && (
-        <Animated.View style={buttonsStyle} className="mt-4 flex-row gap-3">
+        // Padding so the focused button can grow without being clipped by this animated row.
+        <Animated.View style={[{ flexDirection: 'row', gap: 12, marginTop: 8, padding: 8, marginLeft: -8 }, buttonsStyle]}>
           {features.player && (
             <Button
               icon={Play}
