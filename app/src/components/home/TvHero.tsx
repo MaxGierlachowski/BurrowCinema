@@ -50,7 +50,8 @@ export function FeaturedBackdrop({ item, height }: { item?: BaseItem; height: nu
         locations={[0, 0.3, 0.75]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        style={{ position: 'absolute', inset: 0 }}
+        // Reaches a little past the image, so its first pixel column never shows as a line.
+        style={{ position: 'absolute', top: 0, bottom: 0, right: 0, left: -4 }}
       />
       <LinearGradient
         colors={[`${colors.background}00`, `${colors.background}99`, colors.background]}

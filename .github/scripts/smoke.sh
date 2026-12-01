@@ -58,6 +58,7 @@ kill "$logcat_pid" 2> /dev/null
 timeout 30 adb shell screencap -p /sdcard/shot.png && timeout 30 adb pull /sdcard/shot.png "smoke-$MODE-screen-end.png" > /dev/null || true
 
 echo "===== driver: errors ====="
+grep -iE "ANR in|not responding|lowmemorykiller|Low on memory|Killing [0-9]+:app.burrow|OutOfMemory|Choreographer.*Skipped [0-9]{3,}|ReactNativeJS.*(Error|Warn)" "smoke-$MODE-logcat-driver.txt" | tail -60
 grep -E "FATAL|E AndroidRuntime|E ReactNativeJS|E ReactNative|SIGSEGV|SIGABRT" "smoke-$MODE-logcat-driver.txt" | tail -120
 crash=$(crashes "smoke-$MODE-logcat-driver.txt")
 [ -n "$crash" ] && { echo "$crash"; fail "crash while driving"; }
