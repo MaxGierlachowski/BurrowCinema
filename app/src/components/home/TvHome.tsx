@@ -12,7 +12,7 @@ import { Text } from '@/components/ui/text'
 import { feature, useFeatured } from '@/lib/featured'
 import { qk } from '@/lib/queryKeys'
 import { libraryHref } from '@/lib/routes'
-import { Focusable, TV, tvPageScrollProps, useFocusMemory } from '@/lib/tv'
+import { Focusable, TV, tvScrollProps, useFocusMemory } from '@/lib/tv'
 
 const LIBRARIES = [
   { type: 'Movie', label: 'Alle Filme', icon: Clapperboard },
@@ -57,12 +57,12 @@ export function TvHome() {
     [queryClient, session],
   )
 
-  const heroHeight = Math.round(height * 0.46)
+  const heroHeight = Math.round(height * 0.42)
   return (
     <View className="flex-1 bg-background">
       <FeaturedBackdrop item={featured} height={Math.round(height * 0.72)} />
       <FeaturedInfo item={featured} hero={hero} height={heroHeight} preferredFocus={heroFocus} focus={focus} />
-      <ScrollView {...tvPageScrollProps} className="flex-1" contentContainerStyle={{ paddingTop: 4, paddingBottom: height * 0.6 }}>
+      <ScrollView {...tvScrollProps} className="flex-1" contentContainerStyle={{ paddingTop: 4, paddingBottom: height * 0.6 }}>
         <View style={{ paddingHorizontal: TV.safeX }}>
           <HomeRows focus={focus} onFocusItem={onFocusItem} snapOffset={0} />
         </View>

@@ -34,7 +34,7 @@ export function TvTabs() {
   useTvBack()
   return (
     <SidebarProvider>
-      <Tabs style={{ flexDirection: 'row' }}>
+      <Tabs style={{ flex: 1, flexDirection: 'row' }}>
         <TabList style={sidebarStyle}>
           <SidebarPanel />
           <SidebarLogo />
