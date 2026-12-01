@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { isChristmasSeason } from '@shared/season'
 import { Text } from '@/components/ui/text'
 
@@ -76,8 +76,10 @@ function Flight({ onDone }: { onDone: () => void }) {
  */
 export function ChristmasSleigh() {
   const [flying, setFlying] = useState(false)
+  // With reduced motion the system skips animations, the sleigh would only leave frozen snowflakes.
+  const reducedMotion = useReducedMotion()
   useEffect(() => {
-    if (!isChristmasSeason()) return
+    if (!isChristmasSeason() || reducedMotion) return
     let timer: ReturnType<typeof setTimeout>
     const schedule = (delay: number) => {
       timer = setTimeout(() => {
@@ -87,7 +89,7 @@ export function ChristmasSleigh() {
     }
     schedule(FIRST_MS)
     return () => clearTimeout(timer)
-  }, [])
+  }, [reducedMotion])
   const landed = useCallback(() => setFlying(false), [])
   return flying ? <Flight onDone={landed} /> : null
 }
