@@ -5,9 +5,20 @@ set -euo pipefail
 DIR=${MEDIA_DIR:-/tmp/bc-media}
 mkdir -p "$DIR/hls"
 cd "$DIR"
+ff() { ffmpeg -hide_banner -loglevel error -y "$@"; }
+
+# Colourful artwork, so the screenshots show posters and backdrops like a real library.
+mkdir -p img
+seed=0
+for id in m0 m1 m2 m3 m4 m5 s0 s0-1 e1 e2 e3; do
+  seed=$((seed + 7))
+  case $id in e*) primary=640x360 ;; *) primary=400x600 ;; esac
+  [ -s "img/$id-Primary.jpg" ] || ff -f lavfi -i "gradients=s=$primary:n=3:seed=$seed:speed=0" -frames:v 1 -q:v 4 "img/$id-Primary.jpg"
+  [ -s "img/$id-Backdrop.jpg" ] || ff -f lavfi -i "gradients=s=1280x720:n=4:seed=$((seed + 100)):speed=0" -frames:v 1 -q:v 4 "img/$id-Backdrop.jpg"
+done
+
 [ -s test.mp4 ] && [ -s hls/index.m3u8 ] && exit 0
 
-ff() { ffmpeg -hide_banner -loglevel error -y "$@"; }
 video=(-f lavfi -i "testsrc2=size=640x360:rate=25:duration=60")
 h264=(-c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 50 -keyint_min 50 -sc_threshold 0 -b:v 600k)
 

@@ -185,8 +185,11 @@ function mediaSource(item, directPlay = true) {
   }
 }
 
+// Generated artwork (make-media.sh) for every item; seasons and episodes also show the series backdrop.
+const ART = { ImageTags: { Primary: 'p' }, BackdropImageTags: ['b'] }
+
 function withData(item) {
-  const full = { ...item, UserData: userData(item) }
+  const full = { ...ART, ...item, UserData: userData(item) }
   if (item.MediaType === 'Video') full.MediaSources = [mediaSource(item)]
   if (item.Type === 'Episode' || item.Type === 'Season') full.ParentBackdropItemId = 's0'
   return full
@@ -408,6 +411,9 @@ function handle(req, res, body) {
   if (/^\/Videos\/[^/]+\/[^/]+\/Subtitles\/\d+\/\d+\/Stream\.\w+$/.test(p)) {
     report.subtitleRequests.push(p)
     return sendFile(req, res, path.join(MEDIA, 'test.srt'), 'application/x-subrip')
+  }
+  if ((match = /^\/Items\/([^/]+)\/Images\/(Primary|Backdrop|Thumb)(?:\/\d+)?$/.exec(p))) {
+    return sendFile(req, res, path.join(MEDIA, 'img', `${match[1]}-${match[2] === 'Thumb' ? 'Backdrop' : match[2]}.jpg`), 'image/jpeg')
   }
   if (/^\/Videos\/[^/]+\/Trickplay\/\d+\/\d+\.jpg$/.test(p)) {
     report.trickplayRequests.push(p)

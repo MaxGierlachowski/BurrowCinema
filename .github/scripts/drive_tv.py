@@ -93,6 +93,8 @@ def home():
     for title in ['Weiterschauen', 'Nächste Folgen', 'Zuletzt hinzugefügt: Filme']:
         check(f'home row {title}', title in found, must=title == 'Weiterschauen')
     check('auslosung hidden on TV', 'Auslosung' not in found)
+    time.sleep(2)  # backdrop crossfade
+    shot('tour-00-home-hero')
     start = focused()
     check('a node is focused on home', start, str(start))
     for _ in range(5):
