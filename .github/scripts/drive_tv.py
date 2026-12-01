@@ -1,5 +1,5 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
-import re, time
+import re, subprocess, time
 from drive import (PKG, SECOND, alive, check, finish, find, hide_keyboard, key, label, nodes, report, reports, sh, shot, step, texts,
                    update_prompt, wait_for, wait_report)
 
@@ -111,9 +111,18 @@ def christmas():
     if time.localtime().tm_mon != 12:
         return
     step('christmas sleigh')
-    if check('sleigh flies in December', wait_for('Weihnachtsschlitten', 150), must=False):
+    flying = False
+    for _ in range(90):  # the log line, because the UI dump waits for animations to end
+        log = subprocess.run(['adb', 'logcat', '-d', '-s', 'ReactNativeJS'], capture_output=True, text=True, timeout=30).stdout
+        if 'sleigh takes off' in log:
+            flying = True
+            break
+        time.sleep(2)
+    if check('sleigh flies in December', flying, must=False):
         time.sleep(3)
-        shot('tour-xmas-sleigh')
+        shot('tour-xmas-sleigh-1')
+        time.sleep(2)
+        shot('tour-xmas-sleigh-2')
 
 
 def resume_arrival():

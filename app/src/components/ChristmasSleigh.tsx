@@ -45,6 +45,7 @@ function Flight({ onDone }: { onDone: () => void }) {
   const { width, height } = useWindowDimensions()
   const t = useSharedValue(0)
   useEffect(() => {
+    console.log('BurrowCinema: sleigh takes off') // the TV smoke test waits for this line to take a picture
     t.value = withTiming(1, { duration: FLIGHT_MS, easing: Easing.linear })
     const timer = setTimeout(onDone, FLIGHT_MS * 1.2)
     return () => clearTimeout(timer)
