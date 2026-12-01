@@ -50,6 +50,12 @@ export const tvScrollProps = isTV
   ? ({ snapToAlignment: 'item', scrollAnimationDuration: 280, scrollAnimationEasing: 'ease-out' } as const)
   : {}
 
+/**
+ * Vertical pages: snapping like tvScrollProps, and where nothing marks a keyline the native focus scroll keeps a
+ * 72 dp margin to the edge (Android uses the fading edge as that margin), with a soft fade at the bottom.
+ */
+export const tvPageScrollProps = isTV ? ({ ...tvScrollProps, fadingEdgeLength: { start: 0, end: 72 } } as const) : {}
+
 /** 0 → 1 while focused, animated on the UI thread. */
 function useFocusProgress(focused: boolean) {
   const progress = useSharedValue(0)

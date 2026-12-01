@@ -68,7 +68,8 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
         </Text>
         <Text className="text-sm text-muted-foreground">{describeStatus(draw)}</Text>
         <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-          {plural(draw.itemCount, 'Titel', 'Titel')} · {TYPE_LABEL[draw.itemType]} · {plural(draw.participants.length, 'Person', 'Personen')}
+          {plural(draw.itemCount, 'Titel', 'Titel')} · {TYPE_LABEL[draw.itemType]} ·{' '}
+          {plural(draw.participants.length, 'Person', 'Personen')}
         </Text>
         {draw.status === 'running' && <ProgressBar value={draw.itemCount ? mine / draw.itemCount : 0} className="mt-2" />}
       </View>
@@ -142,11 +143,25 @@ export default function Draws() {
     <Screen>
       <ScrollView
         contentContainerClassName="px-4 pb-8"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.card} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+            progressBackgroundColor={colors.card}
+          />
+        }
       >
         <PageHeader title="Auslosung" subtitle="Swipen und gemeinsam entscheiden">
           <View className="flex-row gap-2">
-            <Button size="icon-lg" variant="secondary" icon={ChartColumn} accessibilityLabel="Statistik" onPress={() => router.push('/draws/stats')} />
+            <Button
+              size="icon-lg"
+              variant="secondary"
+              icon={ChartColumn}
+              accessibilityLabel="Statistik"
+              onPress={() => router.push('/draws/stats')}
+            />
             <Button size="lg" icon={Plus} onPress={newDraw}>
               Neu
             </Button>

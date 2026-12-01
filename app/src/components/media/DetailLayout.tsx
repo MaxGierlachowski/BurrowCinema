@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { isTV, TV, tvScrollProps } from '@/lib/tv'
+import { isTV, TV, tvPageScrollProps, tvScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -126,7 +126,7 @@ function TvDetailLayout(props: Props) {
         locations={[0.35, 0.7, 1]}
         style={{ position: 'absolute', inset: 0 }}
       />
-      <ScrollView {...tvScrollProps} contentContainerStyle={{ paddingTop: top, paddingBottom: height * 0.5 }}>
+      <ScrollView {...tvPageScrollProps} contentContainerStyle={{ paddingTop: top, paddingBottom: height * 0.5 }}>
         <View scrollSnapOffset={top} collapsable={false} className="w-3/5 gap-3 px-12">
           {/* Only the text animates in: views that take the first TV focus must not start invisible. */}
           <Animated.View entering={FadeInDown.duration(260)} className="gap-3">

@@ -39,20 +39,20 @@ export function TvTabs() {
           <SidebarPanel />
           <SidebarLogo />
           <TabTrigger name="index" href="/" asChild>
-            <SidebarItem icon={House} label="Start" />
+            <SidebarItem icon={House} label="Start" index={0} />
           </TabTrigger>
           <TabTrigger name="search" href="/search" asChild>
-            <SidebarItem icon={Search} label="Suche" />
+            <SidebarItem icon={Search} label="Suche" index={1} />
           </TabTrigger>
-          <SidebarItem icon={Film} label="Filme" onPress={() => router.push(libraryHref('Movie'))} />
-          <SidebarItem icon={Tv} label="Serien" onPress={() => router.push(libraryHref('Series'))} />
+          <SidebarItem icon={Film} label="Filme" index={2} onPress={() => router.push(libraryHref('Movie'))} />
+          <SidebarItem icon={Tv} label="Serien" index={3} onPress={() => router.push(libraryHref('Series'))} />
           <TabTrigger name="folders" href="/folders" asChild>
-            <SidebarItem icon={FolderHeart} label="Ordner" />
+            <SidebarItem icon={FolderHeart} label="Ordner" index={4} />
           </TabTrigger>
           <TabTrigger name="downloads" href="/downloads" asChild>
-            <SidebarItem icon={Download} label="Downloads" />
+            <SidebarItem icon={Download} label="Downloads" index={5} />
           </TabTrigger>
-          <SidebarItem icon={Settings} label="Einstellungen" onPress={() => router.push('/settings')} />
+          <SidebarItem icon={Settings} label="Einstellungen" index={6} onPress={() => router.push('/settings')} />
         </TabList>
         <TabSlot style={{ flex: 1 }} />
       </Tabs>

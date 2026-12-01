@@ -10,7 +10,7 @@ import { NameSheet } from '@/components/folders/NameSheet'
 import { PageHeader, Screen } from '@/components/Screen'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { isTV } from '@/lib/tv'
+import { isTV, TV, tvPageScrollProps } from '@/lib/tv'
 
 function useFolderColumns() {
   const { width } = useWindowDimensions()
@@ -79,12 +79,13 @@ export default function Folders() {
           numColumns={columns}
           keyExtractor={(folder) => folder.id}
           renderItem={({ item }) => (
-            <View className="px-2 pt-2 pb-4" style={{ width: `${100 / columns}%` }}>
+            <View style={{ width: `${100 / columns}%`, paddingHorizontal: TV.gap / 2, paddingTop: TV.focusRoom, paddingBottom: 8 }}>
               <FolderCard folder={item} />
             </View>
           )}
           removeClippedSubviews={false}
-          contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 24 }}
+          {...tvPageScrollProps}
+          contentContainerStyle={{ paddingHorizontal: TV.safeX - TV.gap / 2, paddingBottom: 160 }}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
         />

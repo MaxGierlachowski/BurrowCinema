@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { Focusable } from '@/lib/tv'
+import { Focusable, isTV, tvPageScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Tab = 'active' | 'wanted' | 'history'
@@ -49,7 +49,12 @@ const open = (row: DownloadRow) => row.externalId && router.push(`/external/${ro
 /** One title: poster, title and episode, then what happens with it. */
 function Row({ row, children }: { row: DownloadRow; children: ReactNode }) {
   return (
-    <Focusable onPress={() => open(row)} disabled={!row.externalId} accessibilityLabel={row.title} className="flex-row gap-3 rounded-xl p-2">
+    <Focusable
+      onPress={() => open(row)}
+      disabled={!row.externalId}
+      accessibilityLabel={row.title}
+      className="flex-row gap-3 rounded-xl p-2"
+    >
       <View className="h-[72px] w-12 overflow-hidden rounded-md bg-muted">
         <Poster src={row.poster} title={row.title} />
       </View>
@@ -115,7 +120,13 @@ function Active() {
   if (queue.isLoading) return <Loading />
   if (queue.error) return <Problem error={queue.error} retry={queue.refetch} />
   if (!queue.rows.length && !searches.rows.length) {
-    return <EmptyState icon={Download} title="Gerade lädt nichts" text="Angefragte Titel tauchen hier auf, sobald Radarr oder Sonarr sie suchen oder laden." />
+    return (
+      <EmptyState
+        icon={Download}
+        title="Gerade lädt nichts"
+        text="Angefragte Titel tauchen hier auf, sobald Radarr oder Sonarr sie suchen oder laden."
+      />
+    )
   }
   return (
     <View className="gap-6">
@@ -154,7 +165,8 @@ function Wanted() {
   const wanted = useWantedRows()
   if (wanted.isLoading) return <Loading />
   if (wanted.error) return <Problem error={wanted.error} retry={wanted.refetch} />
-  if (!wanted.rows.length) return <EmptyState icon={CheckCircle2} title="Nichts offen" text="Alles, was Radarr und Sonarr überwachen, ist geladen." />
+  if (!wanted.rows.length)
+    return <EmptyState icon={CheckCircle2} title="Nichts offen" text="Alles, was Radarr und Sonarr überwachen, ist geladen." />
   return (
     <View className="gap-1">
       {wanted.rows.map((row) => (
@@ -221,10 +233,16 @@ export default function Downloads() {
   return (
     <Screen>
       <ScrollView
-        contentContainerClassName="px-4 pb-32"
+        contentContainerClassName={isTV ? 'px-12 pb-32' : 'px-4 pb-32'}
+        {...tvPageScrollProps}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
-        <PageHeader title="Downloads" subtitle={configuredKinds().map((k) => ARR_LABEL[k]).join(' und ')} />
+        <PageHeader
+          title="Downloads"
+          subtitle={configuredKinds()
+            .map((k) => ARR_LABEL[k])
+            .join(' und ')}
+        />
         <Segmented value={tab} onChange={setTab} options={TABS} className="mb-5" />
         {tab === 'active' && <Active />}
         {tab === 'wanted' && <Wanted />}

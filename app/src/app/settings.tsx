@@ -18,7 +18,7 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
-import { isTV } from '@/lib/tv'
+import { isTV, tvPageScrollProps } from '@/lib/tv'
 
 function ConnectedTitle({ children, connected }: { children: string; connected: boolean }) {
   return (
@@ -65,7 +65,8 @@ function McpCard() {
     <Card>
       <CardTitle>Claude verbinden</CardTitle>
       <CardDescription>
-        In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden.
+        In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account
+        anmelden.
       </CardDescription>
       <Text selectable className="rounded-lg bg-muted px-3 py-2.5 font-mono text-sm">
         {`${server}/mcp`}
@@ -111,7 +112,11 @@ export default function Settings() {
     <Screen>
       {!isTV && <View className="h-12" />}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
-        <ScrollView contentContainerClassName="px-4 pb-10" keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerClassName={isTV ? 'px-12 pb-16' : 'px-4 pb-10'}
+          keyboardShouldPersistTaps="handled"
+          {...tvPageScrollProps}
+        >
           <View className="mx-auto w-full max-w-2xl">
             <PageHeader title="Einstellungen" />
             <View className="gap-4">

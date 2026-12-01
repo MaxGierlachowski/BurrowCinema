@@ -1,13 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import type { LucideIcon } from 'lucide-react-native'
-import { createContext, useContext, useRef, type ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { findNodeHandle, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
-import { Focusable, TV } from '@/lib/tv'
+import { Focusable, TV, type ViewRef } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 const EXPANDED = 248
@@ -22,17 +22,31 @@ export const sidebarStyle = {
   gap: 6,
   paddingTop: TV.safeY + 8,
   paddingLeft: 12,
+  height: '100%',
   backgroundColor: colors.background,
   overflow: 'visible',
   zIndex: 10,
 } as const
 
-/** 0 collapsed (icon rail), 1 expanded (focus is in the sidebar). */
-const Expanded = createContext<{ progress: SharedValue<number>; focusIn: () => void; focusOut: () => void } | null>(null)
+type Sidebar = {
+  /** 0 collapsed (icon rail), 1 expanded (focus is in the sidebar). */
+  progress: SharedValue<number>
+  focusIn: () => void
+  focusOut: () => void
+  /** Native handles of the items, so up and down always go to the neighbour entry. */
+  handles: Record<number, number | null>
+  register: (index: number, handle: number | null) => void
+}
+const Expanded = createContext<Sidebar | null>(null)
 
 /** Expands the sidebar while one of its items has the focus. Moving between items does not collapse it in between. */
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const progress = useSharedValue(0)
+  const [handles, setHandles] = useState<Record<number, number | null>>({})
+  const register = useCallback(
+    (index: number, handle: number | null) => setHandles((all) => (all[index] === handle ? all : { ...all, [index]: handle })),
+    [],
+  )
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const focusIn = () => {
     clearTimeout(timer.current)
@@ -43,7 +57,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
       progress.value = withTiming(0, TIMING)
     }, 50)
   }
-  return <Expanded.Provider value={{ progress, focusIn, focusOut }}>{children}</Expanded.Provider>
+  return <Expanded.Provider value={{ progress, focusIn, focusOut, handles, register }}>{children}</Expanded.Provider>
 }
 
 function useExpanded() {
@@ -89,17 +103,28 @@ export function SidebarLogo() {
 type Props = {
   icon: LucideIcon
   label: string
+  /** Position in the sidebar, for the up and down chain. */
+  index: number
   /** Set by TabTrigger (asChild) on the active tab. */
   isFocused?: boolean
   onPress?: () => void
 }
 
 /** Entry of the TV sidebar: icon on the rail, label when expanded, cream pill while focused, amber when active. */
-export function SidebarItem({ icon, label, isFocused, onPress }: Props) {
-  const { progress, focusIn, focusOut } = useExpanded()
+export function SidebarItem({ icon, label, index, isFocused, onPress }: Props) {
+  const { progress, focusIn, focusOut, handles, register } = useExpanded()
   const labelStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
+  const ref = useRef<ViewRef>(null)
+  useEffect(() => {
+    register(index, findNodeHandle(ref.current) ?? null)
+  }, [index, register])
+  const self = handles[index] ?? undefined
   return (
     <Focusable
+      ref={ref}
+      // The items reach out of the narrow rail, so the focus search alone can miss a neighbour.
+      nextFocusUp={handles[index - 1] ?? self}
+      nextFocusDown={handles[index + 1] ?? self}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!isFocused }}

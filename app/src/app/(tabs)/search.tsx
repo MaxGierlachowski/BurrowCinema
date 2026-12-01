@@ -25,7 +25,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { SheetInput } from '@/components/ui/sheet-input'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { isTV, tvScrollProps } from '@/lib/tv'
+import { isTV, tvPageScrollProps } from '@/lib/tv'
 import { listen, voiceAvailable } from '@/lib/voice'
 
 function useDebounced(value: string, delay = 400) {
@@ -235,7 +235,7 @@ export default function Search() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName={isTV ? 'px-12 pt-8' : 'px-4 pt-4 pb-10'}
         contentContainerStyle={isTV ? { paddingBottom: 320 } : undefined}
-        {...(isTV ? tvScrollProps : {})}
+        {...tvPageScrollProps}
       >
         <View className="flex-row items-center gap-3">
           <View className="flex-1 justify-center">
