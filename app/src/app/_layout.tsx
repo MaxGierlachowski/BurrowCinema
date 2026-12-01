@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Toaster } from 'sonner-native'
 import { rememberBundledServer } from '@shared/draws'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
+import { ChristmasSleigh } from '@/components/ChristmasSleigh'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
 import { CastPlaybackProvider } from '@/lib/castPlayback'
 import { colors } from '@shared/theme'
@@ -113,6 +114,7 @@ export default function RootLayout() {
           />
         </AuthProvider>
       </PersistQueryClientProvider>
+      <ChristmasSleigh />
       <StatusBar style="light" />
     </GestureHandlerRootView>
   )

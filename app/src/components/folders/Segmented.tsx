@@ -27,9 +27,17 @@ export function Segmented<T extends string>({ options, value, onChange }: Props<
               haptic.select()
               onChange(option.value)
             }}
+            focusStyle="none"
+            focusedClassName="bg-foreground"
             className={cn('h-9 justify-center rounded-lg px-4', active && 'bg-background')}
           >
-            <Text className={cn('text-sm font-medium', active ? 'text-foreground' : 'text-muted-foreground')}>{option.label}</Text>
+            {({ focused }) => (
+              <Text
+                className={cn('text-sm font-medium', focused ? 'text-background' : active ? 'text-foreground' : 'text-muted-foreground')}
+              >
+                {option.label}
+              </Text>
+            )}
           </Focusable>
         )
       })}

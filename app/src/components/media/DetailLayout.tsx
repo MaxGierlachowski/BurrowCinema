@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { ArrowLeft } from 'lucide-react-native'
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, useWindowDimensions, View } from 'react-native'
-import Animated, { FadeInDown } from 'react-native-reanimated'
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@shared/theme'
 import { Poster } from '@/components/PosterCard'
@@ -76,6 +76,16 @@ function Title({ title, logo }: { title: string; logo?: string }) {
   return <Text className={cn('leading-tight font-bold tracking-tight', isTV ? 'text-4xl' : 'text-2xl')}>{title}</Text>
 }
 
+/** The backdrop glides from a slight zoom into place when a title opens. */
+function SettleIn({ children, style }: { children: ReactNode; style?: object }) {
+  const zoom = useSharedValue(1.08)
+  useEffect(() => {
+    zoom.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) })
+  }, [zoom])
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }))
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>
+}
+
 /** True a moment after mount: secondary sections wait until the page transition is done (TV performance). */
 export function useDeferredMount(delay = 300) {
   const [ready, setReady] = useState(false)
@@ -105,14 +115,16 @@ function TvDetailLayout(props: Props) {
   return (
     <View className="flex-1 bg-background">
       {backdrop && (
-        <Image
-          source={backdrop}
-          contentFit="cover"
-          contentPosition="top right"
-          priority="high"
-          transition={300}
-          style={{ position: 'absolute', inset: 0 }}
-        />
+        <SettleIn style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={backdrop}
+            contentFit="cover"
+            contentPosition="top right"
+            priority="high"
+            transition={300}
+            style={{ width: '100%', height: '100%' }}
+          />
+        </SettleIn>
       )}
       <LinearGradient
         colors={[`${colors.background}f2`, `${colors.background}b3`, `${colors.background}00`]}
@@ -165,7 +177,15 @@ function PhoneDetailLayout(props: Props) {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         <View className="overflow-hidden" style={{ height }}>
           {backdrop && (
-            <Image source={backdrop} contentFit="cover" contentPosition="top" transition={200} style={{ width: '100%', height: '100%' }} />
+            <SettleIn style={{ width: '100%', height: '100%' }}>
+              <Image
+                source={backdrop}
+                contentFit="cover"
+                contentPosition="top"
+                transition={200}
+                style={{ width: '100%', height: '100%' }}
+              />
+            </SettleIn>
           )}
           <LinearGradient
             colors={[`${colors.background}00`, `${colors.background}80`, colors.background]}

@@ -106,6 +106,16 @@ def home():
     check('DPAD_RIGHT returns to the content', not in_sidebar(focused()) and focused(), str(focused()))
 
 
+def christmas():
+    """December: a sleigh crosses the screen; take a picture of it in flight."""
+    if time.localtime().tm_mon != 12:
+        return
+    step('christmas sleigh')
+    if check('sleigh flies in December', wait_for('Weihnachtsschlitten', 150), must=False):
+        time.sleep(3)
+        shot('tour-xmas-sleigh')
+
+
 def resume_arrival():
     step('Arrival')
     if not check('focus Arrival', scan_for('Arrival'), str(focused())):
@@ -273,6 +283,7 @@ def tour():
 if __name__ == '__main__':
     if login():
         home()
+        christmas()
         if resume_arrival():
             back_home()
         tour()

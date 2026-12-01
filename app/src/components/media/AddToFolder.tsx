@@ -69,7 +69,9 @@ export function AddToFolder({ item, variant = 'default' }: { item: FolderItem; v
         }
       >
         <View className="gap-1">
-          {folders.length === 0 && <Text className="py-4 text-center text-sm text-muted-foreground">Noch keine Ordner. Leg unten den ersten an.</Text>}
+          {folders.length === 0 && (
+            <Text className="py-4 text-center text-sm text-muted-foreground">Noch keine Ordner. Leg unten den ersten an.</Text>
+          )}
           {folders.map((folder) => (
             <FolderRow
               key={folder.id}

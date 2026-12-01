@@ -75,7 +75,11 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   })
 
   const sheetTitle =
-    season !== undefined ? `Staffel ${season} anfragen` : change ? 'Qualitätsprofil ändern' : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
+    season !== undefined
+      ? `Staffel ${season} anfragen`
+      : change
+        ? 'Qualitätsprofil ändern'
+        : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
   const description =
     season !== undefined
       ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`

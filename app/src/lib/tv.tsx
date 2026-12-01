@@ -17,7 +17,15 @@ import {
   type TVRemoteEvent,
   type ViewStyle,
 } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated'
 import { withUniwind } from 'uniwind'
 import { colors } from '@shared/theme'
 import { cn } from '@/lib/utils'
@@ -44,6 +52,12 @@ export const TV = {
 } as const
 
 const FOCUS_TIMING = { duration: 160, easing: Easing.bezier(0.2, 0, 0, 1) }
+
+/** Press feedback: a quick dip, then a soft spring that overshoots once (the small wobble). */
+function bounce(press: SharedValue<number>) {
+  press.value = withSequence(withTiming(1, { duration: 80 }), withSpring(0, { damping: 8, stiffness: 260, mass: 0.6 }))
+}
+const PRESS_DIP = 0.06
 
 /** Native TV scroll that moves the focused item to its keyline marker (scrollSnapAlign or scrollSnapOffset). */
 export const tvScrollProps = isTV
@@ -222,6 +236,7 @@ export function Focusable({
   children,
   onFocus,
   onBlur,
+  onPress,
   ref,
   accessibilityRole = 'button',
   ...props
@@ -229,8 +244,9 @@ export function Focusable({
   const [focused, setFocused] = useState(false)
   const showFocus = isTV && focused
   const progress = useFocusProgress(showFocus)
-  const scale = focusStyle === 'none' ? 1 : TV.buttonScale
-  const lift = useAnimatedStyle(() => ({ transform: [{ scale: 1 + (scale - 1) * progress.value }] }))
+  const press = useSharedValue(0)
+  const scale = isTV && focusStyle !== 'none' ? TV.buttonScale : 1
+  const lift = useAnimatedStyle(() => ({ transform: [{ scale: (1 + (scale - 1) * progress.value) * (1 - PRESS_DIP * press.value) }] }))
   return (
     <AnimatedPressable
       ref={ref}
@@ -244,8 +260,15 @@ export function Focusable({
         setFocused(false)
         onBlur?.(e)
       }}
+      onPress={
+        onPress &&
+        ((e) => {
+          bounce(press)
+          onPress(e)
+        })
+      }
       className={cn(!isTV && 'active:opacity-80', className, showFocus && focusedClassName)}
-      style={[style, isTV && lift]}
+      style={[style, lift]}
       {...props}
     >
       {typeof children === 'function' ? children({ focused: showFocus }) : children}

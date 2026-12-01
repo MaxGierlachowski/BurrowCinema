@@ -1,3 +1,5 @@
+import { isChristmasSeason, SANTA_HAT as HAT } from '@shared/season'
+
 /** Brand mark: a rabbit peeking out of its burrow, drawn in the same line style as the lucide icons. */
 export function BurrowMark({ className }: { className?: string }) {
   return (
@@ -15,6 +17,13 @@ export function BurrowMark({ className }: { className?: string }) {
       <path d="M7 20a5 5 0 0 1 10 0" />
       <path d="M10.2 15.2C9 12 8.6 7.6 9.4 3.8c1.4 2.8 2 6.6 2 11.2" />
       <path d="M13.8 15.2c1.2-3.2 1.6-7.6.8-11.4c-1.4 2.8-2 6.6-2 11.2" />
+      {isChristmasSeason() && (
+        <g stroke="none">
+          <path fill={HAT.red} d={HAT.cap} />
+          <rect fill={HAT.white} x={HAT.band.x} y={HAT.band.y} width={HAT.band.width} height={HAT.band.height} rx={HAT.band.rx} transform={HAT.band.rotate} />
+          <circle fill={HAT.white} {...HAT.pompom} />
+        </g>
+      )}
     </svg>
   )
 }

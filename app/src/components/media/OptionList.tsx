@@ -28,7 +28,9 @@ export function OptionList({ title, options, value, onChange }: Props) {
             }}
             className="flex-row items-center gap-3 rounded-lg px-3 py-3 active:bg-accent"
           >
-            <View className={cn('size-5 items-center justify-center rounded-full border border-input', active && 'border-primary bg-primary')}>
+            <View
+              className={cn('size-5 items-center justify-center rounded-full border border-input', active && 'border-primary bg-primary')}
+            >
               {active && <Icon as={Check} size={14} color="primaryForeground" />}
             </View>
             <Text className="flex-1 font-medium" numberOfLines={1}>

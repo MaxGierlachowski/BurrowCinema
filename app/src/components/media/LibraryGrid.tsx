@@ -17,6 +17,7 @@ import { Icon } from '@/components/ui/icon'
 import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
 import { Focusable, isTV, useFocusMemory } from '@/lib/tv'
+import { cn } from '@/lib/utils'
 
 const SORTS: Record<SortKey, string> = {
   DateCreated: 'Neu hinzugefügt',
@@ -53,13 +54,26 @@ function loadPrefs(type: ItemType): Prefs {
 }
 
 /** A field that opens a sheet with the options (sort, genre). */
-function Picker({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+function Picker({
+  title,
+  value,
+  options,
+  onChange,
+}: {
+  title: string
+  value: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <Focusable
         accessibilityLabel={title}
         onPress={() => setOpen(true)}
+        // TV: a cream border like text fields; a ring would reach into the controls next to it.
+        focusStyle="none"
+        focusedClassName="border-2 border-foreground"
         className="h-11 flex-1 flex-row items-center justify-between gap-2 rounded-lg border border-input bg-input/30 px-3"
       >
         <Text className="shrink text-sm" numberOfLines={1}>
@@ -152,7 +166,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
 
   // TV shows the sort inline (reachable with the D pad); the genre list is long, so it opens a sheet everywhere.
   const pickers = (
-    <View className="w-full flex-row gap-2">
+    <View className={cn('w-full flex-row', isTV ? 'gap-4' : 'gap-2')}>
       <Picker title="Genre" value={genre} options={genreOptions} onChange={setGenre} />
       {isTV ? (
         <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} className="flex-[2]" />
@@ -162,14 +176,14 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
     </View>
   )
   const controls = (
-    <View className="w-full gap-2">
+    <View className={cn('w-full', isTV ? 'gap-4' : 'gap-2')}>
       {onTypeChange && <Segmented value={type} onChange={onTypeChange} options={TYPES} />}
       {pickers}
     </View>
   )
 
   const header = (
-    <View className="gap-2 px-1.5 pb-5">
+    <View className={cn('px-1.5 pb-5', isTV ? 'gap-4' : 'gap-2')}>
       <PageHeader title={title} subtitle={total !== undefined ? `${total} Titel` : undefined}>
         {!rows && controls}
         {headerAction}

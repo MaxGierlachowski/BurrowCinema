@@ -44,6 +44,8 @@ jobs:
         # An old release number, so the drivers see the update prompt and can test the update.
         env:
           EXPO_PUBLIC_RELEASE: '001'
+          # December easter egg: the first sleigh flies while the TV driver is on the start screen.
+          EXPO_PUBLIC_SLEIGH_DELAY: '100'
         run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
 
       - name: Check APK

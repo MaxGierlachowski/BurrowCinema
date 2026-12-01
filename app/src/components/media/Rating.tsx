@@ -38,7 +38,9 @@ export function RatingCard({ item }: { item: BaseItem }) {
   const ask = shouldAskRating(item) && stars === 0
   return (
     <View className={cn('gap-1 rounded-2xl border bg-card p-4', ask ? 'border-primary/50' : 'border-border')}>
-      <Text className="font-semibold">{ask ? ratingQuestion(item) : item.Type === 'Season' ? `Deine Bewertung für ${item.Name}` : 'Deine Bewertung'}</Text>
+      <Text className="font-semibold">
+        {ask ? ratingQuestion(item) : item.Type === 'Season' ? `Deine Bewertung für ${item.Name}` : 'Deine Bewertung'}
+      </Text>
       <View className="flex-row flex-wrap items-center gap-x-3">
         <RatingStars stars={stars} onRate={rate} />
         <Text className="text-sm text-muted-foreground">{STAR_LABEL[stars]}</Text>
