@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { ChartColumn, Plus, Server } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native'
-import { describeStatus, getDrawServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
+import { describeStatus, DRAW_FRESH, getDrawServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
 import { plural } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
@@ -110,6 +110,7 @@ export default function Draws() {
       return draws
     },
     enabled: !!server,
+    ...DRAW_FRESH,
     refetchInterval: 60_000,
   })
   const { refreshing, onRefresh } = useManualRefresh(query.refetch)

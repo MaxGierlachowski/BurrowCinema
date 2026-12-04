@@ -5,6 +5,13 @@ import { getPlatform } from './platform'
 import { getSettings, updateSettings } from './userSettings'
 
 export type DrawStatus = 'scheduled' | 'running' | 'ended'
+
+/**
+ * Draws change on other devices (votes, an early end by the creator), so they are always loaded fresh when shown,
+ * also when the app comes back to the foreground, and polled while not ended.
+ */
+export const DRAW_FRESH = { staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as const
+export const drawPolling = (status?: DrawStatus) => (status === 'ended' ? false : 15_000)
 export type DrawItemType = 'Movie' | 'Series' | 'Movie,Series'
 export type Participant = { id: string; name: string; swiped: number }
 

@@ -2,12 +2,13 @@ import { router, type Href } from 'expo-router'
 import { memo, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ArrowLeft } from 'lucide-react-native'
+import { ArrowLeft, Check } from 'lucide-react-native'
 import type { DrawItem, Participant } from '@shared/draws'
 import { itemLink } from '@shared/folders'
 import { Poster } from '@/components/PosterCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
@@ -51,35 +52,57 @@ export function ParticipantList({ participants, total }: { participants: Partici
 
 export type VoteRow = { item: DrawItem; likes: number; votes: number; unanimous?: boolean; note?: string }
 
-/** One ranked row; used directly as a FlashList cell for long result lists. */
-export const VoteRowItem = memo(function VoteRowItem({ row, index }: { row: VoteRow; index: number }) {
+type RowProps = { row: VoteRow; index: number; selected?: boolean; onToggle?: (key: string) => void }
+
+/** One ranked row; used directly as a FlashList cell for long result lists. With onToggle it can be picked for the wheel. */
+export const VoteRowItem = memo(function VoteRowItem({ row, index, selected, onToggle }: RowProps) {
   const { item, likes, votes, unanimous, note } = row
   const share = votes ? likes / votes : 0
   return (
-    <Pressable
-      onPress={() => {
-        haptic.tap()
-        router.push(itemLink(item) as Href)
-      }}
-      className="flex-row items-center gap-3 rounded-xl p-2 active:bg-accent"
-    >
-      <Text className="w-6 text-center text-sm font-semibold text-muted-foreground">{index + 1}</Text>
-      <View className="aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-md bg-muted">
-        <Poster src={item.poster} title={item.title} />
-      </View>
-      <View className="min-w-0 flex-1 gap-1.5">
-        <View className="flex-row items-center gap-2">
-          <Text className="shrink font-medium" numberOfLines={1}>
-            {item.title}
-          </Text>
-          {unanimous && <Badge className="shrink-0">Alle wollen</Badge>}
+    <View className="flex-row items-center gap-1">
+      <Pressable
+        onPress={() => {
+          haptic.tap()
+          router.push(itemLink(item) as Href)
+        }}
+        className="min-w-0 flex-1 flex-row items-center gap-3 rounded-xl p-2 active:bg-accent"
+      >
+        <Text className="w-6 text-center text-sm font-semibold text-muted-foreground">{index + 1}</Text>
+        <View className="aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-md bg-muted">
+          <Poster src={item.poster} title={item.title} />
         </View>
-        <ProgressBar value={share} />
-        <Text className="text-xs text-muted-foreground">
-          {Math.round(share * 100)} % · {likes} von {votes} wollen{note ? ` · ${note}` : ''}
-        </Text>
-      </View>
-    </Pressable>
+        <View className="min-w-0 flex-1 gap-1.5">
+          <View className="flex-row items-center gap-2">
+            <Text className="shrink font-medium" numberOfLines={1}>
+              {item.title}
+            </Text>
+            {unanimous && <Badge className="shrink-0">Alle wollen</Badge>}
+          </View>
+          <ProgressBar value={share} />
+          <Text className="text-xs text-muted-foreground">
+            {Math.round(share * 100)} % · {likes} von {votes} wollen{note ? ` · ${note}` : ''}
+          </Text>
+        </View>
+      </Pressable>
+      {onToggle && (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: !!selected }}
+          accessibilityLabel={`${item.title} für das Glücksrad`}
+          hitSlop={8}
+          onPress={() => {
+            haptic.select()
+            onToggle(item.key)
+          }}
+          className={cn(
+            'size-9 items-center justify-center rounded-full border-2',
+            selected ? 'border-primary bg-primary' : 'border-border',
+          )}
+        >
+          {selected && <Icon as={Check} size={16} color="primaryForeground" />}
+        </Pressable>
+      )}
+    </View>
   )
 })
 

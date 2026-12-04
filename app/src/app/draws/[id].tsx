@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlashList } from '@shopify/flash-list'
 import { router, useLocalSearchParams } from 'expo-router'
-import { CircleStop, Ellipsis, PartyPopper, Trash2 } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
+import { CircleStop, Dices, Ellipsis, PartyPopper, Trash2 } from 'lucide-react-native'
+import { useCallback, useMemo, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
 import {
@@ -16,11 +16,23 @@ import {
   TYPE_LABEL,
   type DrawDetail as Draw,
   type DrawItem,
+  DRAW_FRESH,
+  drawPolling,
 } from '@shared/draws'
 import { useSession } from '@shared/hooks/useAuth'
+import { topGroup } from '@shared/wheel'
 import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
-import { BackHeader, ParticipantList, ProgressBar, SectionTitle, useScreenPadding, VoteRowItem, type VoteRow } from '@/components/draws/DrawParts'
+import {
+  BackHeader,
+  ParticipantList,
+  ProgressBar,
+  SectionTitle,
+  useScreenPadding,
+  VoteRowItem,
+  type VoteRow,
+} from '@/components/draws/DrawParts'
+import { SpinWheel } from '@/components/draws/SpinWheel'
 import { SwipeDeck } from '@/components/draws/SwipeDeck'
 import { useManualRefresh } from '@/components/draws/useManualRefresh'
 import { EmptyState } from '@/components/EmptyState'
@@ -41,7 +53,7 @@ function rankResults(draw: Draw): VoteRow[] {
 }
 
 /** Header of the result list: the titles everybody wants, then the heading of the ranking. */
-function ResultsHeader({ rows }: { rows: VoteRow[] }) {
+function ResultsHeader({ rows, selectedCount, onSpin }: { rows: VoteRow[]; selectedCount: number; onSpin: () => void }) {
   const unanimous = rows.filter((r) => r.unanimous)
   if (!rows.length) return <EmptyState icon={BurrowMark} title="Keine Stimmen" text="In dieser Auslosung hat niemand geswiped." />
   return (
@@ -58,7 +70,17 @@ function ResultsHeader({ rows }: { rows: VoteRow[] }) {
           </ScrollView>
         </View>
       )}
-      <SectionTitle>Rangliste</SectionTitle>
+      <View className="gap-2">
+        <View className="flex-row items-center justify-between gap-3">
+          <Text className="text-lg font-semibold">Rangliste</Text>
+          <Button icon={Dices} disabled={selectedCount < 2} onPress={onSpin}>
+            {`Glücksrad (${selectedCount})`}
+          </Button>
+        </View>
+        <Text className="mb-3 text-sm text-muted-foreground">
+          Markiere die Titel für das Glücksrad, vorausgewählt sind die mit den meisten Stimmen.
+        </Text>
+      </View>
     </View>
   )
 }
@@ -170,7 +192,8 @@ export default function DrawDetail() {
   const query = useQuery({
     queryKey: ['draw', id],
     queryFn: () => getDraw(session, id),
-    refetchInterval: (q) => (q.state.data?.status === 'ended' ? false : 60_000),
+    ...DRAW_FRESH,
+    refetchInterval: (q) => drawPolling(q.state.data?.status),
   })
   const { refreshing, onRefresh } = useManualRefresh(query.refetch)
 
@@ -190,6 +213,19 @@ export default function DrawDetail() {
 
   const draw = query.data
   const rows = useMemo(() => (draw?.status === 'ended' ? rankResults(draw) : []), [draw])
+  // The random pick starts with the top group selected; any title can be added or removed.
+  const [picked, setPicked] = useState<Set<string>>()
+  const selected = useMemo(() => picked ?? new Set(topGroup(rows).map((r) => r.item.key)), [picked, rows])
+  const toggle = useCallback(
+    (key: string) =>
+      setPicked(() => {
+        const next = new Set(selected)
+        if (!next.delete(key)) next.add(key)
+        return next
+      }),
+    [selected],
+  )
+  const [spinning, setSpinning] = useState(false)
 
   if (!draw) {
     return (
@@ -206,14 +242,17 @@ export default function DrawDetail() {
 
   const header = (
     <View>
-      <BackHeader title={draw.title} subtitle={`${describeStatus(draw)} · ${draw.sourceLabel} · ${TYPE_LABEL[draw.itemType]} · von ${draw.owner.name}`}>
+      <BackHeader
+        title={draw.title}
+        subtitle={`${describeStatus(draw)} · ${draw.sourceLabel} · ${TYPE_LABEL[draw.itemType]} · von ${draw.owner.name}`}
+      >
         {draw.isOwner && <OwnerActions draw={draw} onEnd={() => end.mutate()} onDelete={() => remove.mutate()} />}
       </BackHeader>
       {draw.status === 'scheduled' && (
         <EmptyState icon={BurrowMark} title="Noch etwas Geduld" text={`Die Auslosung startet ${formatDate(draw.startsAt)}.`} />
       )}
       {draw.status === 'running' && <Swiping key={draw.id} draw={draw} />}
-      {draw.status === 'ended' && <ResultsHeader rows={rows} />}
+      {draw.status === 'ended' && <ResultsHeader rows={rows} selectedCount={selected.size} onSpin={() => setSpinning(true)} />}
     </View>
   )
 
@@ -230,7 +269,8 @@ export default function DrawDetail() {
       <FlashList
         data={rows}
         keyExtractor={(row) => row.item.key}
-        renderItem={({ item, index }) => <VoteRowItem row={item} index={index} />}
+        renderItem={({ item, index }) => <VoteRowItem row={item} index={index} selected={selected.has(item.item.key)} onToggle={toggle} />}
+        extraData={selected}
         ItemSeparatorComponent={() => <View className="h-2" />}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
@@ -238,10 +278,17 @@ export default function DrawDetail() {
         // No pull to refresh while swiping, it would fight the deck's vertical gestures.
         refreshControl={
           draw.status === 'running' ? undefined : (
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.card} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+              progressBackgroundColor={colors.card}
+            />
           )
         }
       />
+      {spinning && <SpinWheel items={rows.filter((r) => selected.has(r.item.key)).map((r) => r.item)} onClose={() => setSpinning(false)} />}
     </View>
   )
 }

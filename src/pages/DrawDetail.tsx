@@ -1,5 +1,7 @@
+import { SpinWheel } from '@/components/SpinWheel'
+import { topGroup } from '@shared/wheel'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleStop, MoreHorizontal, PartyPopper, Trash2 } from 'lucide-react'
+import { ArrowLeft, CircleStop, Dices, MoreHorizontal, PartyPopper, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -15,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@shared/hooks/useAuth'
-import { deleteDraw, describeStatus, endDraw, formatDate, getDraw, shuffleFor, swipe, TYPE_LABEL, type DrawDetail as Draw, type DrawItem } from '@shared/draws'
+import { deleteDraw, describeStatus, DRAW_FRESH, drawPolling, endDraw, formatDate, getDraw, shuffleFor, swipe, TYPE_LABEL, type DrawDetail as Draw, type DrawItem } from '@shared/draws'
 
 function Results({ draw }: { draw: Draw }) {
   const votes = new Map(draw.results?.map((r) => [r.key, r]))
@@ -25,6 +27,15 @@ function Results({ draw }: { draw: Draw }) {
     .map((r) => ({ ...r, unanimous: r.likes === draw.participants.length }))
     .sort((a, b) => b.likes - a.likes || b.likes / b.votes - a.likes / a.votes || a.item.title.localeCompare(b.item.title))
   const unanimous = rows.filter((r) => r.unanimous)
+  // The random pick starts with the top group selected; any title can be added or removed.
+  const [selected, setSelected] = useState(() => new Set(topGroup(rows).map((r) => r.item.key)))
+  const [spinning, setSpinning] = useState(false)
+  const toggle = (key: string) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
 
   if (!rows.length) return <EmptyState icon={BurrowMark} title="Keine Stimmen" text="In dieser Auslosung hat niemand geswiped." />
 
@@ -40,9 +51,16 @@ function Results({ draw }: { draw: Draw }) {
         </Row>
       )}
       <section>
-        <h2 className="mb-3 text-lg font-semibold">Rangliste</h2>
-        <VoteList rows={rows} />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Rangliste</h2>
+          <Button disabled={selected.size < 2} onClick={() => setSpinning(true)}>
+            <Dices /> Glücksrad ({selected.size})
+          </Button>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">Markiere die Titel für das Glücksrad, vorausgewählt sind die mit den meisten Stimmen.</p>
+        <VoteList rows={rows} selected={selected} onToggle={toggle} />
       </section>
+      {spinning && <SpinWheel items={rows.filter((r) => selected.has(r.item.key)).map((r) => r.item)} onClose={() => setSpinning(false)} />}
     </div>
   )
 }
@@ -112,7 +130,8 @@ export default function DrawDetail() {
   const query = useQuery({
     queryKey: ['draw', id],
     queryFn: () => getDraw(session, id),
-    refetchInterval: (q) => (q.state.data?.status === 'ended' ? false : 60_000),
+    ...DRAW_FRESH,
+    refetchInterval: (q) => drawPolling(q.state.data?.status),
   })
 
   const refresh = () => {

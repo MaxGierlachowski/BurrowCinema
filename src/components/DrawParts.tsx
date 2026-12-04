@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import type { DrawItem, Participant } from '@shared/draws'
@@ -42,12 +43,13 @@ export function ParticipantList({ participants, total }: { participants: Partici
 
 export type VoteRow = { item: DrawItem; likes: number; votes: number; unanimous?: boolean; note?: string }
 
-export function VoteList({ rows }: { rows: VoteRow[] }) {
+/** Ranked rows; with `selected` each row gets a check button for the random pick. */
+export function VoteList({ rows, selected, onToggle }: { rows: VoteRow[]; selected?: Set<string>; onToggle?: (key: string) => void }) {
   return (
     <ol className="space-y-2">
       {rows.map(({ item, likes, votes, unanimous, note }, index) => (
-        <li key={item.key}>
-          <Link to={itemLink(item)} className="flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent">
+        <li key={item.key} className="flex items-center gap-1">
+          <Link to={itemLink(item)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent">
             <span className="w-6 text-center text-sm font-semibold text-muted-foreground">{index + 1}</span>
             <div className="aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-md bg-muted">
               <Poster src={item.poster} title={item.title} />
@@ -63,6 +65,21 @@ export function VoteList({ rows }: { rows: VoteRow[] }) {
               </p>
             </div>
           </Link>
+          {selected && onToggle && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={selected.has(item.key)}
+              aria-label={`${item.title} für das Glücksrad`}
+              onClick={() => onToggle(item.key)}
+              className={cn(
+                'grid size-9 shrink-0 place-items-center rounded-full border-2 transition-colors',
+                selected.has(item.key) ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-transparent',
+              )}
+            >
+              <Check className="size-4" />
+            </button>
+          )}
         </li>
       ))}
     </ol>

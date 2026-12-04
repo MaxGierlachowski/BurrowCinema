@@ -9,8 +9,8 @@ const NAV = [
   { to: '/draws', label: 'Auslosung', icon: Dices },
   { to: '/folders', label: 'Ordner', icon: FolderHeart },
   { to: '/downloads', label: 'Downloads', icon: Download },
-  { to: '/settings', label: 'Einstellungen', icon: Settings },
 ]
+const SETTINGS = { to: '/settings', label: 'Einstellungen', icon: Settings }
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -31,8 +31,18 @@ export function AppShell() {
           <NavLink to="/">
             <Logo />
           </NavLink>
+          {/* Phones: the five tabs fit one row at the bottom, the settings sit up here as a gear. */}
+          <NavLink
+            to={SETTINGS.to}
+            aria-label={SETTINGS.label}
+            className={({ isActive }) =>
+              cn('ml-auto grid size-10 place-items-center rounded-full text-muted-foreground md:hidden', isActive && 'bg-accent text-primary')
+            }
+          >
+            <Settings className="size-5" />
+          </NavLink>
           <nav className="ml-auto hidden gap-1 md:flex">
-            {NAV.map(({ to, label, icon: Icon }) => (
+            {[...NAV, SETTINGS].map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -65,7 +75,7 @@ export function AppShell() {
               end={to === '/'}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] text-muted-foreground transition-colors',
+                  'flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] whitespace-nowrap text-muted-foreground transition-colors',
                   isActive && 'text-primary',
                 )
               }

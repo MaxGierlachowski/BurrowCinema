@@ -11,7 +11,7 @@ import { Poster } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@shared/hooks/useAuth'
-import { describeStatus, getDrawServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
+import { describeStatus, DRAW_FRESH, getDrawServer, listDraws, TYPE_LABEL, type DrawStatus, type DrawSummary } from '@shared/draws'
 import { plural } from '@shared/format'
 
 const SECTIONS: { status: DrawStatus; title: string }[] = [
@@ -55,7 +55,7 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
 export default function Draws() {
   const session = useSession()
   const [server, setServer] = useState(getDrawServer)
-  const query = useQuery({ queryKey: ['draws'], queryFn: () => listDraws(session), enabled: !!server, refetchInterval: 60_000 })
+  const query = useQuery({ queryKey: ['draws'], queryFn: () => listDraws(session), enabled: !!server, ...DRAW_FRESH, refetchInterval: 30_000 })
   const draws = query.data ?? []
 
   if (!server) {
