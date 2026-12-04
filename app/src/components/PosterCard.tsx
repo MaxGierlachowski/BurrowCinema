@@ -1,5 +1,6 @@
 import { FlashList } from '@shopify/flash-list'
 import { Image } from 'expo-image'
+import { LinearGradient } from 'expo-linear-gradient'
 import { router, type Href } from 'expo-router'
 import { Star } from 'lucide-react-native'
 import { memo, useState, type ReactElement, type ReactNode } from 'react'
@@ -9,15 +10,19 @@ import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
 import { Focusable, FocusFrame, isTV, TV, tvPageScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { BurrowMark } from './BurrowMark'
 import { Skeleton } from './ui/skeleton'
 import { Text } from './ui/text'
 
 export function Poster({ src, title, className }: { src?: string; title: string; className?: string }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed) {
+    // No artwork (e.g. a title Jellyfin did not identify): a designed card instead of an empty grey box.
     return (
-      <View className={cn('size-full items-center justify-center bg-muted p-2', className)}>
-        <Text className="text-center text-xs font-medium text-muted-foreground" numberOfLines={4}>
+      <View className={cn('size-full items-center justify-center gap-2 bg-muted p-3', className)}>
+        <LinearGradient colors={[`${colors.primary}33`, `${colors.primary}00`]} style={{ position: 'absolute', inset: 0 }} />
+        <BurrowMark size={26} color={colors.primary} />
+        <Text className="text-center text-xs font-semibold" numberOfLines={4}>
           {title}
         </Text>
       </View>

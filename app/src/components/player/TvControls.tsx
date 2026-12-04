@@ -12,7 +12,7 @@ import { SeekBar } from './SeekBar'
 import { TrickplayPreview } from './TrickplayPreview'
 import type { ControlsProps } from './types'
 
-/** Remote controls: transport row from the middle outwards, panels to the right. Play/Pause gets the focus. */
+/** Remote controls: seek bar, the transport buttons centred below it, the panels (tracks, format, ...) centred under those. */
 export function TvControls(props: ControlsProps) {
   const { paused, position, duration, skipSeconds, onSeek } = props
   return (
@@ -40,7 +40,7 @@ export function TvControls(props: ControlsProps) {
             onFocusChange={props.onSeekBarFocus}
           />
         </FocusGuide>
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center justify-center gap-3">
           {props.onPrevious && (
             <Button variant="ghost" size="icon" icon={SkipBack} accessibilityLabel="Vorherige Folge" onPress={props.onPrevious} />
           )}
@@ -68,10 +68,8 @@ export function TvControls(props: ControlsProps) {
           {props.onNext && (
             <Button variant="ghost" size="icon" icon={SkipForward} accessibilityLabel="Nächste Folge" onPress={props.onNext} />
           )}
-          <View className="ml-auto">
-            <PanelButtons panels={props.panels} onPanel={props.onPanel} />
-          </View>
         </View>
+        <PanelButtons panels={props.panels} onPanel={props.onPanel} />
       </View>
     </View>
   )

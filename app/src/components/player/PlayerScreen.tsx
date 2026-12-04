@@ -49,6 +49,8 @@ import { VideoSurface, type ResizeMode, type VideoSurfaceHandle } from './VideoS
 const HIDE_AFTER_MS = isTV ? 5000 : 4000
 const DOUBLE_TAP_MS = 300
 const SEEK_HINT_MS = 2500
+/** The skip button steps back after this long; the controls bring it back while the segment lasts. */
+const SKIP_SHOWN_MS = 12_000
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const RESIZE_MODES: { value: ResizeMode; label: string }[] = [
   { value: 'contain', label: 'Einpassen' },
@@ -249,11 +251,19 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
     return () => subscription.remove()
   }, [])
 
+  // The skip button goes away when pressed, with Back, or after a while, so it never sticks on screen.
+  const [dismissedSegment, setDismissedSegment] = useState<string>()
   function skipSegment(segment: MediaSegment) {
+    setDismissedSegment(segment.Id)
     if (segment.Type === 'Outro' && upNext.next) return upNext.open()
     seekTo(ticksToSeconds(segment.EndTicks))
   }
   const segment = useSegments(session, item.Id, secondsToTicks(position), settings.segmentActions, skipSegment)
+  useEffect(() => {
+    if (!segment?.Id) return
+    const timer = setTimeout(() => setDismissedSegment(segment.Id), SKIP_SHOWN_MS)
+    return () => clearTimeout(timer)
+  }, [segment?.Id])
   const upNext = useUpNext(session, item, { position, duration, segment, paused, settings, onPlay: playEpisode })
   const { next: nextEpisode, previous: previousEpisode } = upNext
   const playNext = nextEpisode && (() => playEpisode(nextEpisode))
@@ -351,13 +361,15 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
   }
 
   const controlsShown = controls && !panel && !pipActive && !upNext.stillWatching
+  const segmentLabel = segment && segment.Type !== 'Unknown' ? SEGMENT_LABEL[segment.Type] : undefined
+  const skipVisible = !!segmentLabel && !upNext.visible && (controlsShown || dismissedSegment !== segment?.Id)
   // An unmounted seek bar never reports its blur; without this, left and right would keep seeking next time.
   useEffect(() => {
     if (!controlsShown) setSeekBarFocused(false)
   }, [controlsShown])
 
   // "Schaust du noch?" owns Select and left/right like the Up Next card.
-  const overlay = upNext.visible || upNext.stillWatching ? 'card' : segment ? 'skip' : 'none'
+  const overlay = upNext.visible || upNext.stillWatching ? 'card' : skipVisible ? 'skip' : 'none'
   const pending = usePlayerKeys({
     controlsVisible: controls && !panel,
     panelOpen: !!panel,
@@ -380,6 +392,10 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
   useBackHandler(() => {
     if (panel) {
       closePanel()
+      return true
+    }
+    if (skipVisible && !controlsShown && segment) {
+      setDismissedSegment(segment.Id)
       return true
     }
     if (isTV && (controlsShown || seekHint)) {
@@ -407,7 +423,6 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
   const externalTitle = resolved.externalSubtitles.find((t) => t.streamIndex === resolved.subtitleStreamIndex)?.title
   const Controls = isTV ? TvControls : PhoneControls
   const insets = useSafeAreaInsets()
-  const segmentLabel = segment && segment.Type !== 'Unknown' ? SEGMENT_LABEL[segment.Type] : undefined
   const content = panel && panelContent(panel)
 
   return (
@@ -454,7 +469,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
         />
       )}
 
-      {isTV && !controlsShown && !panel && !upNext.stillWatching && !segmentLabel && !upNext.visible && (
+      {isTV && !controlsShown && !panel && !upNext.stillWatching && !skipVisible && !upNext.visible && (
         // Holds the focus while the controls are hidden: without a focused view Android TV never passes the remote keys to JS.
         <Pressable
           accessibilityLabel="Bedienung einblenden"
@@ -517,9 +532,9 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
         <View
           pointerEvents="box-none"
           className="absolute items-end gap-3"
-          style={{ right: insets.right + (isTV ? 56 : 24), bottom: insets.bottom + (controlsShown ? (isTV ? 180 : 120) : isTV ? 56 : 32) }}
+          style={{ right: insets.right + (isTV ? 56 : 24), bottom: insets.bottom + (controlsShown ? (isTV ? 240 : 120) : isTV ? 56 : 32) }}
         >
-          {segmentLabel && !upNext.visible && (
+          {skipVisible && (
             <SkipSegmentButton label={segmentLabel} focus={!controlsShown} onPress={() => segment && skipSegment(segment)} />
           )}
           {upNext.visible && nextEpisode && (

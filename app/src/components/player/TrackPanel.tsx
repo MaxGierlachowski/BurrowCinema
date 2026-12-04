@@ -5,14 +5,17 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { Focusable, FocusGuide } from '@/lib/tv'
+import { Focusable, FocusGuide, isTV, TV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 export type PanelOption = { value: string; label: string; hint?: string }
 
 type Props = { title: string; options: PanelOption[]; value: string; onSelect: (value: string) => void; onClose: () => void }
 
-/** Side panel for tracks, quality, speed, format and chapters. No Modal: it lives inside the player and traps the TV focus. */
+/**
+ * Side panel for tracks, quality, speed, format and chapters. No Modal: it lives inside the player and traps the TV focus.
+ * On TV it floats inside the safe area (overscan) and the focused row fills cream.
+ */
 export function TrackPanel({ title, options, value, onSelect, onClose }: Props) {
   const insets = useSafeAreaInsets()
   return (
@@ -22,8 +25,12 @@ export function TrackPanel({ title, options, value, onSelect, onClose }: Props) 
       trapFocusRight
       trapFocusUp
       trapFocusDown
-      className="absolute top-0 right-0 bottom-0 w-80 bg-popover/95"
-      style={{ paddingTop: insets.top + 12, paddingRight: insets.right }}
+      className={cn('absolute bg-popover/95', isTV ? 'w-96 overflow-hidden rounded-3xl' : 'top-0 right-0 bottom-0 w-80')}
+      style={
+        isTV
+          ? { top: TV.safeY, bottom: TV.safeY, right: TV.safeX, paddingTop: 12 }
+          : { paddingTop: insets.top + 12, paddingRight: insets.right }
+      }
     >
       <View className="flex-row items-center justify-between pr-2 pl-5">
         <Text className="text-lg font-semibold">{title}</Text>
@@ -43,14 +50,22 @@ export function TrackPanel({ title, options, value, onSelect, onClose }: Props) 
                 haptic.select()
                 onSelect(option.value)
               }}
-              className="flex-row items-center gap-3 rounded-lg px-3 py-3"
-              focusedClassName="bg-accent"
+              focusStyle="none"
+              className="flex-row items-center gap-3 rounded-xl px-3 py-3"
+              focusedClassName={isTV ? 'bg-foreground' : 'bg-accent'}
             >
-              <View className="w-5">{active && <Icon as={Check} size={18} color="primary" />}</View>
-              <Text className={cn('flex-1 font-medium', active && 'text-primary')} numberOfLines={1}>
-                {option.label}
-              </Text>
-              {option.hint && <Text className="text-xs text-muted-foreground">{option.hint}</Text>}
+              {({ focused }) => (
+                <>
+                  <View className="w-5">{active && <Icon as={Check} size={18} color={focused ? 'background' : 'primary'} />}</View>
+                  <Text
+                    className={cn('flex-1 font-medium', focused ? 'text-background' : active && 'text-primary')}
+                    numberOfLines={1}
+                  >
+                    {option.label}
+                  </Text>
+                  {option.hint && <Text className={cn('text-xs', focused ? 'text-background/70' : 'text-muted-foreground')}>{option.hint}</Text>}
+                </>
+              )}
             </Focusable>
           )
         })}

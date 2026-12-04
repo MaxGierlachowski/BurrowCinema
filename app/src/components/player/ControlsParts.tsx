@@ -53,6 +53,18 @@ export const skipTarget = (position: number, seconds: number, duration: number) 
 
 /** Audio, Untertitel, Qualität and the other panels. */
 export function PanelButtons({ panels, onPanel }: Pick<ControlsProps, 'panels' | 'onPanel'>) {
+  if (isTV) {
+    // TV: one centred row with room between the pills, nothing scrolls out at the screen edge.
+    return (
+      <View className="flex-row flex-wrap justify-center gap-3">
+        {panels.map((panel) => (
+          <Button key={panel.id} variant="ghost" size="sm" icon={panel.icon} accessibilityLabel={panel.label} onPress={() => onPanel(panel.id)}>
+            {panel.label}
+          </Button>
+        ))}
+      </View>
+    )
+  }
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }} className="grow-0">
       {panels.map((panel) => (
