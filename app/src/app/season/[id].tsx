@@ -6,7 +6,7 @@ import { useSession } from '@shared/hooks/useAuth'
 import { backdropUrl, getEpisodes, getItem, seriesPosterUrl } from '@shared/jellyfin'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
-import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
+import { BACKDROP, DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
 import { RatingCard } from '@/components/media/Rating'
 import { EpisodeList, nextEpisodeOf } from '@/components/media/EpisodeList'
 import { episodeCode } from '@/components/media/MediaCard'
@@ -58,7 +58,7 @@ export default function SeasonScreen() {
           </Focusable>
         ) : undefined
       }
-      backdrop={(show && backdropUrl(session, show)) ?? backdropUrl(session, season.data)}
+      backdrop={(show && backdropUrl(session, show, BACKDROP)) ?? backdropUrl(session, season.data, BACKDROP)}
       poster={seriesPosterUrl(session, season.data, 500) ?? (show && seriesPosterUrl(session, show, 500))}
       meta={[list.length ? plural(list.length, 'Folge', 'Folgen') : undefined, season.data.ProductionYear?.toString()]}
       overview={season.data.Overview ?? show?.Overview}

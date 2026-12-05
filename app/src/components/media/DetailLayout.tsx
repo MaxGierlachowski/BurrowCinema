@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { isTV, TV, tvPageScrollProps, tvScrollProps } from '@/lib/tv'
+import { isTV, TV, tvListProps, tvPageScrollProps, tvScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -295,6 +295,9 @@ type RowProps<T> = {
   snapOffset?: number
 }
 
+/** Width of the detail backdrops: sharp on a 1080p TV behind the scrims, a third less to decode than 1600. */
+export const BACKDROP = 1280
+
 const GAP = isTV ? TV.gap : 12
 /** Rows run edge to edge, their content keeps the page padding. */
 const ROW_PAD = isTV ? TV.safeX : 16
@@ -329,6 +332,7 @@ export function Row<T>({
         decelerationRate="fast"
         removeClippedSubviews={false}
         {...tvScrollProps}
+        {...tvListProps}
         snapToItemPadding={isTV ? ROW_PAD : undefined}
         style={{ marginHorizontal: -ROW_PAD }}
         // TV: room above and below for the focus scale and ring.

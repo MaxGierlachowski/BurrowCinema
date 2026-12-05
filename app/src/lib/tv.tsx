@@ -70,6 +70,14 @@ export const tvScrollProps = isTV
  */
 export const tvPageScrollProps = isTV ? ({ ...tvScrollProps, fadingEdgeLength: { start: 0, end: 72 } } as const) : {}
 
+/**
+ * Lists on TV keep about two screens of cards mounted instead of the default ten in each direction, and render
+ * new ones in small batches: much less memory for posters and less work per D pad press on low end TVs.
+ */
+export const tvListProps = isTV
+  ? ({ windowSize: 5, initialNumToRender: 8, maxToRenderPerBatch: 6, updateCellsBatchingPeriod: 60 } as const)
+  : {}
+
 /** 0 → 1 while focused, animated on the UI thread. */
 function useFocusProgress(focused: boolean) {
   const progress = useSharedValue(0)

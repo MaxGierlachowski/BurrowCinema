@@ -2,23 +2,31 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { QueryClient } from '@tanstack/react-query'
 import Storage from 'expo-sqlite/kv-store'
 
+/** What the start screen needs at once: kept on the device and in memory for days. */
+const KEPT = new Set(['home', 'me', 'folders'])
+const DAY = 24 * 60 * 60_000
+
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 5 * 60_000, gcTime: 24 * 60 * 60_000, retry: 1 },
+    // Everything else leaves memory a few minutes after its screen closed; low end TVs have little RAM to spare.
+    queries: { staleTime: 5 * 60_000, gcTime: 5 * 60_000, retry: 1 },
   },
 })
+for (const key of KEPT) queryClient.setQueryDefaults([key], { gcTime: 7 * DAY })
 
-/** The query cache is kept on the device, so lists show instantly on the next start and refresh in the background. */
-export const persister = createAsyncStoragePersister({ storage: Storage, key: 'bc.queryCache', throttleTime: 2000 })
+/**
+ * The start screen data is kept on the device, so it shows instantly on the next start and refreshes in the
+ * background. Only that: writing the whole cache (library pages, details) as JSON blocked slow TVs for seconds.
+ */
+export const persister = createAsyncStoragePersister({ storage: Storage, key: 'bc.queryCache', throttleTime: 5000 })
 
 export const persistOptions = {
   persister,
-  maxAge: 7 * 24 * 60 * 60_000,
+  maxAge: 7 * DAY,
   // Raise when cached data changes shape, so older caches are dropped instead of read.
-  buster: '0.0.3',
+  buster: '0.0.4',
   dehydrateOptions: {
-    // Settings must always be synced fresh from Jellyfin at startup.
     shouldDehydrateQuery: (q: { queryKey: readonly unknown[]; state: { status: string } }) =>
-      q.state.status === 'success' && q.queryKey[0] !== 'user-settings',
+      q.state.status === 'success' && KEPT.has(String(q.queryKey[0])),
   },
 }

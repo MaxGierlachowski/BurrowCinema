@@ -8,7 +8,7 @@ import { FlatList, useWindowDimensions, View, type RefreshControlProps, type Scr
 import { itemLink, type FolderItem } from '@shared/folders'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
-import { Focusable, FocusFrame, isTV, TV, tvPageScrollProps } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV, tvListProps, tvPageScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { BurrowMark } from './BurrowMark'
 import { Skeleton } from './ui/skeleton'
@@ -154,6 +154,9 @@ export function PosterGrid<T>({
         )}
         removeClippedSubviews={false}
         {...tvPageScrollProps}
+        {...tvListProps}
+        initialNumToRender={columns * 3}
+        maxToRenderPerBatch={columns * 2}
         contentContainerStyle={{ paddingBottom: height * 0.4, ...style }}
         ListHeaderComponent={ListHeaderComponent ?? undefined}
         ListEmptyComponent={ListEmptyComponent ?? undefined}

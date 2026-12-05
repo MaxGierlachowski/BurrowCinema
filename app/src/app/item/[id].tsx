@@ -30,7 +30,7 @@ import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
 import { ArrStatusCard } from '@/components/media/ArrStatus'
-import { DetailLayout, DetailMessage, DetailSkeleton, Row } from '@/components/media/DetailLayout'
+import { BACKDROP, DetailLayout, DetailMessage, DetailSkeleton, Row } from '@/components/media/DetailLayout'
 import { nextEpisodeOf } from '@/components/media/EpisodeList'
 import { FavoriteButton } from '@/components/media/FavoriteButton'
 import { episodeCode, PersonCard, Thumb } from '@/components/media/MediaCard'
@@ -302,7 +302,7 @@ function ItemDetail({ id }: { id: string }) {
   const isSeries = item.Type === 'Series'
   const isEpisode = item.Type === 'Episode'
   const trailer = item.RemoteTrailers?.[0]?.Url
-  const seriesBackdrop = item.SeriesId ? imageUrl(session, item.SeriesId, 'Backdrop', 1600) : undefined
+  const seriesBackdrop = item.SeriesId ? imageUrl(session, item.SeriesId, 'Backdrop', BACKDROP) : undefined
   const arr = arrRef(item)
 
   return (
@@ -322,7 +322,7 @@ function ItemDetail({ id }: { id: string }) {
           </Focusable>
         ) : undefined
       }
-      backdrop={backdropUrl(session, item) ?? (isEpisode ? seriesBackdrop : undefined)}
+      backdrop={backdropUrl(session, item, BACKDROP) ?? (isEpisode ? seriesBackdrop : undefined)}
       poster={seriesPosterUrl(session, item, 500)}
       logo={item.ImageTags?.Logo ? imageUrl(session, item.Id, 'Logo', 600) : undefined}
       meta={[

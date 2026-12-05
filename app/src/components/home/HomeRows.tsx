@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { memo, useMemo } from 'react'
 import { View } from 'react-native'
 import { fromJellyfin } from '@shared/folders'
 import { useSession } from '@shared/hooks/useAuth'
@@ -106,8 +107,9 @@ function LatestRow({ view, focus, tv }: { view: UserView; focus: FocusMemory; tv
 }
 
 /** Weiterschauen, Nächste Folgen and the newest titles per library. Empty rows are left out. */
-export function HomeRows({ focus, ...tv }: { focus: FocusMemory } & TvRows) {
+export const HomeRows = memo(function HomeRows({ focus, onFocusItem, snapOffset }: { focus: FocusMemory } & TvRows) {
   const session = useSession()
+  const tv = useMemo(() => ({ onFocusItem, snapOffset }), [onFocusItem, snapOffset])
   const resume = useResume()
   const nextUp = useQuery({ queryKey: qk.homeNextUp, queryFn: () => getNextUp(session) })
   const views = useLibraryViews()
@@ -121,4 +123,4 @@ export function HomeRows({ focus, ...tv }: { focus: FocusMemory } & TvRows) {
       ))}
     </View>
   )
-}
+})

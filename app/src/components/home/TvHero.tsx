@@ -14,7 +14,7 @@ import { useLatest, useLibraryViews, useResume, type FocusMemory } from '@/compo
 import { episodeCode, ProgressBar, progressPercent } from '@/components/media/MediaCard'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
-import { feature } from '@/lib/featured'
+import { feature, useFeatured } from '@/lib/featured'
 import { features } from '@/lib/features'
 import { itemHref, playHref } from '@/lib/routes'
 import { TV } from '@/lib/tv'
@@ -30,8 +30,9 @@ export function useHeroItem(): BaseItem | undefined {
 }
 
 /** Backdrop of the featured title, anchored top right and fading into the page; crossfades when it changes. */
-export function FeaturedBackdrop({ item, height }: { item?: BaseItem; height: number }) {
+export function FeaturedBackdrop({ hero, height }: { hero?: BaseItem; height: number }) {
   const session = useSession()
+  const item = useFeatured() ?? hero
   const source = item && backdropUrl(session, item, 1280)
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, width: '80%', height }}>
@@ -82,18 +83,18 @@ const BUTTONS_H = 64
  * they have the focus and lift the text above them; otherwise they fade out but stay reachable with Up.
  */
 export function FeaturedInfo({
-  item,
   hero,
   height,
   preferredFocus,
   focus,
 }: {
-  item?: BaseItem
   hero?: BaseItem
   height: number
   preferredFocus?: boolean
   focus: FocusMemory
 }) {
+  // Only the hero reads the focused card, so moving the focus does not render the rows again.
+  const item = useFeatured() ?? hero
   const [active, setActive] = useState(false)
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const onButtonFocus = () => {

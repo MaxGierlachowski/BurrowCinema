@@ -245,6 +245,19 @@ def sidebar(label):
     return True
 
 
+def performance():
+    """Memory and frame numbers after the tour, to compare releases on the same emulator."""
+    step('performance')
+    mem = sh('dumpsys', 'meminfo', PKG)
+    for line in mem.splitlines():
+        if re.match(r'\s*(TOTAL PSS|TOTAL RSS|Java Heap|Native Heap|Graphics|TOTAL:)', line):
+            print('   ' + ' '.join(line.split()))
+    frames = sh('dumpsys', 'gfxinfo', PKG)
+    for line in frames.splitlines():
+        if re.match(r'(Total frames rendered|Janky frames|50th percentile|90th percentile|99th percentile)', line.strip()):
+            print('   ' + line.strip())
+
+
 def tour():
     """Screenshots of every TV screen for the design review. Nothing here fails the test."""
     step('screenshot tour')
@@ -301,6 +314,7 @@ if __name__ == '__main__':
         if resume_arrival():
             back_home()
         tour()
+        performance()
         app_update()
     check('app alive at the end', alive())
     finish()
