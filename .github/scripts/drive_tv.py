@@ -249,6 +249,7 @@ def tour():
     shot('tour-02-home-rows')
     key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
     shot('tour-03-home-bottom')
+    print(f'   bottom of home, focus stays in the page: {not in_sidebar(focused())}')
     key('KEYCODE_DPAD_UP', 'KEYCODE_DPAD_UP', 'KEYCODE_DPAD_UP', pause=1)
     key('KEYCODE_DPAD_CENTER', pause=5)
     shot('tour-04-detail')
