@@ -4,8 +4,9 @@ import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { toast } from 'sonner-native'
-import type { Folder, FolderItem } from '@shared/folders'
+import { isFolderOwner, sharingLabel, type Folder, type FolderItem } from '@shared/folders'
 import { plural } from '@shared/format'
+import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
 import { BurrowMark } from '@/components/BurrowMark'
 import { EmptyState } from '@/components/EmptyState'
@@ -14,6 +15,7 @@ import { FolderHeader } from '@/components/folders/FolderHeader'
 import { NameSheet } from '@/components/folders/NameSheet'
 import { RemoveButton } from '@/components/folders/RemoveButton'
 import { Segmented } from '@/components/folders/Segmented'
+import { ShareSheet } from '@/components/folders/ShareSheet'
 import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
@@ -46,10 +48,12 @@ function Frame({ children }: { children: ReactNode }) {
 export default function FolderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const insets = useSafeAreaInsets()
+  const session = useSession()
   const { folders, isLoading, rename, remove, restore, toggleItem } = useFolders()
   const [filter, setFilter] = useState<Filter>('all')
   const [actionsOpen, setActionsOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [sharing, setSharing] = useState(false)
   // Keeps the screen filled while it slides away after deleting.
   const [deleted, setDeleted] = useState<Folder>()
   const folder = folders.find((f) => f.id === id) ?? deleted
@@ -78,10 +82,12 @@ export default function FolderDetail() {
     )
   }
 
+  const owner = isFolderOwner(folder, session.userId)
   const deleteFolder = () => {
     setDeleted(folder)
     remove(folder.id)
     goBack()
+    if (!owner) return toast(`„${folder.name}“ verlassen`)
     toast(`„${folder.name}“ gelöscht`, {
       action: { label: 'Rückgängig', onClick: () => restore(folder) },
     })
@@ -99,7 +105,12 @@ export default function FolderDetail() {
 
   const items = [...folder.items].reverse().filter(FILTERS[filter].test)
   const missing = folder.items.filter(FILTERS.missing.test).length
-  const subtitle = `${plural(folder.items.length, 'Titel', 'Titel')}${missing ? `, ${missing} noch nicht geladen` : ''}`
+  const subtitle = [
+    `${plural(folder.items.length, 'Titel', 'Titel')}${missing ? `, ${missing} noch nicht geladen` : ''}`,
+    sharingLabel(folder, session.userId),
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <Frame>
@@ -146,7 +157,11 @@ export default function FolderDetail() {
         onOpenChange={setActionsOpen}
         onRename={() => setRenaming(true)}
         onDelete={deleteFolder}
+        owner={owner}
+        shared={!!folder.shared}
+        onShare={() => setSharing(true)}
       />
+      {sharing && <ShareSheet folder={folder} onClose={() => setSharing(false)} />}
       <NameSheet
         title="Ordner umbenennen"
         confirmLabel="Speichern"

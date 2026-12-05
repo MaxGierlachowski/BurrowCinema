@@ -5,6 +5,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { createDraw, deleteDraw, drawStats, endDraw, getDraw, listDraws, swipe, type NewDraw, type User } from './draws.ts'
+import { addItem, deleteFolder, listFolders, removeItem, renameFolder, shareFolder } from './folders.ts'
 import { mountMcp } from './mcp.ts'
 import { mountOAuth } from './oauth.ts'
 
@@ -63,6 +64,26 @@ app.delete('/api/draws/:id', (c) => {
   return c.body(null, 204)
 })
 app.get('/api/stats', (c) => c.json(drawStats(c.get('user'))))
+
+// Shared folders (logic in folders.ts, shared with the MCP tools)
+app.get('/api/folders', (c) => c.json(listFolders(c.get('user'))))
+app.put('/api/folders/:id', async (c) => c.json(shareFolder(c.get('user'), { ...(await c.req.json()), id: c.req.param('id') })))
+app.put('/api/folders/:id/name', async (c) => {
+  renameFolder(c.req.param('id'), c.get('user'), (await c.req.json<{ name: string }>()).name)
+  return c.body(null, 204)
+})
+app.put('/api/folders/:id/items/:key', async (c) => {
+  addItem(c.req.param('id'), c.get('user'), { ...(await c.req.json()), key: c.req.param('key') })
+  return c.body(null, 204)
+})
+app.delete('/api/folders/:id/items/:key', (c) => {
+  removeItem(c.req.param('id'), c.get('user'), c.req.param('key'))
+  return c.body(null, 204)
+})
+app.delete('/api/folders/:id', (c) => {
+  deleteFolder(c.req.param('id'), c.get('user'))
+  return c.body(null, 204)
+})
 
 // MCP for Claude and other clients at /mcp, with an OAuth login against Jellyfin.
 mountOAuth(app, JELLYFIN_URL)

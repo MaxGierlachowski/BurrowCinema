@@ -55,6 +55,38 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS participants_by_user ON participants (user_id);
 
+  -- Shared folders. Personal folders stay in the Jellyfin display preferences of their user.
+  CREATE TABLE IF NOT EXISTS folders (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    owner_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS folder_members (
+    folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
+    user_name TEXT NOT NULL,
+    PRIMARY KEY (folder_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS folder_items (
+    folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+    item_key TEXT NOT NULL,
+    source TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    year INTEGER,
+    rating REAL,
+    poster TEXT,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (folder_id, item_key)
+  );
+
+  CREATE INDEX IF NOT EXISTS folder_members_by_user ON folder_members (user_id);
+
   -- MCP over OAuth: registered clients (e.g. Claude) and issued tokens. Tokens are stored as SHA-256 hashes only;
   -- the Jellyfin token of the login is kept so the tools can act as that user.
   CREATE TABLE IF NOT EXISTS oauth_clients (

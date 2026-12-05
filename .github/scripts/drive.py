@@ -354,6 +354,7 @@ def folder_sheets():
     check('folder Filmabend created', tap_text('Filmabend'))
     time.sleep(4)
     check('folder actions sheet', tap_text('Ordner Aktionen') and wait_for('Umbenennen', 5))
+    check('share action in the folder actions', 'Teilen' in texts())
     check('rename sheet', tap_text('Umbenennen') and alive())
     time.sleep(3)
     key('KEYCODE_BACK', pause=2)  # close the sheet

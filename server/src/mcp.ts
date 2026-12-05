@@ -4,7 +4,8 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
-import { createDraw, deleteDraw, drawStats, endDraw, getDraw, knownJellyfinBase, listDraws, startDraw, type ItemInput } from './draws.ts'
+import { createDraw, deleteDraw, drawStats, endDraw, getDraw, knownJellyfinBase, listDraws, startDraw, type ItemInput, type User } from './draws.ts'
+import { addItem, listFolders, shareFolder } from './folders.ts'
 import { resourceMetadataUrl, revokeConnection, verifyAccessToken, type McpUser } from './oauth.ts'
 
 /**
@@ -82,7 +83,7 @@ const fail = (message: string) => ({ content: [{ type: 'text' as const, text: me
 type ArrKind = 'radarr' | 'sonarr'
 type ArrConfig = { url: string; apiKey: string }
 type Settings = { arr?: Partial<Record<ArrKind, ArrConfig>>; lastRequest?: Partial<Record<ArrKind, { qualityProfileId: number; rootFolderPath: string }>> }
-type Folder = { id: string; name: string; items: { key: string; source: string; id: string; type: string; title: string; year?: number; rating?: number; poster?: string }[]; createdAt: number }
+type Folder = { id: string; name: string; items: { key: string; source: string; id: string; type: string; title: string; year?: number; rating?: number; poster?: string }[]; createdAt: number ; shared?: { owner: User; members: User[] } }
 
 function buildServer(base: string, publicJellyfin: string | undefined, user: McpUser) {
   const { call, query } = jellyfin(base, user)
@@ -118,6 +119,9 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
   }
 
   const readOnly = { readOnlyHint: true, openWorldHint: false }
+
+  /** Personal folders from Jellyfin and the shared ones from this server, like the app shows them. */
+  const allFolders = async (): Promise<Folder[]> => [...(await readPref<Folder[]>('burrowcinema', 'folders', [])), ...listFolders(me)]
 
   /**
    * Posters need the Jellyfin address the devices use, not the server's internal one:
@@ -310,10 +314,17 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
 
   register(
     'list_folders',
-    { title: 'Ordner', description: 'The user\'s BurrowCinema folders (own collections like a watchlist) with their titles.', inputSchema: {}, annotations: readOnly },
+    { title: 'Ordner', description: 'The user\'s BurrowCinema folders (own collections like a watchlist, some shared with other users) with their titles.', inputSchema: {}, annotations: readOnly },
     async () => {
-      const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
-      return result(folders.map((f) => ({ id: f.id, name: f.name, titles: f.items.map((i) => ({ id: i.id, title: i.title, year: i.year, inLibrary: i.source === 'jellyfin' })) })))
+      const folders = await allFolders()
+      return result(
+        folders.map((f) => ({
+          id: f.id,
+          name: f.name,
+          sharedWith: f.shared?.members.filter((m) => m.id !== user.id).map((m) => m.name),
+          titles: f.items.map((i) => ({ id: i.id, title: i.title, year: i.year, inLibrary: i.source === 'jellyfin' })),
+        })),
+      )
     },
   )
 
@@ -358,6 +369,12 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
           poster,
         }
       }
+      const shared = listFolders(me).find((f) => f.name.toLowerCase() === name.toLowerCase())
+      if (shared) {
+        const added = !shared.items.some((i) => i.key === entry.key)
+        addItem(shared.id, me, entry)
+        return result({ folder: shared.name, title: entry.title, added, inLibrary: source === 'library', titles: shared.items.length + (added ? 1 : 0) })
+      }
       let folder = folders.find((f) => f.name.toLowerCase() === name.toLowerCase())
       if (!folder) {
         folder = { id: randomUUID(), name, items: [], createdAt: Date.now() }
@@ -367,6 +384,39 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
       if (added) folder.items.push(entry)
       await writePref('burrowcinema', 'folders', folders)
       return result({ folder: folder.name, title: entry.title, added, inLibrary: source === 'library', titles: folder.items.length })
+    },
+  )
+
+  register(
+    'share_folder',
+    {
+      title: 'Ordner teilen',
+      description:
+        'Shares a folder with other users by name (list_users), so they see it and can add and remove titles too. Replaces who it is shared with; an empty list keeps it only for the user.',
+      inputSchema: { folder: z.string().min(1).describe('Folder name'), with: z.array(z.string()).describe('User names') },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ folder: name, with: names }) => {
+      const people = names.length ? await users() : []
+      const members = names.map((n) => people.find((u) => u.Name.toLowerCase() === n.trim().toLowerCase()))
+      const unknown = names.filter((_, i) => !members[i])
+      if (unknown.length) return fail(`Unbekannte Benutzer: ${unknown.join(', ')}. Vorhanden: ${people.map((u) => u.Name).join(', ')}`)
+      const chosen = members.map((u) => ({ id: u!.Id, name: u!.Name }))
+      const matches = (f: { name: string }) => f.name.toLowerCase() === name.toLowerCase()
+
+      const shared = listFolders(me).find(matches)
+      if (shared) {
+        if (shared.shared.owner.id !== user.id) return fail(`Nur ${shared.shared.owner.name} kann ändern, mit wem der Ordner geteilt ist.`)
+        const folder = shareFolder(me, { ...shared, members: chosen })
+        return result({ folder: folder.name, sharedWith: folder.shared.members.filter((m) => m.id !== user.id).map((m) => m.name) })
+      }
+      const personal = await readPref<Folder[]>('burrowcinema', 'folders', [])
+      const folder = personal.find(matches)
+      if (!folder) return fail(`Ordner nicht gefunden. Vorhanden: ${personal.map((f) => f.name).join(', ') || 'keine'}`)
+      // Same move as in the app: the folder leaves the Jellyfin preferences and lives on this server from now on.
+      const moved = shareFolder(me, { ...folder, members: chosen })
+      await writePref('burrowcinema', 'folders', personal.filter((f) => f.id !== folder.id))
+      return result({ folder: moved.name, sharedWith: chosen.map((m) => m.name) })
     },
   )
 
@@ -576,7 +626,7 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
       let items: ItemInput[]
       let sourceLabel: string
       if (args.source === 'folder') {
-        const folders = await readPref<Folder[]>('burrowcinema', 'folders', [])
+        const folders = await allFolders()
         const folder = folders.find((f) => f.name.toLowerCase() === (args.folder ?? '').toLowerCase())
         if (!folder) return fail(`Ordner nicht gefunden. Vorhanden: ${folders.map((f) => f.name).join(', ') || 'keine'}`)
         items = folder.items.filter((i) => wanted(i.type))

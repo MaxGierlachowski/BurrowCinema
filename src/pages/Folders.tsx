@@ -1,4 +1,4 @@
-import { FolderHeart, Plus } from 'lucide-react'
+import { FolderHeart, Plus, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { Page, PageHeader } from '@/components/AppShell'
 import { EmptyState } from '@/components/EmptyState'
@@ -6,11 +6,14 @@ import { NameDialog } from '@/components/NameDialog'
 import { Poster } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
-import type { Folder } from '@shared/folders'
+import { sharingLabel, type Folder } from '@shared/folders'
 import { plural } from '@shared/format'
 
 function FolderCard({ folder }: { folder: Folder }) {
+  const session = useSession()
+  const sharing = sharingLabel(folder, session.userId)
   const covers = folder.items.slice(-4).reverse()
   return (
     <Link to={`/folders/${folder.id}`} className="group block">
@@ -28,6 +31,11 @@ function FolderCard({ folder }: { folder: Folder }) {
       </div>
       <p className="mt-2 truncate font-medium">{folder.name}</p>
       <p className="text-xs text-muted-foreground">{plural(folder.items.length, 'Titel', 'Titel')}</p>
+      {sharing && (
+        <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-primary">
+          <Users className="size-3 shrink-0" /> {sharing}
+        </p>
+      )}
     </Link>
   )
 }

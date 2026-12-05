@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2, Search } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Page, PageHeader } from '@/components/AppShell'
-import { Initials } from '@/components/DrawParts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { UserPicker } from '@/components/UserPicker'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -15,8 +15,7 @@ import { useFolders } from '@shared/hooks/useFolders'
 import { createDraw, TYPE_LABEL, type DrawItemType } from '@shared/draws'
 import { fromJellyfin, type FolderItem } from '@shared/folders'
 import { plural } from '@shared/format'
-import { getAllItems, getItems, getUsers, userImageUrl } from '@shared/jellyfin'
-import { cn } from '@/lib/utils'
+import { getAllItems, getItems } from '@shared/jellyfin'
 
 const HOUR = 3_600_000
 const DURATIONS = [
@@ -53,11 +52,9 @@ export default function NewDraw() {
   const [itemType, setItemType] = useState<DrawItemType>('Movie')
   const [start, setStart] = useState(() => toInput(Date.now()))
   const [end, setEnd] = useState(() => toInput(Date.now() + 24 * HOUR))
-  const [search, setSearch] = useState('')
   const [invited, setInvited] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
 
-  const users = useQuery({ queryKey: ['users'], queryFn: () => getUsers(session) })
   const folder = folders.find((f) => f.id === source)
   const libraryCount = useQuery({
     queryKey: ['count', itemType],
@@ -66,7 +63,6 @@ export default function NewDraw() {
   })
   const poolSize = folder ? folder.items.filter((i) => matchesType(i, itemType)).length : libraryCount.data?.TotalRecordCount
 
-  const visibleUsers = (users.data ?? []).filter((u) => u.Name.toLowerCase().includes(search.trim().toLowerCase()))
   const toggle = (id: string, name: string) =>
     setInvited(({ [id]: removed, ...rest }) => (removed ? rest : { ...rest, [id]: name }))
 
@@ -149,32 +145,7 @@ export default function NewDraw() {
         </div>
 
         <Field label="Wer ist dabei">
-          <div className="relative">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Jellyfin Benutzer suchen" className="h-10 pl-9" />
-          </div>
-          <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border p-1">
-            {users.isLoading && <p className="p-3 text-sm text-muted-foreground">Lade Benutzer …</p>}
-            {users.isSuccess && visibleUsers.length === 0 && <p className="p-3 text-sm text-muted-foreground">Niemand gefunden.</p>}
-            {visibleUsers.map((user) => {
-              const active = user.Id in invited
-              const image = userImageUrl(session, user)
-              return (
-                <button
-                  key={user.Id}
-                  type="button"
-                  onClick={() => toggle(user.Id, user.Name)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent"
-                >
-                  {image ? <img src={image} alt="" className="size-8 rounded-full object-cover" /> : <Initials name={user.Name} />}
-                  <span className="flex-1 font-medium">{user.Name}</span>
-                  <span className={cn('grid size-6 place-items-center rounded-md border', active && 'border-primary bg-primary text-primary-foreground')}>
-                    {active && <Check className="size-4" />}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          <UserPicker selected={invited} onToggle={toggle} />
           <p className="text-sm text-muted-foreground">
             {Object.keys(invited).length ? `Eingeladen: ${Object.values(invited).join(', ')}` : 'Du bist automatisch dabei.'}
           </p>

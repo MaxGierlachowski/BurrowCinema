@@ -1,9 +1,10 @@
 import { router, type Href } from 'expo-router'
-import { FolderHeart } from 'lucide-react-native'
+import { FolderHeart, Users } from 'lucide-react-native'
 import { memo } from 'react'
 import { View } from 'react-native'
-import type { Folder, FolderItem } from '@shared/folders'
+import { sharingLabel, type Folder, type FolderItem } from '@shared/folders'
 import { plural } from '@shared/format'
+import { useSession } from '@shared/hooks/useAuth'
 import { Poster } from '@/components/PosterCard'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
@@ -37,6 +38,8 @@ function Collage({ items }: { items: FolderItem[] }) {
 }
 
 export const FolderCard = memo(function FolderCard({ folder }: { folder: Folder }) {
+  const session = useSession()
+  const sharing = sharingLabel(folder, session.userId)
   return (
     <Focusable
       onPress={() => {
@@ -55,6 +58,14 @@ export const FolderCard = memo(function FolderCard({ folder }: { folder: Folder 
             {folder.name}
           </Text>
           <Text className="text-xs text-muted-foreground">{plural(folder.items.length, 'Titel', 'Titel')}</Text>
+          {sharing && (
+            <View className="mt-0.5 flex-row items-center gap-1">
+              <Icon as={Users} color="primary" size={12} />
+              <Text className="flex-1 text-xs text-primary" numberOfLines={1}>
+                {sharing}
+              </Text>
+            </View>
+          )}
         </>
       )}
     </Focusable>
