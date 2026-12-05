@@ -97,6 +97,13 @@ def home():
     shot('tour-00-home-hero')
     start = focused()
     check('a node is focused on home', start, str(start))
+    check('Play in the hero has the first focus', shows(start, 'Fortsetzen') or shows(start, 'Abspielen'), str(start))
+    key('KEYCODE_DPAD_DOWN', pause=1.5)
+    below = focused()
+    check('DPAD_DOWN from the hero goes to the first row, not the sidebar', below and not in_sidebar(below), str(below))
+    shot('tour-00-home-down')
+    key('KEYCODE_DPAD_UP', pause=1.5)
+    check('DPAD_UP returns to the hero', shows(focused(), 'Fortsetzen') or shows(focused(), 'Abspielen'), str(focused()))
     for _ in range(5):
         if in_sidebar(focused()):
             break

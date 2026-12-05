@@ -12,7 +12,7 @@ import { Text } from '@/components/ui/text'
 import { feature, useFeatured } from '@/lib/featured'
 import { qk } from '@/lib/queryKeys'
 import { libraryHref } from '@/lib/routes'
-import { Focusable, TV, tvScrollProps, useFocusMemory, type ViewRef } from '@/lib/tv'
+import { Focusable, FocusGuide, TV, tvScrollProps, useFocusMemory, type ViewRef } from '@/lib/tv'
 
 const LIBRARIES = [
   { type: 'Movie', label: 'Alle Filme', icon: Clapperboard },
@@ -68,28 +68,31 @@ export function TvHome() {
     <View className="flex-1 bg-background">
       <FeaturedBackdrop item={featured} height={Math.round(height * 0.72)} />
       <FeaturedInfo item={featured} hero={hero} height={heroHeight} preferredFocus={heroFocus} focus={focus} />
-      <ScrollView {...tvScrollProps} className="flex-1" contentContainerStyle={{ paddingTop: 4, paddingBottom: height * 0.6 }}>
-        <View style={{ paddingHorizontal: TV.safeX }}>
-          <HomeRows focus={focus} onFocusItem={onFocusItem} snapOffset={0} />
-        </View>
-        <View scrollSnapOffset={0} collapsable={false} style={{ paddingHorizontal: TV.safeX }}>
-          <Text className="text-xl font-semibold">Bibliotheken</Text>
-          <View className="flex-row" style={{ gap: TV.gap, paddingVertical: TV.focusRoom }}>
-            {LIBRARIES.map(({ type, label, icon }) => (
-              <LibraryTile
-                key={type}
-                label={label}
-                icon={icon}
-                preferredFocus={focus.preferred(type)}
-                onPress={() => {
-                  focus.remember(type)
-                  router.push(libraryHref(type))
-                }}
-              />
-            ))}
+      {/* Down from Play would otherwise pick the sidebar entry right below it over the first card further down. */}
+      <FocusGuide autoFocus className="flex-1">
+        <ScrollView {...tvScrollProps} className="flex-1" contentContainerStyle={{ paddingTop: 4, paddingBottom: height * 0.6 }}>
+          <View style={{ paddingHorizontal: TV.safeX }}>
+            <HomeRows focus={focus} onFocusItem={onFocusItem} snapOffset={0} />
           </View>
-        </View>
-      </ScrollView>
+          <View scrollSnapOffset={0} collapsable={false} style={{ paddingHorizontal: TV.safeX }}>
+            <Text className="text-xl font-semibold">Bibliotheken</Text>
+            <View className="flex-row" style={{ gap: TV.gap, paddingVertical: TV.focusRoom }}>
+              {LIBRARIES.map(({ type, label, icon }) => (
+                <LibraryTile
+                  key={type}
+                  label={label}
+                  icon={icon}
+                  preferredFocus={focus.preferred(type)}
+                  onPress={() => {
+                    focus.remember(type)
+                    router.push(libraryHref(type))
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        </ScrollView>
+      </FocusGuide>
     </View>
   )
 }
