@@ -1,3 +1,27 @@
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
+index 75e2307..6103049 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
+@@ -110,8 +110,17 @@ class ExoPlayerView @JvmOverloads constructor(context: Context, attrs: Attribute
+ 
+     fun setSubtitleStyle(style: SubtitleStyle) {
+         playerView.subtitleView?.let { subtitleView ->
+-            // Reset to defaults
+-            subtitleView.setUserDefaultStyle()
++            // BurrowCinema: white text with a black outline, readable on bright scenes too
++            subtitleView.setStyle(
++                androidx.media3.ui.CaptionStyleCompat(
++                    Color.WHITE,
++                    Color.TRANSPARENT,
++                    Color.TRANSPARENT,
++                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,
++                    Color.BLACK,
++                    null
++                )
++            )
+             subtitleView.setUserDefaultTextSize()
+ 
+             // Apply custom styling
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 index 623d90c..8d8c237 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
