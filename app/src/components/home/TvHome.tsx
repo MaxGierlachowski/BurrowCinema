@@ -33,10 +33,16 @@ export function TvHome() {
   const hero = useHeroItem()
   const featured = useFeatured() ?? hero
   const memory = useFocusMemory('home')
-  const [heroFocus, setHeroFocus] = useState(!heroFocused)
+  // Once per app start Play takes the focus. Requested a moment after the hero shows: on a cold start Android may
+  // already have put the default focus on the first sidebar entry.
+  const [heroFocus, setHeroFocus] = useState(false)
+  const hasHero = !!hero
   useEffect(() => {
+    if (!hasHero || heroFocused) return
     heroFocused = true
-  }, [])
+    const timer = setTimeout(() => setHeroFocus(true), 400)
+    return () => clearTimeout(timer)
+  }, [hasHero])
   const focus = {
     preferred: memory.preferred,
     remember: (key: string) => {

@@ -2,7 +2,7 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { Info, Play } from 'lucide-react-native'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { formatRating, formatRuntime, ticksToMinutes } from '@shared/format'
@@ -74,10 +74,12 @@ function metaLine(item: BaseItem) {
     .join(' · ')
 }
 
+const BUTTONS_H = 64
+
 /**
  * Top of the TV start screen: the featured title (the hero item, or the focused card) with title, facts and two
- * lines of overview. Play and Details belong to the hero item; they fade out while another title is featured and
- * come back when the focus returns to them.
+ * lines of overview, always sitting right above the rows. Play and Details belong to the hero item: they show while
+ * they have the focus and lift the text above them; otherwise they fade out but stay reachable with Up.
  */
 export function FeaturedInfo({
   item,
@@ -92,19 +94,32 @@ export function FeaturedInfo({
   preferredFocus?: boolean
   focus: FocusMemory
 }) {
-  const isHero = !!hero && item?.Id === hero.Id
-  const shown = useSharedValue(1)
+  const [active, setActive] = useState(false)
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onButtonFocus = () => {
+    clearTimeout(blurTimer.current)
+    setActive(true)
+    if (hero) feature(hero, 0)
+  }
+  // Moving between the two buttons blurs one before the other gets the focus.
+  const onButtonBlur = () => {
+    blurTimer.current = setTimeout(() => setActive(false), 80)
+  }
+  const shown = useSharedValue(0)
   useEffect(() => {
-    shown.value = withTiming(isHero ? 1 : 0, { duration: 200 })
-  }, [isHero, shown])
+    shown.value = withTiming(active ? 1 : 0, { duration: 220 })
+  }, [active, shown])
   const buttonsStyle = useAnimatedStyle(() => ({ opacity: shown.value }))
-  // The text fades in and rises a little whenever another title is featured.
+  // The text fades in and rises a little whenever another title is featured, and moves up over the buttons.
   const text = useSharedValue(1)
   useEffect(() => {
     text.value = 0
     text.value = withTiming(1, { duration: 260 })
   }, [item?.Id, text])
-  const textStyle = useAnimatedStyle(() => ({ opacity: text.value, transform: [{ translateY: (1 - text.value) * 8 }] }))
+  const textStyle = useAnimatedStyle(() => ({
+    opacity: text.value,
+    transform: [{ translateY: (1 - text.value) * 8 - shown.value * BUTTONS_H }],
+  }))
   if (!item) return <View style={{ height }} />
 
   const percent = progressPercent(item)
@@ -112,8 +127,8 @@ export function FeaturedInfo({
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
 
   return (
-    <View className="justify-end" style={{ height, paddingHorizontal: TV.safeX, paddingBottom: 8 }}>
-      <Animated.View style={[{ width: '55%', gap: 8 }, textStyle]}>
+    <View style={{ height }}>
+      <Animated.View style={[{ position: 'absolute', left: TV.safeX, bottom: 8, width: '55%', gap: 8 }, textStyle]}>
         <Text className="text-4xl leading-tight font-bold tracking-tight" numberOfLines={2}>
           {title}
         </Text>
@@ -127,12 +142,15 @@ export function FeaturedInfo({
       </Animated.View>
       {hero && (
         // Padding so the focused button can grow without being clipped by this animated row.
-        <Animated.View style={[{ flexDirection: 'row', gap: 12, marginTop: 8, padding: 8, marginLeft: -8 }, buttonsStyle]}>
+        <Animated.View
+          style={[{ position: 'absolute', left: TV.safeX - 8, bottom: 0, flexDirection: 'row', gap: 12, padding: 8 }, buttonsStyle]}
+        >
           {features.player && (
             <Button
               icon={Play}
               preferredFocus={preferredFocus || focus.preferred('hero:play')}
-              onFocus={() => feature(hero, 0)}
+              onFocus={onButtonFocus}
+              onBlur={onButtonBlur}
               onPress={() => {
                 focus.remember('hero:play')
                 router.push(playHref(hero.Id, { start: resume ? 'resume' : 'beginning' }))
@@ -145,7 +163,8 @@ export function FeaturedInfo({
             variant="secondary"
             icon={Info}
             preferredFocus={(preferredFocus && !features.player) || focus.preferred('hero:details')}
-            onFocus={() => feature(hero, 0)}
+            onFocus={onButtonFocus}
+            onBlur={onButtonBlur}
             onPress={() => {
               focus.remember('hero:details')
               router.push(itemHref(hero.Id))
