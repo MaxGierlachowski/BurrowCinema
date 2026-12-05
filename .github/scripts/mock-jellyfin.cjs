@@ -172,8 +172,9 @@ function mediaSource(item, directPlay = true) {
   const streams = [{ Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' }]
   if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: 'Deutsch AAC Stereo', Channels: 2, IsDefault: true })
   streams.push({
-    Index: 2, Type: 'Subtitle', Codec: 'srt', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: true, IsTextSubtitleStream: true,
-    SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.srt`,
+    // Like an SRT track inside an MKV: Jellyfin calls it subrip and delivers it under that extension.
+    Index: 2, Type: 'Subtitle', Codec: 'subrip', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: false, IsTextSubtitleStream: true,
+    SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.subrip`,
   })
   const canDirect = directPlay && id !== 'm2'
   return {

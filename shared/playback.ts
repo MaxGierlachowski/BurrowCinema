@@ -101,9 +101,12 @@ function withApiKey(s: Session, url: string) {
   return `${url}${url.includes('?') ? '&' : '?'}ApiKey=${encodeURIComponent(s.token)}`
 }
 
+// By delivery URL extension. Jellyfin names SRT tracks inside MKV files "subrip" and uses that as the extension.
 const SUBTITLE_TYPES: Record<string, SubtitleTrack['mimeType']> = {
   srt: 'application/x-subrip',
+  subrip: 'application/x-subrip',
   vtt: 'text/vtt',
+  webvtt: 'text/vtt',
   ttml: 'application/ttml+xml',
 }
 

@@ -7,12 +7,13 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router'
 import * as ScreenOrientation from 'expo-screen-orientation'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Toaster } from 'sonner-native'
 import { rememberBundledServer } from '@shared/draws'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
+import { BootSplash } from '@/components/BootSplash'
 import { ChristmasSleigh } from '@/components/ChristmasSleigh'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
 import { CastPlaybackProvider } from '@/lib/castPlayback'
@@ -49,7 +50,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   )
 }
 
-function RootNavigator() {
+function RootNavigator({ onReady }: { onReady: () => void }) {
   const { session } = useAuth()
   // Radarr, Sonarr and server settings live in the Jellyfin profile; load them before any screen reads them.
   const settings = useQuery({
@@ -67,8 +68,8 @@ function RootNavigator() {
   useUpdateCheck(ready)
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync()
-  }, [ready])
+    if (ready) onReady()
+  }, [ready, onReady])
 
   if (!ready) return null
 
@@ -102,11 +103,13 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const [ready, setReady] = useState(false)
+  const markReady = useCallback(() => setReady(true), [])
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
       <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
         <AuthProvider>
-          <RootNavigator />
+          <RootNavigator onReady={markReady} />
           <Toaster
             theme="dark"
             position="top-center"
@@ -115,6 +118,7 @@ export default function RootLayout() {
         </AuthProvider>
       </PersistQueryClientProvider>
       <ChristmasSleigh />
+      <BootSplash ready={ready} />
       <StatusBar style="light" />
     </GestureHandlerRootView>
   )

@@ -111,6 +111,7 @@ function TvDetailLayout(props: Props) {
   const { height } = useWindowDimensions()
   const ready = useDeferredMount()
   const top = Math.round(height * 0.2)
+  const keyline = Math.round(height * 0.45)
 
   return (
     <View className="flex-1 bg-background">
@@ -139,7 +140,7 @@ function TvDetailLayout(props: Props) {
         style={{ position: 'absolute', inset: 0 }}
       />
       <ScrollView {...tvPageScrollProps} contentContainerStyle={{ paddingTop: top, paddingBottom: height * 0.5 }}>
-        <View scrollSnapOffset={top} collapsable={false} className="w-3/5 gap-3 px-12">
+        <View className="w-3/5 gap-3 px-12">
           {/* Only the text animates in: views that take the first TV focus must not start invisible. */}
           <Animated.View entering={FadeInDown.duration(260)} className="gap-3">
             {kicker}
@@ -153,8 +154,17 @@ function TvDetailLayout(props: Props) {
               </Text>
             )}
           </Animated.View>
-          {status}
-          {actions && <View className="mt-2 flex-row flex-wrap gap-3">{actions}</View>}
+          {/* Focused buttons land a little above the middle, so a tall logo or overview scrolls up instead of pushing them down. */}
+          {status && (
+            <View scrollSnapOffset={keyline} collapsable={false}>
+              {status}
+            </View>
+          )}
+          {actions && (
+            <View scrollSnapOffset={keyline} collapsable={false} className="mt-2 flex-row flex-wrap gap-3">
+              {actions}
+            </View>
+          )}
         </View>
         {ready && <View className="px-12">{children}</View>}
       </ScrollView>

@@ -122,7 +122,6 @@ export function SidebarItem({ icon, label, index, isFocused, onPress }: Props) {
   return (
     <Focusable
       ref={ref}
-      // The items reach out of the narrow rail, so the focus search alone can miss a neighbour.
       nextFocusUp={handles[index - 1] ?? self}
       nextFocusDown={handles[index + 1] ?? self}
       accessibilityRole="tab"
@@ -133,17 +132,24 @@ export function SidebarItem({ icon, label, index, isFocused, onPress }: Props) {
       onBlur={focusOut}
       // Called without the press event: TabTrigger handles a missing event, and TV presses may carry a partial one.
       onPress={() => onPress?.()}
-      className="h-12 flex-row items-center gap-4 rounded-full"
-      focusedClassName="bg-foreground"
-      style={{ width: ITEM, paddingLeft: 12 }}
+      // Only the icon is the focusable box: a full width item would reach under the page and steal Down/Up there.
+      className="size-12 items-center justify-center"
     >
       {({ focused }) => {
         const color = focused ? 'background' : isFocused ? 'primary' : 'mutedForeground'
         return (
           <>
+            {focused && <View className="absolute top-0 left-0 h-12 rounded-full bg-foreground" style={{ width: ITEM }} />}
             <Icon as={icon} color={color} size={24} />
-            <Animated.View style={labelStyle}>
-              <Text className={cn('text-base font-medium', focused ? 'text-background' : isFocused ? 'text-primary' : 'text-foreground')}>
+            <Animated.View
+              pointerEvents="none"
+              className="absolute top-0 bottom-0 justify-center"
+              style={[{ left: 52, width: ITEM - 64 }, labelStyle]}
+            >
+              <Text
+                className={cn('text-base font-medium', focused ? 'text-background' : isFocused ? 'text-primary' : 'text-foreground')}
+                numberOfLines={1}
+              >
                 {label}
               </Text>
             </Animated.View>
