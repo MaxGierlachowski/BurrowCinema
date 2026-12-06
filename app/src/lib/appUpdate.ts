@@ -33,6 +33,9 @@ export async function findUpdate(): Promise<AppRelease | null> {
 }
 
 let installing = false
+const MB = 1024 * 1024
+/** The APK itself plus room for Android to unpack it while installing. */
+const NEEDED_SPACE = 200 * MB
 const apkFile = () => new File(Paths.cache, 'BurrowCinema-update.apk')
 
 /** Downloads the APK with a progress toast and opens the Android installer. */
@@ -43,10 +46,15 @@ export async function installUpdate(release: AppRelease) {
   try {
     const file = apkFile()
     if (file.exists) file.delete()
+    // A download cut short by a full disk ends in Android's unhelpful "parse error", so say it first.
+    const free = Paths.availableDiskSpace
+    if (free < NEEDED_SPACE) throw new Error(`Nur ${Math.round(free / MB)} MB frei, das Update braucht etwa ${NEEDED_SPACE / MB} MB`)
+    let expected = 0
     const task = new DownloadTask(release.apkUrl, file)
     let shown = 0
     task.addListener('progress', ({ bytesWritten, totalBytes }) => {
       if (totalBytes <= 0) return
+      expected = totalBytes
       const percent = Math.floor((bytesWritten / totalBytes) * 100)
       if (percent === shown) return
       shown = percent
@@ -54,6 +62,7 @@ export async function installUpdate(release: AppRelease) {
     })
     const apk = await task.downloadAsync()
     if (!apk) throw new Error('Download abgebrochen')
+    if (expected && apk.size !== expected) throw new Error('Download unvollständig. Ist genug Speicher frei?')
     toast.dismiss(toastId)
     // Android asks once to allow installs from BurrowCinema, then shows its own update dialog.
     await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
