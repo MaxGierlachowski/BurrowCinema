@@ -26,3 +26,8 @@ dist-ssr
 
 # Python
 __pycache__/
+
+# Signing keys never belong in the repository
+*.jks
+*.keystore
+!app/android/app/debug.keystore

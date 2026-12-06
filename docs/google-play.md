@@ -1,0 +1,53 @@
+# Google Play: interner Test
+
+Die Play Version ist ein App Bundle aus demselben Code wie die GitHub APK, mit zwei Unterschieden:
+`EXPO_PUBLIC_STORE=play` schaltet den eigenen Updater und die Berechtigung `REQUEST_INSTALL_PACKAGES` ab
+(Play erlaubt keine Selbstaktualisierung), und das Bundle ist mit dem Upload Schlüssel signiert statt mit dem Debug
+Schlüssel. Die Versionsnummer (versionCode) ist die Release Nummer, also `028` → 28.
+
+Gebaut wird mit dem Workflow **Google Play** (`.github/workflows/play.yml`, von Hand unter Actions starten).
+
+## Einmalig einrichten
+
+1. **App anlegen** in der [Play Console](https://play.google.com/console): App erstellen, Name `BurrowCinema`,
+   Standardsprache Deutsch, App, kostenlos. Play App Signing bleibt an (Standard).
+2. **Secrets** in GitHub unter Settings → Secrets and variables → Actions:
+   - `PLAY_UPLOAD_KEYSTORE`: der Upload Schlüssel als Base64 (eine Zeile)
+   - `PLAY_UPLOAD_KEY_PASSWORD`: sein Passwort
+3. **Erstes Bundle bauen**: Actions → Google Play → Run workflow, Release z. B. `028`. Das `.aab` liegt danach als
+   Artefakt am Lauf.
+4. **Erster Upload von Hand**: Play Console → Testen → Interner Test → Neuen Release erstellen → `.aab` hochladen →
+   Testerliste anlegen (eure Google Konten) → Release einführen. Den Link zur Teilnahme aus „Tester“ auf Handy und
+   TV öffnen.
+5. **Automatischer Upload (optional)**: In der Google Cloud Console ein Projekt und einen Service Account anlegen,
+   die „Google Play Android Developer API“ aktivieren, einen JSON Schlüssel erzeugen. In der Play Console unter
+   Nutzer und Berechtigungen den Service Account einladen und ihm für BurrowCinema „Releases für Test-Tracks
+   verwalten“ geben. Den JSON Inhalt als Secret `PLAY_SERVICE_ACCOUNT_JSON` speichern. Ab dann lädt der Workflow
+   selbst in den internen Test hoch: `status` auf `draft` lassen, bis die App einmal einen Release hatte, danach
+   `completed`.
+
+Den Upload Schlüssel sicher aufbewahren. Geht er verloren, kann er über Play App Signing beim Google Support
+zurückgesetzt werden.
+
+## Angaben in der Play Console
+
+- **Datenschutzerklärung**: https://maxgierlachowski.github.io/BurrowCinema/privacy.html
+- **App Zugriff**: Anmeldung nötig. Für die Prüfung braucht Google Zugangsdaten zu einem Jellyfin Server (Adresse,
+  Benutzer, Passwort); für den internen Test wird nicht geprüft.
+- **Werbung**: keine.
+- **Datensicherheit**: Die App überträgt nichts an den Entwickler. Daten gehen nur an Server, die der Nutzer selbst
+  einträgt (Jellyfin, optional BurrowCinema Server, Radarr, Sonarr). Je nach Auslegung von Google: „Keine Daten
+  erhoben“, oder Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
+  übertragen, wenn der Server HTTPS nutzt.
+- **Altersfreigabe**: Fragebogen ausfüllen; die App zeigt Inhalte des eigenen Servers, keine eigenen Inhalte.
+- **Zielgruppe**: ab 18 (Medieninhalte des eigenen Servers).
+- **Android TV**: Unter Einstellungen → Erweiterte Einstellungen → Formfaktoren Android TV hinzufügen. Banner
+  (`app/assets/images/tv-banner.png`) und Leanback sind im Bundle. Für den internen Test reicht das; die TV Prüfung
+  von Google betrifft erst Produktion.
+
+## Bekannt
+
+- Die Play Version hat eine andere Signatur als die GitHub APK. Wer von der APK wechselt, deinstalliert sie einmal;
+  danach neu anmelden. Ordner und Einstellungen liegen in Jellyfin und bleiben.
+- Neue private Entwicklerkonten brauchen vor einer öffentlichen Version einen geschlossenen Test mit 12 Testern über
+  14 Tage. Für den internen Test gilt das nicht.

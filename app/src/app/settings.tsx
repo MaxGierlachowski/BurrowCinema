@@ -13,6 +13,7 @@ import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { TvConnectCard } from '@/components/settings/TvConnectCard'
 import { UpdateCard } from '@/components/settings/UpdateCard'
+import { selfUpdates } from '@/lib/appUpdate'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
@@ -128,7 +129,7 @@ export default function Settings() {
               <DrawServerCard />
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
-              {Platform.OS === 'android' && <UpdateCard />}
+              {selfUpdates && <UpdateCard />}
               <Text className="px-1 text-xs text-muted-foreground">
                 API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.
               </Text>

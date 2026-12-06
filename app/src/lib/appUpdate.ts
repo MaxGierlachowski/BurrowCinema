@@ -17,6 +17,9 @@ const GRANT_READ_URI_PERMISSION = 1
 /** Release this APK was built as (set by the workflow), undefined for builds without a release. */
 export const currentRelease = process.env.EXPO_PUBLIC_RELEASE || undefined
 
+/** GitHub APKs update themselves; the Google Play version is updated by Play. */
+export const selfUpdates = Platform.OS === 'android' && process.env.EXPO_PUBLIC_STORE !== 'play'
+
 export type AppRelease = { tag: string; apkUrl: string }
 
 /** The newest release, or null when this app is already on it. */
@@ -77,7 +80,7 @@ let checked = false
 /** Looks for an update once per start and asks, unless this release was skipped with "Später". */
 export function useUpdateCheck(enabled: boolean) {
   useEffect(() => {
-    if (!enabled || checked || Platform.OS !== 'android' || !currentRelease) return
+    if (!enabled || checked || !selfUpdates || !currentRelease) return
     checked = true
     // The APK of the last update is installed by now; on TVs with little storage its 60 MB matter.
     try {
