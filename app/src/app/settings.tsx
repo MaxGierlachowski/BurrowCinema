@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications'
-import { CircleCheck, LogOut } from 'lucide-react-native'
+import { CircleCheck, KeyRound, LogOut } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
@@ -12,6 +12,7 @@ import { PageHeader, Screen } from '@/components/Screen'
 import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { TvConnectCard } from '@/components/settings/TvConnectCard'
+import { PasswordSheet } from '@/components/settings/PasswordSheet'
 import { UpdateCard } from '@/components/settings/UpdateCard'
 import { selfUpdates } from '@/lib/appUpdate'
 import { Button } from '@/components/ui/button'
@@ -79,6 +80,7 @@ function McpCard() {
 function JellyfinCard() {
   const session = useSession()
   const { signOut } = useAuth()
+  const [changingPassword, setChangingPassword] = useState(false)
 
   const confirmSignOut = () =>
     Alert.alert('Abmelden', 'Möchtest du dich wirklich abmelden?', [
@@ -100,9 +102,15 @@ function JellyfinCard() {
       <CardDescription>
         Angemeldet als <Text className="text-sm text-foreground">{session.userName}</Text> auf {session.server}
       </CardDescription>
-      <Button variant="secondary" size="lg" icon={LogOut} className="self-start" onPress={confirmSignOut}>
-        Abmelden
-      </Button>
+      <View className="flex-row flex-wrap gap-2">
+        <Button variant="secondary" size="lg" icon={KeyRound} onPress={() => setChangingPassword(true)}>
+          Passwort ändern
+        </Button>
+        <Button variant="secondary" size="lg" icon={LogOut} onPress={confirmSignOut}>
+          Abmelden
+        </Button>
+      </View>
+      {changingPassword && <PasswordSheet onClose={() => setChangingPassword(false)} />}
     </Card>
   )
 }

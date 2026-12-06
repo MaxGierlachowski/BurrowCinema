@@ -55,7 +55,7 @@ def scan_for(text, rows=4, presses=6):
 def login():
     step('login')
     update_prompt('tv-1-prompt')
-    if not wait_for('Mit Quick Connect anmelden', 20):
+    if not wait_for('Willkommen', 20):
         return check('login screen', False)
     if not focused():
         key('KEYCODE_DPAD_DOWN')  # some TVs only show focus after the first key
@@ -74,12 +74,14 @@ def login():
         time.sleep(1)
         hide_keyboard(when_unknown=False)
     check('server address entered', find('http://10.0.2.2:8096'))
-    if not check('focus Mit Quick Connect anmelden', focus_to('Mit Quick Connect anmelden', 'DOWN')):
+    shot('tv-login-server')
+    if not check('focus Weiter', focus_to('Weiter', 'DOWN')):
         return False
     key('KEYCODE_DPAD_CENTER')
     shown = wait_for('482913', 5)
     if shown:
         shot('tv-0-quickconnect')
+        check('Quick Connect step has its buttons', find('Mit Passwort anmelden') and find('Server ändern'), must=False)
     check('Quick Connect code 482913 shown', shown, must=False)  # visible for about 3 s only
     check('Quick Connect shows the QR code', shown and find('QR Code für Quick Connect'), must=False)
     return check('home after Quick Connect', wait_for('Weiterschauen', 15))

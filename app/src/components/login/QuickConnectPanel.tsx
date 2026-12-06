@@ -23,29 +23,16 @@ export function errorText(err: unknown) {
 }
 
 /**
- * Quick Connect sign in: shows the code from the server and polls once a second until another
- * signed in device confirms it (Jellyfin web or BurrowCinema on the phone), for at most 10 minutes.
+ * Quick Connect sign in: gets a code from the server and polls once a second until another signed in device
+ * confirms it (Jellyfin web or BurrowCinema on the phone), for at most 10 minutes.
  */
-export function QuickConnectPanel({
-  server,
-  onSignedIn,
-  onCancel,
-}: {
-  server: string
-  onSignedIn: (s: Session) => void
-  onCancel: () => void
-}) {
+export function useQuickConnect(server: string, onSignedIn: (s: Session) => void) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const signedIn = useRef(onSignedIn)
   useEffect(() => {
     signedIn.current = onSignedIn
-  })
-
-  useBackHandler(() => {
-    onCancel()
-    return true
   })
 
   useEffect(() => {
@@ -79,6 +66,50 @@ export function QuickConnectPanel({
     setAttempt((n) => n + 1)
   }
 
+  return { code, error, retry, link: code ? quickConnectLink(server, code) : '' }
+}
+
+/** Code and QR code, or the error; shared by the phone panel and the TV login. */
+export function QuickConnectCode({ quick, size }: { quick: ReturnType<typeof useQuickConnect>; size: number }) {
+  if (quick.error) return <Text className="text-sm text-destructive">{quick.error}</Text>
+  if (!quick.code) {
+    return (
+      <View className="py-6">
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    )
+  }
+  return (
+    <View className={isTV ? 'flex-row items-center justify-center gap-10 py-2' : 'items-center gap-4 py-2'}>
+      <QrCode value={quick.link} size={size} />
+      <View className="items-center gap-2">
+        <Text selectable className="text-5xl font-bold text-primary" style={{ letterSpacing: 8 }}>
+          {quick.code}
+        </Text>
+        <View className="flex-row items-center gap-2">
+          <ActivityIndicator size="small" color={colors.mutedForeground} />
+          <Text className="text-sm text-muted-foreground">Warte auf Bestätigung</Text>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+export function QuickConnectPanel({
+  server,
+  onSignedIn,
+  onCancel,
+}: {
+  server: string
+  onSignedIn: (s: Session) => void
+  onCancel: () => void
+}) {
+  const quick = useQuickConnect(server, onSignedIn)
+  useBackHandler(() => {
+    onCancel()
+    return true
+  })
+
   return (
     <Card>
       <CardTitle>Quick Connect</CardTitle>
@@ -86,33 +117,14 @@ export function QuickConnectPanel({
         Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in
         Jellyfin unter Quick Connect ein, oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden.
       </CardDescription>
-      {error ? (
-        <Text className="text-sm text-destructive">{error}</Text>
-      ) : code ? (
-        <View className={isTV ? 'flex-row items-center justify-center gap-10 py-2' : 'items-center gap-4 py-2'}>
-          <QrCode value={quickConnectLink(server, code)} size={isTV ? 200 : 180} />
-          <View className="items-center gap-2">
-            <Text selectable className="text-5xl font-bold text-primary" style={{ letterSpacing: 8 }}>
-              {code}
-            </Text>
-            <View className="flex-row items-center gap-2">
-              <ActivityIndicator size="small" color={colors.mutedForeground} />
-              <Text className="text-sm text-muted-foreground">Warte auf Bestätigung</Text>
-            </View>
-          </View>
-        </View>
-      ) : (
-        <View className="py-6">
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      )}
+      <QuickConnectCode quick={quick} size={180} />
       <View className="flex-row gap-3">
-        {!!error && (
-          <Button size="lg" className="flex-1" preferredFocus onPress={retry}>
+        {!!quick.error && (
+          <Button size="lg" className="flex-1" preferredFocus onPress={quick.retry}>
             Erneut versuchen
           </Button>
         )}
-        <Button variant="secondary" size="lg" className="flex-1" preferredFocus={!error} onPress={onCancel}>
+        <Button variant="secondary" size="lg" className="flex-1" preferredFocus={!quick.error} onPress={onCancel}>
           Abbrechen
         </Button>
       </View>

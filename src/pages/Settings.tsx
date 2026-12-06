@@ -1,6 +1,7 @@
 import { Check, Copy, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { Page, PageHeader } from '@/components/AppShell'
+import { PasswordDialog } from '@/components/PasswordDialog'
 import { ARR_HINT, ArrForm, ConnectedIcon } from '@/components/ArrConnect'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/DrawServerSetup'
 import { Button } from '@/components/ui/button'
@@ -92,7 +93,8 @@ export default function Settings() {
               Angemeldet als <span className="text-foreground">{session.userName}</span> auf {session.server}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-wrap gap-2">
+            <PasswordDialog />
             <Button variant="secondary" size="lg" onClick={signOut}><LogOut /> Abmelden</Button>
           </CardContent>
         </Card>

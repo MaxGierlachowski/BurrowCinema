@@ -352,6 +352,20 @@ export async function setCustomPref(s: Session, key: string, value: string, doc 
 
 export const getMe = (s: Session) => request<Me>(s, '/Users/Me')
 
+/** Changes the own Jellyfin password. Newer servers take the user as a parameter, older ones in the path. */
+export async function changePassword(s: Session, current: string, next: string) {
+  const init = { method: 'POST', body: JSON.stringify({ CurrentPw: current, NewPw: next }) }
+  try {
+    await request(s, `/Users/Password?${query({ userId: s.userId })}`, init).catch((err) => {
+      if (err instanceof JellyfinError && err.status === 404) return request(s, `/Users/${s.userId}/Password`, init)
+      throw err
+    })
+  } catch (err) {
+    if (err instanceof JellyfinError && err.status === 403) throw new Error('Das aktuelle Passwort stimmt nicht')
+    throw err
+  }
+}
+
 export async function getUserViews(s: Session) {
   const { Items } = await request<ItemsResponse>(s, `/UserViews?${query({ userId: s.userId })}`)
   return Items as UserView[]
