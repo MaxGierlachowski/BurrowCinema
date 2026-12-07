@@ -12,6 +12,43 @@ const HANDLER = `
       }
       previousCrashHandler?.uncaughtException(thread, error)
     }
+    // Crashes in native code, freezes (ANR) and kills for lack of memory never reach the handler above.
+    // Android 11 and later remember why the app ended last time, so those get a report too.
+    if (android.os.Build.VERSION.SDK_INT >= 30) {
+      try {
+        val prefs = getSharedPreferences("burrowcinema-exit", MODE_PRIVATE)
+        val crashFile = java.io.File(filesDir, "last-crash.txt")
+        val exit = getSystemService(android.app.ActivityManager::class.java)
+          .getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull()
+        if (exit != null && exit.timestamp > prefs.getLong("seen", 0)) {
+          prefs.edit().putLong("seen", exit.timestamp).apply()
+          val reasons = mapOf(
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE to "Absturz im nativen Code",
+            android.app.ApplicationExitInfo.REASON_ANR to "App hat nicht mehr reagiert",
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY to "Zu wenig Arbeitsspeicher",
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "Zu viele Ressourcen",
+            android.app.ApplicationExitInfo.REASON_SIGNALED to "Vom System beendet",
+          )
+          val reason = reasons[exit.reason]
+          val visible = exit.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+          if (reason != null && visible && !crashFile.exists()) {
+            val trace = try {
+              exit.traceInputStream?.bufferedReader()?.use { it.readText() }
+            } catch (_: Throwable) {
+              null
+            }
+            // Native traces are binary (protobuf): keep the readable parts, the function names.
+            val readable = trace?.take(20000)?.map { if (it == '\\n' || it in ' '..'~') it else ' ' }?.joinToString("") ?: ""
+            crashFile.writeText(
+              "$reason (\${exit.description ?: exit.reason})\\n" +
+                "\${android.os.Build.MANUFACTURER} \${android.os.Build.MODEL}, Android \${android.os.Build.VERSION.RELEASE}\\n" +
+                "Speicher der App: \${exit.pss / 1024} MB\\n\\n$readable"
+            )
+          }
+        }
+      } catch (_: Throwable) {
+      }
+    }
 `
 
 module.exports = function withCrashLog(config) {

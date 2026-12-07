@@ -260,6 +260,26 @@ def performance():
             print('   ' + line.strip())
 
 
+def launch():
+    sh('monkey', '-p', PKG, '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
+
+
+def crash_report():
+    """A crash in native code (here a SIGSEGV) never reaches the Java handler; the next start shows it anyway."""
+    step('crash report')
+    sh('su', '0', 'kill', '-11', sh('pidof', PKG).strip())
+    time.sleep(4)
+    launch()
+    shown = wait_for('Die App ist abgestürzt', 20)
+    if shown:
+        shot('tv-crash-report')
+        print('   ' + ' | '.join(texts()[:6]))
+    check('native crash shows a report on the next start', shown, must=False)
+    sh('am', 'force-stop', PKG)
+    launch()
+    check('normal start after the report', wait_for('Weiterschauen', 30))
+
+
 def tour():
     """Screenshots of every TV screen for the design review. Nothing here fails the test."""
     step('screenshot tour')
@@ -317,6 +337,7 @@ if __name__ == '__main__':
             back_home()
         tour()
         performance()
+        crash_report()
         app_update()
     check('app alive at the end', alive())
     finish()
