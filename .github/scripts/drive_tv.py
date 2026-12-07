@@ -267,8 +267,12 @@ def launch():
 def crash_report():
     """A crash in native code (here a SIGSEGV) never reaches the Java handler; the next start shows it anyway."""
     step('crash report')
-    sh('su', '0', 'kill', '-11', sh('pidof', PKG).strip())
+    pid = sh('pidof', PKG).strip()
+    print('   kill:', sh('su', '0', 'kill', '-11', pid).strip() or 'ok', '| before', pid)
     time.sleep(4)
+    print('   after', sh('pidof', PKG).strip() or 'gone')
+    exits = sh('dumpsys', 'activity', 'exit-info', PKG)
+    print('   ' + ' | '.join(l.strip() for l in exits.splitlines() if re.search(r'reason=|importance=|timestamp=', l))[:600])
     launch()
     shown = wait_for('Die App ist abgestürzt', 20)
     if shown:
