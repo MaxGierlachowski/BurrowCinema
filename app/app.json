@@ -24,7 +24,10 @@
     },
     "ios": {
       "bundleIdentifier": "app.burrowcinema",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "plugins": [
       "expo-router",
