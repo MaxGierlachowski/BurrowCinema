@@ -267,8 +267,11 @@ def launch():
 def crash_report():
     """A crash in native code (here a SIGSEGV) never reaches the Java handler; the next start shows it anyway."""
     step('crash report')
+    root = subprocess.run(['adb', 'root'], capture_output=True, text=True, timeout=30).stdout.strip()
+    subprocess.run(['adb', 'wait-for-device'], timeout=60)
+    time.sleep(3)
     pid = sh('pidof', PKG).strip()
-    print('   kill:', sh('su', '0', 'kill', '-11', pid).strip() or 'ok', '| before', pid)
+    print('   root:', root, '| kill:', sh('kill', '-11', pid).strip() or 'ok', '| before', pid)
     time.sleep(4)
     print('   after', sh('pidof', PKG).strip() or 'gone')
     exits = sh('dumpsys', 'activity', 'exit-info', PKG)
