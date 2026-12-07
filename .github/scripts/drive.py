@@ -683,6 +683,29 @@ def audio_fallback():
         close_player('m3')
 
 
+def crash_report(category='android.intent.category.LAUNCHER'):
+    """A crash in native code (here a SIGSEGV) never reaches the Java handler; the next start shows it anyway.
+    Needs root to send the signal: works on the google_apis phone image, the TV image is a production build."""
+    step('crash report')
+    root = subprocess.run(['adb', 'root'], capture_output=True, text=True, timeout=30).stdout.strip()
+    subprocess.run(['adb', 'wait-for-device'], timeout=60)
+    time.sleep(3)
+    pid = sh('pidof', PKG).strip()
+    sh('kill', '-11', pid)
+    time.sleep(4)
+    if sh('pidof', PKG).strip() == pid:
+        print(f'   app not killed ({root}), skipped')
+        return
+    sh('monkey', '-p', PKG, '-c', category, '1')
+    shown = wait_for('Die App ist abgestürzt', 20)
+    if shown:
+        shot('crash-report')
+    check('native crash shows a report on the next start', shown, ' | '.join(texts()[:4]))
+    sh('am', 'force-stop', PKG)
+    sh('monkey', '-p', PKG, '-c', category, '1')
+    check('normal start after the report', wait_for('Weiterschauen', 30))
+
+
 if __name__ == '__main__':
     login_and_tabs()
     folder_sheets()
@@ -700,5 +723,6 @@ if __name__ == '__main__':
     settings()
     if not dune_ok:
         audio_fallback()
+    crash_report()
     check('app alive at the end', alive())
     finish()

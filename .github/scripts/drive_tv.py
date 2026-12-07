@@ -1,6 +1,6 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
 import re, subprocess, time
-from drive import (PKG, SECOND, alive, check, finish, find, hide_keyboard, key, label, nodes, report, reports, sh, shot, step, texts,
+from drive import (PKG, SECOND, alive, check, crash_report, finish, find, hide_keyboard, key, label, nodes, report, reports, sh, shot, step, texts,
                    update_prompt, wait_for, wait_report)
 
 SIDEBAR = {'Start', 'Suche', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
@@ -260,33 +260,6 @@ def performance():
             print('   ' + line.strip())
 
 
-def launch():
-    sh('monkey', '-p', PKG, '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
-
-
-def crash_report():
-    """A crash in native code (here a SIGSEGV) never reaches the Java handler; the next start shows it anyway."""
-    step('crash report')
-    root = subprocess.run(['adb', 'root'], capture_output=True, text=True, timeout=30).stdout.strip()
-    subprocess.run(['adb', 'wait-for-device'], timeout=60)
-    time.sleep(3)
-    pid = sh('pidof', PKG).strip()
-    print('   root:', root, '| kill:', sh('kill', '-11', pid).strip() or 'ok', '| before', pid)
-    time.sleep(4)
-    print('   after', sh('pidof', PKG).strip() or 'gone')
-    exits = sh('dumpsys', 'activity', 'exit-info', PKG)
-    print('   ' + ' | '.join(l.strip() for l in exits.splitlines() if re.search(r'reason=|importance=|timestamp=', l))[:600])
-    launch()
-    shown = wait_for('Die App ist abgestürzt', 20)
-    if shown:
-        shot('tv-crash-report')
-        print('   ' + ' | '.join(texts()[:6]))
-    check('native crash shows a report on the next start', shown, must=False)
-    sh('am', 'force-stop', PKG)
-    launch()
-    check('normal start after the report', wait_for('Weiterschauen', 30))
-
-
 def tour():
     """Screenshots of every TV screen for the design review. Nothing here fails the test."""
     step('screenshot tour')
@@ -344,7 +317,7 @@ if __name__ == '__main__':
             back_home()
         tour()
         performance()
-        crash_report()
+        crash_report('android.intent.category.LEANBACK_LAUNCHER')
         app_update()
     check('app alive at the end', alive())
     finish()
