@@ -52,7 +52,7 @@ const MIME_TYPES: Record<SubtitleTrack['mimeType'], TextTrackType> = {
   'application/ttml+xml': TextTrackType.TTML,
 }
 
-const FONT_SIZE: Record<PlaybackSettings['subtitleSize'], number> = { small: 16, medium: 20, large: 26 }
+const FONT_SIZE: Record<PlaybackSettings['subtitleSize'], number> = { small: 16, medium: 20, large: 26, xlarge: 34 }
 
 export function VideoSurface(props: Props) {
   const { uri, headers, isHls, startSeconds, textTracks, selectedSubtitleTitle, audioTrackPosition, subtitleSize, ref } = props

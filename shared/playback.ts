@@ -341,7 +341,7 @@ export type PlaybackSettings = {
   autoPlayNext: boolean
   autoPlayNextSeconds: number
   skipSeconds: number
-  subtitleSize: 'small' | 'medium' | 'large'
+  subtitleSize: 'small' | 'medium' | 'large' | 'xlarge'
 }
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {

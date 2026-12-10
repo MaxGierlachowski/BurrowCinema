@@ -38,6 +38,7 @@ const SUBTITLE_SIZES: Option<PlaybackSettings['subtitleSize']>[] = [
   { value: 'small', label: 'Klein' },
   { value: 'medium', label: 'Mittel' },
   { value: 'large', label: 'Groß' },
+  { value: 'xlarge', label: 'Sehr groß' },
 ]
 
 /** Row of choice chips; Focusable, so it also works with the TV remote. */
