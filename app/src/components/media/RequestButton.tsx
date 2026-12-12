@@ -3,10 +3,11 @@ import { Download, SlidersHorizontal } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
-import { ARR_LABEL, getRequestOptions, requestArr, requestSeason, type ArrKind, type RequestOptions } from '@shared/arr'
+import { ARR_LABEL, getRequestOptions, requestArr, requestSeason, requestSeries, type ArrKind, type RequestOptions } from '@shared/arr'
 import { useArrStatus, useRefreshArrStatus } from '@shared/hooks/useArrStatus'
+import { SCOPE_OPTIONS, useSeriesRequest } from '@shared/hooks/useSeriesRequest'
 import { getSettings, updateSettings } from '@shared/userSettings'
-import { OptionList } from '@/components/media/OptionList'
+import { CheckList, OptionList } from '@/components/media/OptionList'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -38,6 +39,8 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const refreshStatus = useRefreshArrStatus()
   const status = useArrStatus(kind, id)
   const change = status ? status.phase !== 'none' : !!inArr
+  // A whole series can be requested in parts: some seasons or single episodes.
+  const series = kind === 'sonarr' && season === undefined
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
@@ -52,19 +55,23 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const profileId = profile ?? String((profiles.find((p) => p.id === preferred) ?? profiles[0])?.id ?? '')
   const profileName = profiles.find((p) => String(p.id) === profileId)?.name
   const folderPath = folder ?? (folders.find((f) => f.path === last.rootFolderPath) ?? folders[0])?.path ?? ''
+  const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath }
+  const parts = useSeriesRequest(id, title, open && series, profileId && folderPath ? chosen : undefined)
 
   const request = useMutation({
     mutationFn: () => {
-      const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath }
       updateSettings({ lastRequest: { ...getSettings().lastRequest, [kind]: chosen } }).catch(() => undefined)
+      if (series) return requestSeries(id, parts.scope, chosen)
       return season === undefined ? requestArr(kind, id, chosen) : requestSeason(id, season, chosen)
     },
     onSuccess: () => {
       haptic.success()
-      const what = season === undefined ? title : `Staffel ${season} von ${title}`
-      toast.success(change ? `${label} sucht ${what} jetzt mit ${profileName}` : `${what} wurde in ${label} angefragt`)
+      const what = series ? parts.what : season === undefined ? title : `Staffel ${season} von ${title}`
+      const reprofiled = change && (!series || parts.kind === 'all')
+      toast.success(reprofiled ? `${label} sucht ${what} jetzt mit ${profileName}` : `${what} wurde in ${label} angefragt`)
       setOpen(false)
       queryClient.invalidateQueries({ queryKey: ['arr-item', kind, id] })
+      queryClient.invalidateQueries({ queryKey: ['sonarr-seasons', id] })
       queryClient.invalidateQueries({ queryKey: ['arr-search', kind] })
       refreshStatus(kind, id)
     },
@@ -77,26 +84,30 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const sheetTitle =
     season !== undefined
       ? `Staffel ${season} anfragen`
-      : change
-        ? 'Qualitätsprofil ändern'
-        : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
+      : series
+        ? 'Serie anfragen'
+        : change
+          ? 'Qualitätsprofil ändern'
+          : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
   const description =
     season !== undefined
       ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
-      : change
-        ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
-        : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
+      : series
+        ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
+        : change
+          ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
+          : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
 
   return (
     <>
       {trigger ? (
         trigger(() => setOpen(true))
-      ) : change ? (
+      ) : change && !series ? (
         <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOpen(true)}>
           Profil ändern
         </Button>
       ) : (
-        <Button size="lg" icon={Download} onPress={() => setOpen(true)}>
+        <Button size="lg" variant={change ? 'secondary' : 'default'} icon={Download} onPress={() => setOpen(true)}>
           Anfragen
         </Button>
       )}
@@ -109,17 +120,18 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
           <Button
             size="lg"
             className="w-full"
-            icon={change && season === undefined ? SlidersHorizontal : Download}
+            icon={change && season === undefined && !series ? SlidersHorizontal : Download}
             haptics={false}
             loading={request.isPending}
-            disabled={!profileId || (!change && !folderPath)}
+            disabled={!profileId || (!change && !folderPath) || (series && !parts.ready)}
             onPress={() => request.mutate()}
           >
-            {season !== undefined ? 'Staffel anfragen' : change ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
+            {season !== undefined ? 'Staffel anfragen' : change && !series ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
           </Button>
         }
       >
         <View className="gap-5">
+          {series && <SeriesParts parts={parts} />}
           {options.isLoading && <Skeleton className="h-40 rounded-lg" />}
           {options.isError && <Text className="text-sm text-destructive">{options.error.message}</Text>}
           {profiles.length > 0 && (
@@ -140,6 +152,36 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
           )}
         </View>
       </Sheet>
+    </>
+  )
+}
+
+/** What of the series: all, a choice of seasons, or single episodes of one season. */
+function SeriesParts({ parts }: { parts: ReturnType<typeof useSeriesRequest> }) {
+  return (
+    <>
+      <OptionList title="Was anfragen" options={SCOPE_OPTIONS} value={parts.kind} onChange={parts.setKind} />
+      {parts.kind === 'seasons' &&
+        (parts.seasonsLoading ? (
+          <Skeleton className="h-32 rounded-lg" />
+        ) : (
+          <CheckList title="Staffeln" options={parts.seasons} values={parts.chosenSeasons} onToggle={parts.toggleSeason} />
+        ))}
+      {parts.kind === 'episodes' && (
+        <>
+          {parts.addsForEpisodes && (
+            <Text className="px-1 text-xs text-muted-foreground">
+              Damit Sonarr die Folgen kennt, wird die Serie dafür ohne Download hinzugefügt.
+            </Text>
+          )}
+          <OptionList title="Staffel" options={parts.seasons} value={parts.shownSeason} onChange={parts.showSeason} />
+          {parts.episodesLoading && <Skeleton className="h-32 rounded-lg" />}
+          {parts.episodesError && <Text className="text-sm text-destructive">{parts.episodesError}</Text>}
+          {parts.episodes.length > 0 && (
+            <CheckList title="Folgen" options={parts.episodes} values={parts.chosenEpisodes} onToggle={parts.toggleEpisode} />
+          )}
+        </>
+      )}
     </>
   )
 }

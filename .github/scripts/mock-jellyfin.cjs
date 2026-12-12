@@ -74,6 +74,11 @@ const severance = {
   statistics: { episodeFileCount: 3, episodeCount: 3 },
 }
 
+const severanceEpisodes = [
+  ...[1, 2, 3].map((n) => ({ id: 100 + n, seriesId: 1, seasonNumber: 1, episodeNumber: n, title: `Folge ${n}`, hasFile: true, monitored: true })),
+  ...Array.from({ length: 10 }, (_, i) => ({ id: 201 + i, seriesId: 1, seasonNumber: 2, episodeNumber: i + 1, title: `Neue Folge ${i + 1}`, hasFile: false, monitored: false })),
+]
+
 function sonarr(res, p, q, m, body) {
   const api = p.replace(/^\/sonarr\/api\/v3/, '')
   if (api === '/system/status') return json(res, { version: '4.0.0' })
@@ -88,6 +93,12 @@ function sonarr(res, p, q, m, body) {
     return json(res, severance)
   }
   if (api === '/series/1') return json(res, severance)
+  if (api === '/episode') return json(res, q.seriesId === '1' ? severanceEpisodes : [])
+  if (api === '/episode/monitor' && m === 'PUT') {
+    report.sonarrEpisodes.push(JSON.parse(body).episodeIds)
+    res.writeHead(202)
+    return res.end()
+  }
   if (api === '/command' && m === 'POST') {
     const command = JSON.parse(body)
     report.sonarrCommands.push(command)
@@ -151,7 +162,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], sonarrSeasons: [], sonarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 

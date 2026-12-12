@@ -621,7 +621,30 @@ def library_requests():
     season = lambda r: any(c.get('name') == 'SeasonSearch' and c.get('seasonNumber') == 2 for c in r.get('sonarrCommands', []))
     check('Sonarr searches season 2', wait_report(season, 8))
     check('season 2 shows Release gefunden', wait_for('Release gefunden', 15), str(texts()[:20]))
+    series_episode_request()
     to_tabs()
+
+
+def series_episode_request():
+    """Severance's request button picks single episodes: episode 1 of season 2 gets monitored and searched."""
+    scroll_top()
+    button = find_scrolling('Anfragen', 3)
+    if not check('Severance offers Anfragen for the series', button is not None):
+        return
+    tap(button)
+    if not check('series sheet offers Folgen wählen', wait_for('Folgen wählen', 8)):
+        return
+    tap_text('Folgen wählen')
+    time.sleep(1)
+    tap_text('Staffel 2', last=True)
+    episode = 'F1 · Neue Folge 1'
+    if not check('season 2 lists its episodes', wait_for(episode, 8) or find_scrolling(episode, 3) is not None, str(texts()[:20])):
+        return
+    tap_text(episode)
+    time.sleep(0.5)
+    tap_text('Jetzt anfragen')
+    searched = lambda r: any(c.get('name') == 'EpisodeSearch' and c.get('episodeIds') == [201] for c in r.get('sonarrCommands', []))
+    check('Sonarr monitors and searches episode 1 of season 2', wait_report(searched, 8) and [201] in report().get('sonarrEpisodes', []))
 
 
 def settings():

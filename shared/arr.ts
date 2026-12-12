@@ -70,7 +70,9 @@ export async function arrFetch<T>(config: ArrConfig, path: string, init: Request
     const body = await res.json().catch(() => null)
     throw new Error(body?.[0]?.errorMessage ?? body?.message ?? `Fehler ${res.status}`)
   }
-  return res.json()
+  // Some updates answer 202 without a body.
+  const text = await res.text()
+  return text ? JSON.parse(text) : (undefined as T)
 }
 
 export function requireConfig(kind: ArrKind) {
@@ -180,23 +182,87 @@ export async function getSonarrSeasons(tvdbId: string) {
   return { entryId: raw.id, seasons: (raw.seasons ?? []).filter((s) => s.seasonNumber > 0) }
 }
 
+export type SonarrEpisode = { id: number; seasonNumber: number; episodeNumber: number; title?: string; hasFile: boolean }
+
+/** What of a series to request: all of it, some seasons or single episodes (Sonarr episode ids). */
+export type SeriesScope = { kind: 'all' } | { kind: 'seasons'; seasons: number[] } | { kind: 'episodes'; episodeIds: number[] }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Adds a series to Sonarr; without season flags nothing is monitored or searched yet. */
+async function addSeries(
+  config: ArrConfig,
+  raw: ArrRaw,
+  options: RequestOptions,
+  seasons = raw.seasons?.map((s) => ({ ...s, monitored: false })),
+) {
+  // Without addOptions.monitor Sonarr follows the season flags.
+  const body = {
+    ...raw,
+    ...options,
+    seasons,
+    languageProfileId: 1,
+    monitored: true,
+    seasonFolder: true,
+    addOptions: { searchForMissingEpisodes: false },
+  }
+  return (await arrFetch<{ id: number }>(config, '/series', { method: 'POST', body: JSON.stringify(body) })).id
+}
+
+/** Puts an added series on the chosen profile, with new season flags if given. */
+async function updateSeries(config: ArrConfig, seriesId: number, options: RequestOptions, seasons?: ArrSeason[]) {
+  const entry = await arrFetch<Record<string, unknown>>(config, `/series/${seriesId}`)
+  const body = { ...entry, ...(seasons && { seasons }), qualityProfileId: options.qualityProfileId, monitored: true }
+  await arrFetch(config, `/series/${seriesId}`, { method: 'PUT', body: JSON.stringify(body) })
+}
+
 /**
- * Requests one season: it gets monitored and searched, the series moves to the chosen profile.
- * A series that is not in Sonarr yet is added with only this season monitored.
+ * The episodes of a series, to pick single ones. Sonarr only knows them for series it has, so a new series is
+ * added first, without monitoring anything; its episodes arrive a few seconds later. Specials are left out.
  */
-export async function requestSeason(tvdbId: string, seasonNumber: number, options: RequestOptions) {
+export async function getSonarrEpisodes(tvdbId: string, options: RequestOptions) {
   const config = requireConfig('sonarr')
   const raw = await lookup(config, 'sonarr', tvdbId)
-  const seasons = (raw.seasons ?? []).map((s) => ({ ...s, monitored: s.seasonNumber === seasonNumber || (!!raw.id && s.monitored) }))
-  let seriesId = raw.id
-  if (seriesId) {
-    const entry = await arrFetch<Record<string, unknown>>(config, `/series/${seriesId}`)
-    const body = { ...entry, seasons, qualityProfileId: options.qualityProfileId, monitored: true }
-    await arrFetch(config, `/series/${seriesId}`, { method: 'PUT', body: JSON.stringify(body) })
-  } else {
-    // Without addOptions.monitor Sonarr follows the season flags above.
-    const body = { ...raw, ...options, seasons, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { searchForMissingEpisodes: false } }
-    seriesId = (await arrFetch<{ id: number }>(config, '/series', { method: 'POST', body: JSON.stringify(body) })).id
+  const seriesId = raw.id ?? (await addSeries(config, raw, options))
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const episodes = await arrFetch<SonarrEpisode[]>(config, `/episode?seriesId=${seriesId}`)
+    if (episodes.length) return episodes.filter((e) => e.seasonNumber > 0)
+    await sleep(1500)
   }
-  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'SeasonSearch', seriesId, seasonNumber }) })
+  throw new Error('Sonarr hat die Folgen noch nicht geladen, bitte gleich noch einmal versuchen')
+}
+
+/**
+ * Requests seasons: they get monitored and searched, the series moves to the chosen profile.
+ * A series that is not in Sonarr yet is added with only these seasons monitored.
+ */
+export async function requestSeasons(tvdbId: string, seasonNumbers: number[], options: RequestOptions) {
+  const config = requireConfig('sonarr')
+  const raw = await lookup(config, 'sonarr', tvdbId)
+  const wanted = new Set(seasonNumbers)
+  const seasons = (raw.seasons ?? []).map((s) => ({ ...s, monitored: wanted.has(s.seasonNumber) || (!!raw.id && s.monitored) }))
+  const seriesId = raw.id ?? (await addSeries(config, raw, options, seasons))
+  if (raw.id) await updateSeries(config, seriesId, options, seasons)
+  for (const seasonNumber of seasonNumbers) {
+    await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'SeasonSearch', seriesId, seasonNumber }) })
+  }
+}
+
+export const requestSeason = (tvdbId: string, seasonNumber: number, options: RequestOptions) =>
+  requestSeasons(tvdbId, [seasonNumber], options)
+
+/** Requests single episodes of a series that is in Sonarr (see getSonarrEpisodes): monitored and searched. */
+async function requestEpisodes(tvdbId: string, episodeIds: number[], options: RequestOptions) {
+  const config = requireConfig('sonarr')
+  const { id: seriesId } = await lookup(config, 'sonarr', tvdbId)
+  if (!seriesId) throw new Error('Serie ist nicht in Sonarr')
+  await updateSeries(config, seriesId, options)
+  await arrFetch(config, '/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds, monitored: true }) })
+  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'EpisodeSearch', episodeIds }) })
+}
+
+export function requestSeries(tvdbId: string, scope: SeriesScope, options: RequestOptions) {
+  if (scope.kind === 'seasons') return requestSeasons(tvdbId, scope.seasons, options)
+  if (scope.kind === 'episodes') return requestEpisodes(tvdbId, scope.episodeIds, options)
+  return requestArr('sonarr', tvdbId, options)
 }
