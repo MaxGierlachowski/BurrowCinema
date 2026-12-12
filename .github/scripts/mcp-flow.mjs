@@ -53,7 +53,7 @@ const rpc = async (method, params, token = tokens.access_token) => {
 const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
 ok(init.result?.serverInfo?.name === 'burrowcinema', `initialize (${JSON.stringify(init).slice(0, 120)})`)
 const list = await rpc('tools/list', {})
-ok(list.result?.tools?.length === 23, `tools/list: ${list.result?.tools?.map((t) => t.name).join(', ')}`)
+ok(list.result?.tools?.length === 24, `tools/list: ${list.result?.tools?.map((t) => t.name).join(', ')}`)
 const tool = async (name, args) => {
   const res = await rpc('tools/call', { name, arguments: args })
   const text = res.result?.content?.[0]?.text
@@ -111,7 +111,7 @@ const refreshed = await (await fetch(asm.token_endpoint, { method: 'POST', body:
 ok(refreshed.access_token && refreshed.refresh_token !== tokens.refresh_token, 'refresh rotates')
 const reuse = await fetch(asm.token_endpoint, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.client_id }) })
 ok(reuse.status === 400, 'old refresh token no longer works')
-ok((await rpc('tools/list', {}, refreshed.access_token)).result?.tools?.length === 23, 'new access token works')
+ok((await rpc('tools/list', {}, refreshed.access_token)).result?.tools?.length === 24, 'new access token works')
 ok((await rpc('tools/list', {}, 'garbage')).error === 'invalid_token', 'bad token -> 401 invalid_token')
 
 // Auslosung through MCP; the vote goes through the normal app API (the mock's /Users/Me is Max).
