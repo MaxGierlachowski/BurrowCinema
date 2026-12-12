@@ -93,7 +93,7 @@ function sonarr(res, p, q, m, body) {
     return json(res, severance)
   }
   if (api === '/series/1') return json(res, severance)
-  if (api === '/episode') return json(res, q.seriesId === '1' ? severanceEpisodes : [])
+  if (api === '/episode') return json(res, q.seriesid === '1' ? severanceEpisodes : [])
   if (api === '/episode/monitor' && m === 'PUT') {
     report.sonarrEpisodes.push(JSON.parse(body).episodeIds)
     res.writeHead(202)
