@@ -42,6 +42,13 @@ app.use('/api/*', async (c, next) => {
   await next()
 })
 
+// The app's Android log, sent by hand from its settings after a crash without a report. It only goes to the server log.
+app.post('/api/diagnostics', async (c) => {
+  const { device, log } = await c.req.json<{ device?: string; log?: string }>()
+  console.log(`[diagnostics] ${c.get('user').name} · ${device}\n${String(log ?? '').slice(-300_000)}\n[diagnostics end]`)
+  return c.body(null, 204)
+})
+
 // Auslosung (logic in draws.ts, shared with the MCP tools)
 app.get('/api/draws', (c) => c.json(listDraws(c.get('user'))))
 app.post('/api/draws', async (c) => c.json(createDraw(c.get('user'), await c.req.json<NewDraw>()), 201))

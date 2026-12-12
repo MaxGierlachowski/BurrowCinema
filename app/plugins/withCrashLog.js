@@ -12,6 +12,16 @@ const HANDLER = `
       }
       previousCrashHandler?.uncaughtException(thread, error)
     }
+    // The Android log of the previous run, for "Protokoll senden" in the settings: when Android ends the app from
+    // outside (lack of memory, on older TVs), nothing else says why. Apps may read their own log lines.
+    Thread {
+      try {
+        val logcat = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "4000"))
+        val text = logcat.inputStream.bufferedReader().use { it.readText() }
+        java.io.File(filesDir, "previous-log.txt").writeText(text.takeLast(300000))
+      } catch (_: Throwable) {
+      }
+    }.start()
     // Crashes in native code, freezes (ANR) and kills for lack of memory never reach the handler above.
     // Android 11 and later remember why the app ended last time, so those get a report too.
     if (android.os.Build.VERSION.SDK_INT >= 30) {

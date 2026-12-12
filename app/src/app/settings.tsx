@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications'
-import { CircleCheck, KeyRound, LogOut } from 'lucide-react-native'
+import { Bug, CircleCheck, KeyRound, LogOut } from 'lucide-react-native'
+import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { toast } from 'sonner-native'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
 import { getDrawServer } from '@shared/draws'
@@ -19,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
+import { sendDiagnostics } from '@/lib/diagnostics'
 import { features } from '@/lib/features'
 import { isTV, tvPageScrollProps } from '@/lib/tv'
 
@@ -73,6 +76,29 @@ function McpCard() {
       <Text selectable className="rounded-lg bg-muted px-3 py-2.5 font-mono text-sm">
         {`${server}/mcp`}
       </Text>
+    </Card>
+  )
+}
+
+/** After a crash without a report: sends the Android log of the last run to the BurrowCinema server. */
+function DiagnosticsCard() {
+  const session = useSession()
+  const send = useMutation({
+    mutationFn: () => sendDiagnostics(session),
+    onSuccess: () => toast.success('Protokoll gesendet'),
+    onError: (err) => toast.error(`Senden fehlgeschlagen: ${err.message}`),
+  })
+  if (!getDrawServer()) return null
+  return (
+    <Card>
+      <CardTitle>Absturz melden</CardTitle>
+      <CardDescription>
+        Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den BurrowCinema
+        Server schicken.
+      </CardDescription>
+      <Button variant="secondary" size="lg" icon={Bug} loading={send.isPending} onPress={() => send.mutate()}>
+        Protokoll senden
+      </Button>
     </Card>
   )
 }
@@ -138,6 +164,7 @@ export default function Settings() {
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
               {selfUpdates && <UpdateCard />}
+              <DiagnosticsCard />
               <Text className="px-1 text-xs text-muted-foreground">
                 API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.
               </Text>
