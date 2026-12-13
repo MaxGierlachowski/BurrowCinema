@@ -99,6 +99,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
     setOpen(false)
     setPicking(false)
     releases.select(undefined)
+    parts.reset()
   }
 
   const request = useMutation({

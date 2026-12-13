@@ -272,6 +272,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
     if (next) return
     setPicking(false)
     releases.select(undefined)
+    parts.reset()
   }
 
   const request = useMutation({

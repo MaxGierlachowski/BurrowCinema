@@ -71,5 +71,11 @@ export function useSeriesRequest(tvdbId: string, title: string, open: boolean, o
     addsForEpisodes: seasonQuery.data ? !seasonQuery.data.entryId : false,
     chosenEpisodes: episodeIds,
     toggleEpisode: (id: number) => setEpisodeIds((list) => toggle(list, id)),
+    /** Back to the whole series, for the next time the sheet opens. */
+    reset: () => {
+      setKind('all')
+      setSeasons([])
+      setEpisodeIds([])
+    },
   }
 }
