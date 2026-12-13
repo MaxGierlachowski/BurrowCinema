@@ -583,7 +583,12 @@ def library_requests():
         if check('Dune profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
             tap_text('HD-1080p')
             time.sleep(0.5)
+            check('request sheet offers On Demand and Download', find('On Demand') and find('Download'))
+            tap_text('Download', last=True)
+            time.sleep(0.5)
             tap_text('Profil ändern und suchen')
+            tagged = lambda r: any('download' in t for t in r.get('radarrTags', []))
+            check('Dune gets the download tag', wait_report(tagged, 8), str(report().get('radarrTags')))
             searched = lambda r: any(c.get('name') == 'MoviesSearch' and 8 in c.get('movieIds', []) for c in r.get('radarrCommands', []))
             check('Radarr searches Dune again', wait_report(searched, 8))
             # Right after the search Radarr grabbed a release that is not in the queue yet: no stale "Noch nicht gefunden".

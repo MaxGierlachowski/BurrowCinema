@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, SlidersHorizontal } from 'lucide-react-native'
+import { Cloud, Download, SlidersHorizontal } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -13,6 +13,23 @@ import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+
+/** On Demand streams the title when it is played; Download sets the "download" tag, so it gets loaded. */
+function DeliveryChoice({ download, onChange }: { download: boolean; onChange: (download: boolean) => void }) {
+  return (
+    <View className="gap-1">
+      <Text className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Bereitstellung</Text>
+      <View className="flex-row gap-2">
+        <Button variant={download ? 'secondary' : 'default'} size="lg" icon={Cloud} className="flex-1" onPress={() => onChange(false)}>
+          On Demand
+        </Button>
+        <Button variant={download ? 'default' : 'secondary'} size="lg" icon={Download} className="flex-1" onPress={() => onChange(true)}>
+          Download
+        </Button>
+      </View>
+    </View>
+  )
+}
 
 const formatSpace = (bytes?: number) => (bytes ? `${(bytes / 1024 ** 4).toFixed(1)} TB frei` : undefined)
 
@@ -44,6 +61,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
+  const [download, setDownload] = useState<boolean>()
 
   const options = useQuery({ queryKey: ['arr-options', kind], queryFn: () => getRequestOptions(kind), enabled: open })
   const profiles = options.data?.profiles ?? []
@@ -55,7 +73,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const profileId = profile ?? String((profiles.find((p) => p.id === preferred) ?? profiles[0])?.id ?? '')
   const profileName = profiles.find((p) => String(p.id) === profileId)?.name
   const folderPath = folder ?? (folders.find((f) => f.path === last.rootFolderPath) ?? folders[0])?.path ?? ''
-  const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath }
+  const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath, download: download ?? !!last.download }
   const parts = useSeriesRequest(id, title, open && series, profileId && folderPath ? chosen : undefined)
 
   const request = useMutation({
@@ -142,6 +160,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
               options={profiles.map((p) => ({ value: String(p.id), label: p.name }))}
             />
           )}
+          {profiles.length > 0 && <DeliveryChoice download={chosen.download} onChange={setDownload} />}
           {!change && folders.length > 1 && (
             <OptionList
               title="Speicherort"

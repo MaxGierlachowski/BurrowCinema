@@ -93,10 +93,11 @@ const existing = await tool('request_title', { id: '157336', type: 'movie' })
 ok(existing.data?.alreadyRequested === true && existing.data.qualityProfile === 'Ultra-HD', `request_title on an existing title -> ${existing.text?.slice(0, 120)}`)
 const wrongProfile = await tool('request_title', { id: '157336', type: 'movie', quality_profile: 'SD' })
 ok(wrongProfile.error && /HD-1080p/.test(wrongProfile.text), 'unknown profile lists the available ones')
-const switched = await tool('request_title', { id: '157336', type: 'movie', quality_profile: 'hd-1080p' })
-ok(switched.data?.qualityProfile === 'HD-1080p' && switched.data.previousProfile === 'Ultra-HD' && switched.data.searching, `profile switched -> ${switched.text?.slice(0, 120)}`)
+const switched = await tool('request_title', { id: '157336', type: 'movie', quality_profile: 'hd-1080p', download: true })
+ok(switched.data?.qualityProfile === 'HD-1080p' && switched.data.previousProfile === 'Ultra-HD' && switched.data.download && switched.data.searching, `profile switched -> ${switched.text?.slice(0, 120)}`)
 const mock = await (await fetch('http://127.0.0.1:8096/__report')).json()
 ok(mock.radarrProfiles.at(-1) === 2 && mock.radarrCommands.some((c) => c.name === 'MoviesSearch' && c.movieIds?.includes(7)), 'Radarr got the new profile and a search')
+ok(mock.radarrTags.at(-1)?.includes('download'), 'Radarr got the download tag')
 
 // One season of a series: Sonarr monitors season 2 next to season 1 and searches only that season.
 const season = await tool('request_title', { id: '371980', type: 'series', season: 2 })

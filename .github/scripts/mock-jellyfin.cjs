@@ -79,8 +79,19 @@ const severanceEpisodes = [
   ...Array.from({ length: 10 }, (_, i) => ({ id: 201 + i, seriesId: 1, seasonNumber: 2, episodeNumber: i + 1, title: `Neue Folge ${i + 1}`, hasFile: false, monitored: false })),
 ]
 
+/** Radarr and Sonarr tags, like the "download" tag that BurrowCinema sets for downloads instead of streaming. */
+const radarrTags = []
+const sonarrTags = []
+function tags(store, res, m, body) {
+  if (m !== 'POST') return json(res, store)
+  const tag = { id: store.length + 1, label: JSON.parse(body).label }
+  store.push(tag)
+  return json(res, tag)
+}
+
 function sonarr(res, p, q, m, body) {
   const api = p.replace(/^\/sonarr\/api\/v3/, '')
+  if (api === '/tag') return tags(sonarrTags, res, m, body)
   if (api === '/system/status') return json(res, { version: '4.0.0' })
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/tv' }])
@@ -124,16 +135,21 @@ const interstellarQueue = {
 function radarr(res, p, q, m, body) {
   report.radarrRequests.push(p)
   const api = p.replace(/^\/radarr\/api\/v3/, '')
+  if (api === '/tag') return tags(radarrTags, res, m, body)
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/movies' }])
   if (api === '/movie/8' && m === 'PUT') {
-    Object.assign(dune, { qualityProfileId: JSON.parse(body).qualityProfileId })
+    const update = JSON.parse(body)
+    Object.assign(dune, { qualityProfileId: update.qualityProfileId, tags: update.tags })
+    report.radarrTags.push(update.tags.map((id) => radarrTags.find((t) => t.id === id)?.label))
     report.radarrProfiles.push(dune.qualityProfileId)
     return json(res, dune)
   }
   if (api === '/movie/8') return json(res, dune)
   if (api === '/movie/7' && m === 'PUT') {
-    Object.assign(interstellar, { qualityProfileId: JSON.parse(body).qualityProfileId })
+    const update = JSON.parse(body)
+    Object.assign(interstellar, { qualityProfileId: update.qualityProfileId, tags: update.tags })
+    report.radarrTags.push(update.tags.map((id) => radarrTags.find((t) => t.id === id)?.label))
     report.radarrProfiles.push(interstellar.qualityProfileId)
     return json(res, interstellar)
   }
@@ -162,7 +178,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 

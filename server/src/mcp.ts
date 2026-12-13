@@ -479,16 +479,17 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
     {
       title: 'Titel anfragen',
       description:
-        'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in BurrowCinema. quality_profile is a profile name; without it the one chosen last in the app is used. A title that is already there (e.g. nothing found with its profile, or downloaded in the wrong quality) switches to the given quality_profile and is searched again. With season only that season of a series is monitored and searched (the series is added with just that season when needed).',
+        'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in BurrowCinema. quality_profile is a profile name; without it the one chosen last in the app is used. A title that is already there (e.g. nothing found with its profile, or downloaded in the wrong quality) switches to the given quality_profile and is searched again. With season only that season of a series is monitored and searched (the series is added with just that season when needed). Titles are streamed on demand by default; download: true sets the "download" tag so they get downloaded instead.',
       inputSchema: {
         id: z.string().describe('TMDB id (movie) or TVDB id (series) from search_requestable'),
         type: z.enum(['movie', 'series']),
         quality_profile: z.string().optional().describe('Profile name, e.g. "HD-1080p"'),
         season: z.number().int().positive().optional().describe('Series only: request just this season'),
+        download: z.boolean().optional().describe('Download the files instead of streaming on demand (sets the "download" tag)'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    async ({ id, type, quality_profile, season }) => {
+    async ({ id, type, quality_profile, season, download = false }) => {
       const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr'
       const { fetchArr, settings } = await arr(kind)
       // Radarr's lookup by TMDB id never says whether the movie is already added, so the library is asked first.
@@ -505,6 +506,15 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
       const profiles = await fetchArr<{ id: number; name: string }[]>('/qualityprofile')
       const named = quality_profile ? profiles.find((p) => p.name.toLowerCase() === quality_profile.trim().toLowerCase()) : undefined
       if (quality_profile && !named) return fail(`Profil nicht gefunden. Vorhanden: ${profiles.map((p) => p.name).join(', ')}`)
+      // The "download" tag decides between download and on demand streaming; created on first use.
+      const tagged = async (tags: unknown) => {
+        const all = await fetchArr<{ id: number; label: string }[]>('/tag')
+        let tag = all.find((t) => t.label.toLowerCase() === 'download')?.id
+        const current = ((tags as number[] | undefined) ?? []).filter((t) => t !== tag)
+        if (!download) return current
+        tag ??= (await fetchArr<{ id: number }>('/tag', { method: 'POST', body: JSON.stringify({ label: 'download' }) })).id
+        return [...current, tag]
+      }
       const search = (entryId: number) =>
         fetchArr('/command', { method: 'POST', body: JSON.stringify(kind === 'radarr' ? { name: 'MoviesSearch', movieIds: [entryId] } : { name: 'SeriesSearch', seriesId: entryId }) })
 
@@ -525,14 +535,15 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
         if (seriesId) {
           const entry = await fetchArr<Record<string, unknown>>(`/series/${seriesId}`)
           const qualityProfileId = named?.id ?? entry.qualityProfileId
-          await fetchArr(`/series/${seriesId}`, { method: 'PUT', body: JSON.stringify({ ...entry, seasons, qualityProfileId, monitored: true }) })
+          const tags = await tagged(entry.tags)
+          await fetchArr(`/series/${seriesId}`, { method: 'PUT', body: JSON.stringify({ ...entry, seasons, tags, qualityProfileId, monitored: true }) })
         } else {
           if (!options.qualityProfileId || !options.rootFolderPath) return fail('Sonarr hat kein Qualitätsprofil oder keinen Speicherort.')
-          const body = { ...raw, ...options, seasons, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { searchForMissingEpisodes: false } }
+          const body = { ...raw, ...options, tags: await tagged(raw.tags), seasons, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { searchForMissingEpisodes: false } }
           seriesId = (await fetchArr<{ id: number }>('/series', { method: 'POST', body: JSON.stringify(body) })).id
         }
         await fetchArr('/command', { method: 'POST', body: JSON.stringify({ name: 'SeasonSearch', seriesId, seasonNumber: season }) })
-        return result({ title: raw.title, season, searching: true })
+        return result({ title: raw.title, season, download, searching: true })
       }
 
       if (raw.id) {
@@ -540,18 +551,20 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
         const entry = await fetchArr<Record<string, unknown>>(path)
         const current = profiles.find((p) => p.id === entry.qualityProfileId)?.name
         if (!named) return result({ title: raw.title, alreadyRequested: true, qualityProfile: current, hint: 'Mit quality_profile lässt sich das Profil wechseln und neu suchen.', profiles: profiles.map((p) => p.name) })
-        await fetchArr(path, { method: 'PUT', body: JSON.stringify({ ...entry, qualityProfileId: named.id, monitored: true }) })
+        const tags = await tagged(entry.tags)
+        await fetchArr(path, { method: 'PUT', body: JSON.stringify({ ...entry, tags, qualityProfileId: named.id, monitored: true }) })
         await search(Number(raw.id))
-        return result({ title: raw.title, qualityProfile: named.name, previousProfile: current, searching: true })
+        return result({ title: raw.title, qualityProfile: named.name, previousProfile: current, download, searching: true })
       }
 
       if (!options.qualityProfileId || !options.rootFolderPath) return fail(`${kind} hat kein Qualitätsprofil oder keinen Speicherort.`)
+      const tags = await tagged(raw.tags)
       const body =
         kind === 'radarr'
-          ? { ...raw, ...options, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
-          : { ...raw, ...options, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { monitor: 'all', searchForMissingEpisodes: true } }
+          ? { ...raw, ...options, tags, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
+          : { ...raw, ...options, tags, languageProfileId: 1, monitored: true, seasonFolder: true, addOptions: { monitor: 'all', searchForMissingEpisodes: true } }
       await fetchArr(kind === 'radarr' ? '/movie' : '/series', { method: 'POST', body: JSON.stringify(body) })
-      return result({ title: raw.title, requested: true, qualityProfile: profiles.find((p) => p.id === options.qualityProfileId)?.name, searching: true })
+      return result({ title: raw.title, requested: true, qualityProfile: profiles.find((p) => p.id === options.qualityProfileId)?.name, download, searching: true })
     },
   )
 

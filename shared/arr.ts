@@ -45,6 +45,7 @@ type ArrRaw = {
   imdbId?: string
   tmdbId?: number
   tvdbId?: number
+  tags?: number[]
 }
 
 export const ARR_LABEL: Record<ArrKind, string> = { radarr: 'Radarr', sonarr: 'Sonarr' }
@@ -134,7 +135,26 @@ export async function getArrItem(kind: ArrKind, id: string) {
 
 export type QualityProfile = { id: number; name: string }
 export type RootFolder = { id: number; path: string; freeSpace?: number }
-export type RequestOptions = { qualityProfileId: number; rootFolderPath: string }
+/** `download`: load the files instead of streaming them on demand (the other tool looks for the "download" tag). */
+export type RequestOptions = { qualityProfileId: number; rootFolderPath: string; download?: boolean }
+
+const DOWNLOAD_TAG = 'download'
+
+/** The title's tags with the "download" tag added or taken out; the tag is created in Radarr/Sonarr on first use. */
+async function withDownloadTag(config: ArrConfig, tags: number[] = [], download = false) {
+  const all = await arrFetch<{ id: number; label: string }[]>(config, '/tag')
+  let tag = all.find((t) => t.label.toLowerCase() === DOWNLOAD_TAG)?.id
+  if (!tag && !download) return tags
+  tag ??= (await arrFetch<{ id: number }>(config, '/tag', { method: 'POST', body: JSON.stringify({ label: DOWNLOAD_TAG }) })).id
+  const others = tags.filter((t) => t !== tag)
+  return download ? [...others, tag] : others
+}
+
+/** What Radarr/Sonarr take from the options when adding a title. */
+const addFields = async (config: ArrConfig, raw: ArrRaw, { download, ...options }: RequestOptions) => ({
+  ...options,
+  tags: await withDownloadTag(config, raw.tags, download),
+})
 
 export async function getRequestOptions(kind: ArrKind) {
   const config = requireConfig(kind)
@@ -146,10 +166,12 @@ export async function getRequestOptions(kind: ArrKind) {
 }
 
 /** Puts a title that is already in Radarr/Sonarr on another quality profile, monitored, and searches again. */
-async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, qualityProfileId: number) {
+async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, options: RequestOptions) {
   const path = `${kind === 'radarr' ? '/movie' : '/series'}/${entryId}`
-  const entry = await arrFetch<Record<string, unknown>>(config, path)
-  await arrFetch(config, path, { method: 'PUT', body: JSON.stringify({ ...entry, qualityProfileId, monitored: true }) })
+  const entry = await arrFetch<ArrRaw>(config, path)
+  const tags = await withDownloadTag(config, entry.tags, options.download)
+  const body = { ...entry, tags, qualityProfileId: options.qualityProfileId, monitored: true }
+  await arrFetch(config, path, { method: 'PUT', body: JSON.stringify(body) })
   const search = kind === 'radarr' ? { name: 'MoviesSearch', movieIds: [entryId] } : { name: 'SeriesSearch', seriesId: entryId }
   await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify(search) })
 }
@@ -161,13 +183,14 @@ async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, 
 export async function requestArr(kind: ArrKind, id: string, options: RequestOptions) {
   const config = requireConfig(kind)
   const raw = await lookup(config, kind, id)
-  if (raw.id) return changeProfile(config, kind, raw.id, options.qualityProfileId)
+  if (raw.id) return changeProfile(config, kind, raw.id, options)
+  const fields = await addFields(config, raw, options)
   const body =
     kind === 'radarr'
-      ? { ...raw, ...options, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
+      ? { ...raw, ...fields, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
       : {
           ...raw,
-          ...options,
+          ...fields,
           languageProfileId: 1, // only read by Sonarr v3, ignored by v4
           monitored: true,
           seasonFolder: true,
@@ -199,7 +222,7 @@ async function addSeries(
   // Without addOptions.monitor Sonarr follows the season flags.
   const body = {
     ...raw,
-    ...options,
+    ...(await addFields(config, raw, options)),
     seasons,
     languageProfileId: 1,
     monitored: true,
@@ -211,8 +234,9 @@ async function addSeries(
 
 /** Puts an added series on the chosen profile, with new season flags if given. */
 async function updateSeries(config: ArrConfig, seriesId: number, options: RequestOptions, seasons?: ArrSeason[]) {
-  const entry = await arrFetch<Record<string, unknown>>(config, `/series/${seriesId}`)
-  const body = { ...entry, ...(seasons && { seasons }), qualityProfileId: options.qualityProfileId, monitored: true }
+  const entry = await arrFetch<ArrRaw>(config, `/series/${seriesId}`)
+  const tags = await withDownloadTag(config, entry.tags, options.download)
+  const body = { ...entry, ...(seasons && { seasons }), tags, qualityProfileId: options.qualityProfileId, monitored: true }
   await arrFetch(config, `/series/${seriesId}`, { method: 'PUT', body: JSON.stringify(body) })
 }
 
