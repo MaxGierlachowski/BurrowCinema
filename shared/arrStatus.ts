@@ -55,8 +55,16 @@ export type QueueRecord = {
   trackedDownloadState?: string
   statusMessages?: { title?: string; messages?: string[] }[]
   errorMessage?: string
+  /** When the release was sent to the download client. */
+  added?: string
 }
-type Command = { name: string; status: string; ended?: string; message?: string; body?: { movieIds?: number[]; seriesId?: number; seasonNumber?: number } }
+type Command = {
+  name: string
+  status: string
+  ended?: string
+  message?: string
+  body?: { movieIds?: number[]; seriesId?: number; seasonNumber?: number }
+}
 
 /** Running commands, plus searches that finished in the last two minutes (missing in caches from older versions). */
 export type ArrActivity = { queue: QueueRecord[]; commands: Command[]; recent?: Command[] }
@@ -66,6 +74,7 @@ export type ArrEntry = {
   monitored: boolean
   qualityProfileId?: number
   hasFile?: boolean
+  movieFile?: { dateAdded?: string }
   isAvailable?: boolean
   statistics?: { episodeFileCount?: number; episodeCount?: number }
 }
@@ -104,7 +113,8 @@ function recordPhase(r: QueueRecord): ArrPhase {
   const status = r.status?.toLowerCase()
   if (state === 'importing') return 'importing'
   if (state === 'failed' || state === 'failedpending' || status === 'failed') return 'failed'
-  if (r.trackedDownloadStatus?.toLowerCase() === 'warning' || status === 'warning' || status === 'downloadclientunavailable') return 'warning'
+  if (r.trackedDownloadStatus?.toLowerCase() === 'warning' || status === 'warning' || status === 'downloadclientunavailable')
+    return 'warning'
   if (state === 'importpending' || status === 'completed') return 'pending'
   if (status === 'paused') return 'paused'
   if (status === 'downloading') return r.size && !r.sizeleft ? 'extracting' : 'downloading'
@@ -197,7 +207,15 @@ export function arrStatus(kind: ArrKind, entry: ArrEntry | null, activity: ArrAc
 function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): ArrStatus {
   const label = ARR_LABEL[kind]
 
-  const records = activity.queue.filter((r) => (kind === 'radarr' ? r.movieId : r.seriesId) === entry.id)
+  // A download client can keep reporting a release whose file is already imported (the on demand streaming one
+  // does), so a record older than the movie's file or marked imported is over.
+  const fileAdded = Date.parse(entry.movieFile?.dateAdded ?? '')
+  const records = activity.queue.filter(
+    (r) =>
+      (kind === 'radarr' ? r.movieId : r.seriesId) === entry.id &&
+      r.trackedDownloadState?.toLowerCase() !== 'imported' &&
+      !(fileAdded >= Date.parse(r.added ?? '')),
+  )
   if (records.length) return queueStatus(kind, records)
   if (activity.commands.some((c) => searchFor(kind, c, entry.id))) {
     return { phase: 'searching', label: LABEL.searching!, detail: `${label} sucht nach Releases`, active: true }
@@ -209,13 +227,21 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
   if (kind === 'sonarr') {
     const have = entry.statistics?.episodeFileCount ?? 0
     const total = entry.statistics?.episodeCount ?? 0
-    if (total > 0 && have >= total) return { phase: 'downloaded', label: 'Alle Folgen geladen', detail: 'Erscheint bald in Jellyfin', active: false }
-    if (have > 0) return { phase: 'partial', label: `${have} von ${total} Folgen`, detail: entry.monitored ? 'Fehlende Folgen werden gesucht' : undefined, active: false }
+    if (total > 0 && have >= total)
+      return { phase: 'downloaded', label: 'Alle Folgen geladen', detail: 'Erscheint bald in Jellyfin', active: false }
+    if (have > 0)
+      return {
+        phase: 'partial',
+        label: `${have} von ${total} Folgen`,
+        detail: entry.monitored ? 'Fehlende Folgen werden gesucht' : undefined,
+        active: false,
+      }
   } else if (entry.hasFile) {
     return { phase: 'downloaded', label: 'Geladen', detail: 'Erscheint bald in Jellyfin', active: false }
   }
 
-  if (!entry.monitored) return { phase: 'unmonitored', label: LABEL.unmonitored!, detail: `${label} sucht nicht automatisch`, active: false }
+  if (!entry.monitored)
+    return { phase: 'unmonitored', label: LABEL.unmonitored!, detail: `${label} sucht nicht automatisch`, active: false }
   if (kind === 'radarr' && entry.isAvailable === false) {
     return { phase: 'unreleased', label: LABEL.unreleased!, detail: `${label} lädt, sobald er erscheint`, active: false }
   }

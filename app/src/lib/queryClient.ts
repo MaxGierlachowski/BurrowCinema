@@ -1,5 +1,6 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { QueryClient } from '@tanstack/react-query'
+import { focusManager, QueryClient } from '@tanstack/react-query'
+import { AppState } from 'react-native'
 import Storage from 'expo-sqlite/kv-store'
 
 /** What the start screen needs at once: kept on the device and in memory for days. */
@@ -13,6 +14,12 @@ export const queryClient = new QueryClient({
   },
 })
 for (const key of KEPT) queryClient.setQueryDefaults([key], { gcTime: 7 * DAY })
+
+// Coming back to the app counts as focus, like a browser tab: what is on screen and outdated loads again.
+focusManager.setEventListener((setFocused) => {
+  const subscription = AppState.addEventListener('change', (state) => setFocused(state === 'active'))
+  return () => subscription.remove()
+})
 
 /**
  * The start screen data is kept on the device, so it shows instantly on the next start and refreshes in the

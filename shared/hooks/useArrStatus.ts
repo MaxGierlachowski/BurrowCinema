@@ -26,12 +26,14 @@ export function useArrActivity(kind: ArrKind, enabled = true) {
 export function useArrStatus(kind: ArrKind, externalId: string, enabled = true) {
   const configured = enabled && !!getArrSettings()[kind]
   const activity = useArrActivity(kind, configured)
+  // While something runs the entry is reloaded more often too, so a finished file shows up quickly.
+  const busy = isBusy(kind, activity.data)
   const entry = useQuery({
     queryKey: ['arr-entry', kind, externalId],
     queryFn: () => getArrEntry(kind, externalId),
     enabled: configured,
     staleTime: ACTIVE_MS,
-    refetchInterval: IDLE_MS * 2,
+    refetchInterval: busy ? ACTIVE_MS * 2 : IDLE_MS,
   })
 
   // When its download leaves the queue (imported or removed), the file count has changed: reload the entry now,
@@ -77,8 +79,7 @@ export function useSonarrSeasons(tvdbId: string | undefined) {
     refetchInterval: IDLE_MS,
   })
   return useMemo(
-    () =>
-      seasons.data?.seasons.map((season) => ({ ...season, status: seasonStatus(season, seasons.data.entryId, activity.data) })) ?? [],
+    () => seasons.data?.seasons.map((season) => ({ ...season, status: seasonStatus(season, seasons.data.entryId, activity.data) })) ?? [],
     [seasons.data, activity.data],
   )
 }

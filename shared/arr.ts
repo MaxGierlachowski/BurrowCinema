@@ -166,37 +166,50 @@ export async function getRequestOptions(kind: ArrKind) {
 }
 
 /** Puts a title that is already in Radarr/Sonarr on another quality profile, monitored, and searches again. */
-async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, options: RequestOptions) {
+async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, options: RequestOptions, search = true) {
   const path = `${kind === 'radarr' ? '/movie' : '/series'}/${entryId}`
   const entry = await arrFetch<ArrRaw>(config, path)
   const tags = await withDownloadTag(config, entry.tags, options.download)
   const body = { ...entry, tags, qualityProfileId: options.qualityProfileId, monitored: true }
   await arrFetch(config, path, { method: 'PUT', body: JSON.stringify(body) })
-  const search = kind === 'radarr' ? { name: 'MoviesSearch', movieIds: [entryId] } : { name: 'SeriesSearch', seriesId: entryId }
-  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify(search) })
+  if (!search) return
+  const command = kind === 'radarr' ? { name: 'MoviesSearch', movieIds: [entryId] } : { name: 'SeriesSearch', seriesId: entryId }
+  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify(command) })
+}
+
+async function addMovie(config: ArrConfig, raw: ArrRaw, options: RequestOptions, monitored: boolean, search: boolean) {
+  const body = {
+    ...raw,
+    ...(await addFields(config, raw, options)),
+    monitored,
+    minimumAvailability: 'released',
+    addOptions: { searchForMovie: search },
+  }
+  return (await arrFetch<{ id: number }>(config, '/movie', { method: 'POST', body: JSON.stringify(body) })).id
 }
 
 /**
  * Adds the title to Radarr/Sonarr, monitored, and starts the search right away. A title that is already there
  * (for example added with a profile that found nothing) switches to the chosen profile and is searched again.
+ * Without `search` the title is only requested, for a release picked in the interactive search.
  */
-export async function requestArr(kind: ArrKind, id: string, options: RequestOptions) {
+export async function requestArr(kind: ArrKind, id: string, options: RequestOptions, search = true) {
   const config = requireConfig(kind)
   const raw = await lookup(config, kind, id)
-  if (raw.id) return changeProfile(config, kind, raw.id, options)
-  const fields = await addFields(config, raw, options)
-  const body =
-    kind === 'radarr'
-      ? { ...raw, ...fields, monitored: true, minimumAvailability: 'released', addOptions: { searchForMovie: true } }
-      : {
-          ...raw,
-          ...fields,
-          languageProfileId: 1, // only read by Sonarr v3, ignored by v4
-          monitored: true,
-          seasonFolder: true,
-          addOptions: { monitor: 'all', searchForMissingEpisodes: true },
-        }
-  await arrFetch(config, kind === 'radarr' ? '/movie' : '/series', { method: 'POST', body: JSON.stringify(body) })
+  if (raw.id) return changeProfile(config, kind, raw.id, options, search)
+  if (kind === 'radarr') {
+    await addMovie(config, raw, options, true, search)
+    return
+  }
+  const body = {
+    ...raw,
+    ...(await addFields(config, raw, options)),
+    languageProfileId: 1, // only read by Sonarr v3, ignored by v4
+    monitored: true,
+    seasonFolder: true,
+    addOptions: { monitor: 'all', searchForMissingEpisodes: search },
+  }
+  await arrFetch(config, '/series', { method: 'POST', body: JSON.stringify(body) })
 }
 
 /** Sonarr's seasons of a series (TVDB id), from the library entry once it is added. Specials are left out. */
@@ -260,13 +273,14 @@ export async function getSonarrEpisodes(tvdbId: string, options: RequestOptions)
  * Requests seasons: they get monitored and searched, the series moves to the chosen profile.
  * A series that is not in Sonarr yet is added with only these seasons monitored.
  */
-export async function requestSeasons(tvdbId: string, seasonNumbers: number[], options: RequestOptions) {
+export async function requestSeasons(tvdbId: string, seasonNumbers: number[], options: RequestOptions, search = true) {
   const config = requireConfig('sonarr')
   const raw = await lookup(config, 'sonarr', tvdbId)
   const wanted = new Set(seasonNumbers)
   const seasons = (raw.seasons ?? []).map((s) => ({ ...s, monitored: wanted.has(s.seasonNumber) || (!!raw.id && s.monitored) }))
   const seriesId = raw.id ?? (await addSeries(config, raw, options, seasons))
   if (raw.id) await updateSeries(config, seriesId, options, seasons)
+  if (!search) return
   for (const seasonNumber of seasonNumbers) {
     await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'SeasonSearch', seriesId, seasonNumber }) })
   }
@@ -276,17 +290,133 @@ export const requestSeason = (tvdbId: string, seasonNumber: number, options: Req
   requestSeasons(tvdbId, [seasonNumber], options)
 
 /** Requests single episodes of a series that is in Sonarr (see getSonarrEpisodes): monitored and searched. */
-async function requestEpisodes(tvdbId: string, episodeIds: number[], options: RequestOptions) {
+async function requestEpisodes(tvdbId: string, episodeIds: number[], options: RequestOptions, search = true) {
   const config = requireConfig('sonarr')
   const { id: seriesId } = await lookup(config, 'sonarr', tvdbId)
   if (!seriesId) throw new Error('Serie ist nicht in Sonarr')
   await updateSeries(config, seriesId, options)
   await arrFetch(config, '/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds, monitored: true }) })
-  await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'EpisodeSearch', episodeIds }) })
+  if (search) await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'EpisodeSearch', episodeIds }) })
 }
 
 export function requestSeries(tvdbId: string, scope: SeriesScope, options: RequestOptions) {
   if (scope.kind === 'seasons') return requestSeasons(tvdbId, scope.seasons, options)
   if (scope.kind === 'episodes') return requestEpisodes(tvdbId, scope.episodeIds, options)
   return requestArr('sonarr', tvdbId, options)
+}
+
+/** A release the indexers have, as Radarr/Sonarr list it in their interactive search. */
+export type ArrRelease = {
+  guid: string
+  indexerId: number
+  indexer?: string
+  title: string
+  size?: number
+  ageHours?: number
+  quality?: { quality?: { name?: string } }
+  languages?: { name: string }[]
+  protocol?: string
+  seeders?: number
+  rejected?: boolean
+  rejections?: string[]
+  /** Radarr's and Sonarr's own ranking, best first. */
+  releaseWeight?: number
+  /** The season or episode it was found for; grabbing it requests just that part of the series. */
+  part?: ReleasePart
+}
+
+type ReleasePart = { seasonNumber: number } | { episodeId: number }
+
+/** The Radarr id of a movie; a new one is added without monitoring or searching, so its releases can be listed. */
+async function radarrMovieId(config: ArrConfig, tmdbId: string, options: RequestOptions) {
+  const raw = await lookup(config, 'radarr', tmdbId)
+  return raw.id ?? addMovie(config, raw, options, false, false)
+}
+
+/**
+ * Interactive search: every release the indexers have for a movie, or for a part of a series. A whole series is
+ * searched season by season, a few at a time so the indexers are not flooded.
+ */
+export async function searchReleases(kind: ArrKind, id: string, options: RequestOptions, scope: SeriesScope = { kind: 'all' }) {
+  const config = requireConfig(kind)
+  if (kind === 'radarr') {
+    const movieId = await radarrMovieId(config, id, options)
+    return arrFetch<ArrRelease[]>(config, `/release?movieId=${movieId}`)
+  }
+  // Sonarr searches only for series it has, with their episodes loaded.
+  const episodes = await getSonarrEpisodes(id, options)
+  const { id: seriesId } = await lookup(config, 'sonarr', id)
+  const parts: ReleasePart[] =
+    scope.kind === 'episodes'
+      ? scope.episodeIds.map((episodeId) => ({ episodeId }))
+      : (scope.kind === 'seasons' ? scope.seasons : [...new Set(episodes.map((e) => e.seasonNumber))]).map((seasonNumber) => ({
+          seasonNumber,
+        }))
+  const search = async (part: ReleasePart) => {
+    const query = 'episodeId' in part ? `episodeId=${part.episodeId}` : `seriesId=${seriesId}&seasonNumber=${part.seasonNumber}`
+    return (await arrFetch<ArrRelease[]>(config, `/release?${query}`)).map((release) => ({ ...release, part }))
+  }
+  const found: ArrRelease[] = []
+  for (let i = 0; i < parts.length; i += 3) found.push(...(await Promise.all(parts.slice(i, i + 3).map(search))).flat())
+  // A pack of several seasons turns up in each of their searches.
+  const unique = [...new Map(found.map((r) => [`${r.indexerId}:${r.guid}`, r])).values()]
+  return unique.sort((a, b) => (a.releaseWeight ?? 0) - (b.releaseWeight ?? 0))
+}
+
+/**
+ * Downloads a release from the interactive search. The title (or the season or episode it was found for) is
+ * requested first without a search, so profile and "download" tag are set before the download starts.
+ */
+export async function grabRelease(kind: ArrKind, id: string, release: ArrRelease, options: RequestOptions) {
+  const { part } = release
+  if (!part) await requestArr(kind, id, options, false)
+  else if ('episodeId' in part) await requestEpisodes(id, [part.episodeId], options, false)
+  else await requestSeasons(id, [part.seasonNumber], options, false)
+  const body = { guid: release.guid, indexerId: release.indexerId }
+  await arrFetch(requireConfig(kind), '/release', { method: 'POST', body: JSON.stringify(body) })
+}
+
+const LANGUAGES: Record<string, string> = {
+  German: 'Deutsch',
+  English: 'Englisch',
+  French: 'Französisch',
+  Spanish: 'Spanisch',
+  Italian: 'Italienisch',
+  Japanese: 'Japanisch',
+  Korean: 'Koreanisch',
+  Unknown: 'Unbekannt',
+}
+
+function formatAge(hours?: number) {
+  if (hours === undefined) return undefined
+  const days = Math.floor(hours / 24)
+  if (days < 1) return `vor ${Math.max(1, Math.round(hours))} Std.`
+  if (days < 31) return days === 1 ? 'vor 1 Tag' : `vor ${days} Tagen`
+  if (days < 365) return `vor ${Math.floor(days / 30)} Mon.`
+  return `vor ${Math.floor(days / 365)} J.`
+}
+
+const formatSize = (bytes?: number) =>
+  !bytes ? undefined : bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
+
+/** What the release list shows of a release, the same on every device. */
+export function describeRelease(release: ArrRelease) {
+  const { part } = release
+  return {
+    title: release.title,
+    quality: release.quality?.quality?.name,
+    size: formatSize(release.size),
+    languages: release.languages?.map((l) => LANGUAGES[l.name] ?? l.name).join(', '),
+    /** Age, indexer and seeders. */
+    source: [
+      formatAge(release.ageHours),
+      release.indexer,
+      release.protocol === 'torrent' && release.seeders !== undefined ? `${release.seeders} Seeder` : undefined,
+      part && 'seasonNumber' in part ? `Staffel ${part.seasonNumber}` : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    /** Why Radarr/Sonarr would not pick it themselves; it can still be downloaded. */
+    problem: release.rejected ? release.rejections?.join(', ') : undefined,
+  }
 }

@@ -1,13 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Cloud, Download, SlidersHorizontal } from 'lucide-react-native'
+import { ArrowLeft, Cloud, Download, ListFilter, SlidersHorizontal } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
-import { ARR_LABEL, getRequestOptions, requestArr, requestSeason, requestSeries, type ArrKind, type RequestOptions } from '@shared/arr'
+import {
+  ARR_LABEL,
+  getRequestOptions,
+  grabRelease,
+  requestArr,
+  requestSeason,
+  requestSeries,
+  type ArrKind,
+  type ArrRelease,
+  type RequestOptions,
+  type SeriesScope,
+} from '@shared/arr'
 import { useArrStatus, useRefreshArrStatus } from '@shared/hooks/useArrStatus'
+import { useReleaseSearch } from '@shared/hooks/useReleaseSearch'
 import { SCOPE_OPTIONS, useSeriesRequest } from '@shared/hooks/useSeriesRequest'
 import { getSettings, updateSettings } from '@shared/userSettings'
 import { CheckList, OptionList } from '@/components/media/OptionList'
+import { ReleaseList } from '@/components/media/ReleaseList'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -49,6 +62,7 @@ type Props = {
 /**
  * Request a title, or switch the quality profile when it is already in Radarr/Sonarr (nothing found, or a
  * downloaded title that should be replaced in another quality). With a season only that season is requested.
+ * Instead of letting Radarr/Sonarr pick, "Version wählen" lists every release found (interactive search).
  */
 export function RequestButton({ kind, id, title, inArr, season, trigger }: Props) {
   const label = ARR_LABEL[kind]
@@ -62,6 +76,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
   const [download, setDownload] = useState<boolean>()
+  const [picking, setPicking] = useState(false)
 
   const options = useQuery({ queryKey: ['arr-options', kind], queryFn: () => getRequestOptions(kind), enabled: open })
   const profiles = options.data?.profiles ?? []
@@ -75,19 +90,35 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const folderPath = folder ?? (folders.find((f) => f.path === last.rootFolderPath) ?? folders[0])?.path ?? ''
   const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath, download: download ?? !!last.download }
   const parts = useSeriesRequest(id, title, open && series, profileId && folderPath ? chosen : undefined)
+  const ready = !!profileId && (change || !!folderPath) && (!series || parts.ready)
+  const what = series ? parts.what : season === undefined ? title : `Staffel ${season} von ${title}`
+  const scope: SeriesScope | undefined = series ? parts.scope : season === undefined ? undefined : { kind: 'seasons', seasons: [season] }
+  const releases = useReleaseSearch(kind, id, scope, ready ? chosen : undefined, open && picking)
+
+  const close = () => {
+    setOpen(false)
+    setPicking(false)
+    releases.select(undefined)
+  }
 
   const request = useMutation({
-    mutationFn: () => {
+    mutationFn: (release?: ArrRelease) => {
       updateSettings({ lastRequest: { ...getSettings().lastRequest, [kind]: chosen } }).catch(() => undefined)
+      if (release) return grabRelease(kind, id, release, chosen)
       if (series) return requestSeries(id, parts.scope, chosen)
       return season === undefined ? requestArr(kind, id, chosen) : requestSeason(id, season, chosen)
     },
-    onSuccess: () => {
+    onSuccess: (_, release) => {
       haptic.success()
-      const what = series ? parts.what : season === undefined ? title : `Staffel ${season} von ${title}`
       const reprofiled = change && (!series || parts.kind === 'all')
-      toast.success(reprofiled ? `${label} sucht ${what} jetzt mit ${profileName}` : `${what} wurde in ${label} angefragt`)
-      setOpen(false)
+      toast.success(
+        release
+          ? `${label} lädt die gewählte Version von ${title}`
+          : reprofiled
+            ? `${label} sucht ${what} jetzt mit ${profileName}`
+            : `${what} wurde in ${label} angefragt`,
+      )
+      close()
       queryClient.invalidateQueries({ queryKey: ['arr-item', kind, id] })
       queryClient.invalidateQueries({ queryKey: ['sonarr-seasons', id] })
       queryClient.invalidateQueries({ queryKey: ['arr-search', kind] })
@@ -99,16 +130,18 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
     },
   })
 
-  const sheetTitle =
-    season !== undefined
+  const sheetTitle = picking
+    ? 'Version wählen'
+    : season !== undefined
       ? `Staffel ${season} anfragen`
       : series
         ? 'Serie anfragen'
         : change
           ? 'Qualitätsprofil ändern'
           : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
-  const description =
-    season !== undefined
+  const description = picking
+    ? `${what} mit ${profileName}, ${chosen.download ? 'Download' : 'On Demand'}. Gelb markierte Versionen würde ${label} selbst nicht nehmen, laden kannst du sie trotzdem.`
+    : season !== undefined
       ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
       : series
         ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
@@ -131,45 +164,72 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
       )}
       <Sheet
         open={open}
-        onOpenChange={setOpen}
+        // Back from the release list returns to the options instead of closing.
+        onOpenChange={(next) => (next ? setOpen(true) : picking ? setPicking(false) : close())}
         title={sheetTitle}
         description={description}
         footer={
-          <Button
-            size="lg"
-            className="w-full"
-            icon={change && season === undefined && !series ? SlidersHorizontal : Download}
-            haptics={false}
-            loading={request.isPending}
-            disabled={!profileId || (!change && !folderPath) || (series && !parts.ready)}
-            onPress={() => request.mutate()}
-          >
-            {season !== undefined ? 'Staffel anfragen' : change && !series ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
-          </Button>
+          picking ? (
+            <View className="gap-2">
+              <Button
+                size="lg"
+                icon={Download}
+                haptics={false}
+                loading={request.isPending}
+                disabled={!releases.release}
+                onPress={() => request.mutate(releases.release)}
+              >
+                Diese Version laden
+              </Button>
+              <Button size="lg" variant="secondary" icon={ArrowLeft} onPress={() => setPicking(false)}>
+                Zurück
+              </Button>
+            </View>
+          ) : (
+            <View className="gap-2">
+              <Button
+                size="lg"
+                icon={change && season === undefined && !series ? SlidersHorizontal : Download}
+                haptics={false}
+                loading={request.isPending}
+                disabled={!ready}
+                onPress={() => request.mutate(undefined)}
+              >
+                {season !== undefined ? 'Staffel anfragen' : change && !series ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
+              </Button>
+              <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
+                Version wählen
+              </Button>
+            </View>
+          )
         }
       >
-        <View className="gap-5">
-          {series && <SeriesParts parts={parts} />}
-          {options.isLoading && <Skeleton className="h-40 rounded-lg" />}
-          {options.isError && <Text className="text-sm text-destructive">{options.error.message}</Text>}
-          {profiles.length > 0 && (
-            <OptionList
-              title="Qualitätsprofil"
-              value={profileId}
-              onChange={setProfile}
-              options={profiles.map((p) => ({ value: String(p.id), label: p.name }))}
-            />
-          )}
-          {profiles.length > 0 && <DeliveryChoice download={chosen.download} onChange={setDownload} />}
-          {!change && folders.length > 1 && (
-            <OptionList
-              title="Speicherort"
-              value={folderPath}
-              onChange={setFolder}
-              options={folders.map((f) => ({ value: f.path, label: f.path, hint: formatSpace(f.freeSpace) }))}
-            />
-          )}
-        </View>
+        {picking ? (
+          <ReleaseList search={releases} service={label} />
+        ) : (
+          <View className="gap-5">
+            {series && <SeriesParts parts={parts} />}
+            {options.isLoading && <Skeleton className="h-40 rounded-lg" />}
+            {options.isError && <Text className="text-sm text-destructive">{options.error.message}</Text>}
+            {profiles.length > 0 && (
+              <OptionList
+                title="Qualitätsprofil"
+                value={profileId}
+                onChange={setProfile}
+                options={profiles.map((p) => ({ value: String(p.id), label: p.name }))}
+              />
+            )}
+            {profiles.length > 0 && <DeliveryChoice download={chosen.download} onChange={setDownload} />}
+            {!change && folders.length > 1 && (
+              <OptionList
+                title="Speicherort"
+                value={folderPath}
+                onChange={setFolder}
+                options={folders.map((f) => ({ value: f.path, label: f.path, hint: formatSpace(f.freeSpace) }))}
+              />
+            )}
+          </View>
+        )}
       </Sheet>
     </>
   )

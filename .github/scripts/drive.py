@@ -600,6 +600,7 @@ def library_requests():
             # Right after the search Radarr grabbed a release that is not in the queue yet: no stale "Noch nicht gefunden".
             scroll_top()
             check('Dune shows Release gefunden after the search', wait_for('Release gefunden', 15), str(texts()[:20]))
+            dune_release()
     to_tabs()
 
     tap_text('Suche', last=True)
@@ -633,6 +634,7 @@ def library_requests():
     check('Sonarr searches season 2', wait_report(season, 8))
     check('season 2 shows Release gefunden', wait_for('Release gefunden', 15), str(texts()[:20]))
     series_episode_request()
+    series_release()
     to_tabs()
 
 
@@ -656,6 +658,47 @@ def series_episode_request():
     tap_text('Jetzt anfragen')
     searched = lambda r: any(c.get('name') == 'EpisodeSearch' and c.get('episodeIds') == [201] for c in r.get('sonarrCommands', []))
     check('Sonarr monitors and searches episode 1 of season 2', wait_report(searched, 8) and [201] in report().get('sonarrEpisodes', []))
+
+
+def pick_release(title):
+    """Opens the release list of the open request sheet and picks the release with this title."""
+    wait_for('Bereitstellung', 8)  # the button is enabled once the profiles are there
+    time.sleep(1)
+    tap_text('Version wählen')
+    if not check(f'release list shows {title}', wait_for(title, 15) or find_scrolling(title, 3) is not None, str(texts()[:20])):
+        return False
+    found = texts()
+    check('release shows quality, size and languages', all(t in found for t in ('Bluray-1080p', '12.0 GB', 'Deutsch, Englisch')), str(found[:30]))
+    check('rejected release shows why', find_scrolling('Not wanted in profile', 3) is not None)
+    tap(find_scrolling(title, 3))
+    time.sleep(0.5)
+    return tap_text('Diese Version laden')
+
+
+def dune_release():
+    """Interactive search for Dune: the picked release is sent to Radarr."""
+    scroll_top()
+    button = find_scrolling('Profil ändern', 3)
+    if not check('Dune offers Profil ändern again', button is not None):
+        return
+    tap(button)
+    if wait_for('Version wählen', 8) and pick_release('Dune.2010.German.DL.1080p.BluRay.x264'):
+        check('Radarr grabs the picked Dune release', wait_report(lambda r: 'Dune.2010-de' in r.get('radarrGrabs', []), 8), str(report().get('radarrGrabs')))
+
+
+def series_release():
+    """Interactive search for all of Severance: each season is searched, the picked season 2 pack is grabbed."""
+    scroll_top()
+    button = find_scrolling('Anfragen', 3)
+    if not check('Severance offers Anfragen again', button is not None):
+        return
+    tap(button)
+    updates = len(report().get('sonarrSeasons', []))
+    if wait_for('Version wählen', 8) and pick_release('Severance.S02.German.DL.1080p.BluRay.x264'):
+        grabbed = lambda r: 'Severance.S02-de' in r.get('sonarrGrabs', [])
+        check('Sonarr grabs the picked season 2 release', wait_report(grabbed, 8), str(report().get('sonarrGrabs')))
+        seasons = report().get('sonarrSeasons', [])[updates:]
+        check('season 2 is monitored before the grab', any(2 in s for s in seasons), str(seasons))
 
 
 def settings():

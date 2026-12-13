@@ -218,6 +218,8 @@ export default function Search() {
     queryKey: ['search', term],
     queryFn: () => getItems(session, { type: 'Movie,Series', search: term, limit: 40 }),
     enabled: term.length >= 2,
+    // Short, so a download that just reached Jellyfin moves from the Radarr/Sonarr results to the library.
+    staleTime: 30_000,
   })
 
   const items = useMemo(() => library.data?.Items ?? [], [library.data])

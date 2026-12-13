@@ -89,9 +89,24 @@ function tags(store, res, m, body) {
   return json(res, tag)
 }
 
+/** Interactive search: a good German release and one the profile rejects, named after what was searched. */
+function releases(name) {
+  return [
+    { guid: `${name}-de`, indexerId: 1, indexer: 'Tracker', title: `${name}.German.DL.1080p.BluRay.x264`, size: 12 * GB, ageHours: 30, quality: { quality: { name: 'Bluray-1080p' } }, languages: [{ name: 'German' }, { name: 'English' }], protocol: 'torrent', seeders: 42, releaseWeight: 1, rejected: false },
+    { guid: `${name}-uhd`, indexerId: 2, indexer: 'Usenet', title: `${name}.2160p.WEB-DL.DDP5.1`, size: 20 * GB, ageHours: 400, quality: { quality: { name: 'WEBDL-2160p' } }, languages: [{ name: 'English' }], protocol: 'usenet', releaseWeight: 2, rejected: true, rejections: ['Not wanted in profile'] },
+  ]
+}
+
+function release(res, q, m, body, grabs, name) {
+  if (m !== 'POST') return json(res, releases(name))
+  grabs.push(JSON.parse(body).guid)
+  return json(res, {})
+}
+
 function sonarr(res, p, q, m, body) {
   const api = p.replace(/^\/sonarr\/api\/v3/, '')
   if (api === '/tag') return tags(sonarrTags, res, m, body)
+  if (api === '/release') return release(res, q, m, body, report.sonarrGrabs, q.episodeid ? `Severance.E${q.episodeid}` : `Severance.S0${q.seasonnumber}`)
   if (api === '/system/status') return json(res, { version: '4.0.0' })
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/tv' }])
@@ -136,6 +151,7 @@ function radarr(res, p, q, m, body) {
   report.radarrRequests.push(p)
   const api = p.replace(/^\/radarr\/api\/v3/, '')
   if (api === '/tag') return tags(radarrTags, res, m, body)
+  if (api === '/release') return release(res, q, m, body, report.radarrGrabs, q.movieid === '8' ? 'Dune.2010' : 'Interstellar.2014')
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/movies' }])
   if (api === '/movie/8' && m === 'PUT') {
@@ -178,7 +194,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 
