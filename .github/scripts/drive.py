@@ -339,14 +339,20 @@ def folder_sheets():
     step('detail Dune')
     # Bottom sheets: add the open title to a new folder, then open the folder actions.
     tap_text('Zu Ordner hinzufügen')
-    time.sleep(3)
-    field = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    # The sheet slides in; on a slow emulator its name field can take a while, so wait for it.
+    for _ in range(10):
+        field = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+        if field:
+            break
+        time.sleep(1)
+    check('new folder field in the sheet', bool(field), str(texts()[:12]))
     if field:
         tap(field[0])
         time.sleep(0.5)
         sh('input', 'text', 'Filmabend')
         sh('input', 'keyevent', '66')  # Enter submits and creates the folder
-        time.sleep(3)
+        wait_for('Filmabend', 5)
+        time.sleep(1)
     key('KEYCODE_BACK', pause=2)  # close the sheet
     key('KEYCODE_BACK', pause=2)  # back to the library
     tap_text('Ordner', last=True)
