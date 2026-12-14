@@ -62,6 +62,9 @@ type Props = {
   trigger?: (open: () => void) => ReactNode
 }
 
+// Google Play build: no release list (indexers, seeders), Radarr/Sonarr pick the release themselves.
+const releasePicking = process.env.EXPO_PUBLIC_STORE !== 'play'
+
 /**
  * Request a title, or switch the quality profile when it is already in Radarr/Sonarr (nothing found, or a
  * downloaded title that should be replaced in another quality). With a season only that season is requested.
@@ -236,9 +239,11 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
                       ? 'Profil ändern und suchen'
                       : 'Jetzt anfragen'}
               </Button>
-              <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
-                Version wählen
-              </Button>
+              {releasePicking && (
+                <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
+                  Version wählen
+                </Button>
+              )}
             </View>
           )
         }
