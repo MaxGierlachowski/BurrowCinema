@@ -661,7 +661,19 @@ def series_episode_request():
     check('Sonarr monitors and searches episode 1 of season 2', wait_report(searched, 8) and [201] in report().get('sonarrEpisodes', []))
 
 
-def pick_release(title):
+def sort_and_filter(best, newest):
+    """Neueste puts the newer release first, the language filter Deutsch leaves only the German one."""
+    order = lambda: [t for t in texts() if t in (best, newest)]
+    check('releases start in the recommended order', order()[:1] == [best], str(order()))
+    tap_text('Neueste')
+    time.sleep(1)
+    check('Neueste sorts the newest release first', order()[:1] == [newest], str(order()))
+    tap_text('Deutsch')
+    time.sleep(1)
+    check('language filter Deutsch hides the English release', order() and newest not in order(), str(order()))
+
+
+def pick_release(title, newest=None):
     """Opens the release list of the open request sheet and picks the release with this title."""
     wait_for('Bereitstellung', 8)  # the button is enabled once the profiles are there
     time.sleep(1)
@@ -671,6 +683,9 @@ def pick_release(title):
     found = texts()
     check('release shows quality, size and languages', all(t in found for t in ('Bluray-1080p', '12.0 GB', 'Deutsch, Englisch')), str(found[:30]))
     check('rejected release shows why', find_scrolling('Not wanted in profile', 3) is not None)
+    if newest:
+        scroll_top()
+        sort_and_filter(title, newest)
     tap(find_scrolling(title, 3))
     time.sleep(0.5)
     return tap_text('Diese Version laden')
@@ -697,7 +712,7 @@ def dune_release():
     if not check('Dune offers Profil ändern again', button is not None):
         return
     tap(button)
-    if wait_for('Version wählen', 8) and pick_release('Dune.2010.German.DL.1080p.BluRay.x264'):
+    if wait_for('Version wählen', 8) and pick_release('Dune.2010.German.DL.1080p.BluRay.x264', 'Dune.2010.2160p.WEB-DL.DDP5.1'):
         check('Radarr grabs the picked Dune release', wait_report(lambda r: 'Dune.2010-de' in r.get('radarrGrabs', []), 8), str(report().get('radarrGrabs')))
 
 

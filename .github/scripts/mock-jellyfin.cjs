@@ -92,8 +92,8 @@ function tags(store, res, m, body) {
 /** Interactive search: a good German release and one the profile rejects, named after what was searched. */
 function releases(name) {
   return [
-    { guid: `${name}-de`, indexerId: 1, indexer: 'Tracker', title: `${name}.German.DL.1080p.BluRay.x264`, size: 12 * GB, ageHours: 30, quality: { quality: { name: 'Bluray-1080p' } }, languages: [{ name: 'German' }, { name: 'English' }], protocol: 'torrent', seeders: 42, releaseWeight: 1, rejected: false },
-    { guid: `${name}-uhd`, indexerId: 2, indexer: 'Usenet', title: `${name}.2160p.WEB-DL.DDP5.1`, size: 20 * GB, ageHours: 400, quality: { quality: { name: 'WEBDL-2160p' } }, languages: [{ name: 'English' }], protocol: 'usenet', releaseWeight: 2, rejected: true, rejections: ['Not wanted in profile'] },
+    { guid: `${name}-de`, indexerId: 1, indexer: 'Tracker', title: `${name}.German.DL.1080p.BluRay.x264`, size: 12 * GB, ageHours: 30, quality: { quality: { name: 'Bluray-1080p' } }, qualityWeight: 10, languages: [{ name: 'German' }, { name: 'English' }], protocol: 'torrent', seeders: 42, releaseWeight: 1, rejected: false },
+    { guid: `${name}-uhd`, indexerId: 2, indexer: 'Usenet', title: `${name}.2160p.WEB-DL.DDP5.1`, size: 20 * GB, ageHours: 5, quality: { quality: { name: 'WEBDL-2160p' } }, qualityWeight: 20, languages: [{ name: 'English' }], protocol: 'usenet', releaseWeight: 2, rejected: true, rejections: ['Not wanted in profile'] },
   ]
 }
 

@@ -1,7 +1,8 @@
 import { Check, TriangleAlert } from 'lucide-react-native'
-import { View } from 'react-native'
-import type { useReleaseSearch } from '@shared/hooks/useReleaseSearch'
+import { ScrollView, View } from 'react-native'
+import { RELEASE_SORTS, type useReleaseSearch } from '@shared/hooks/useReleaseSearch'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
@@ -57,7 +58,38 @@ function ReleaseRow({ release, active, onPress }: { release: Release; active: bo
   )
 }
 
-/** The releases of the interactive search, best first as Radarr/Sonarr rank them; one can be picked. */
+/** A row of small toggle buttons, scrolling sideways when it does not fit. */
+function Chips<T extends string | undefined>({
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  title: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  return (
+    <View className="gap-1.5">
+      <Text className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-1">
+        {options.map((option) => (
+          <Button
+            key={option.label}
+            size="sm"
+            variant={option.value === value ? 'default' : 'secondary'}
+            onPress={() => onChange(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </ScrollView>
+    </View>
+  )
+}
+
+/** The releases of the interactive search, best first as Radarr/Sonarr rank them, or sorted and filtered; one can be picked. */
 export function ReleaseList({ search, service }: { search: Search; service: string }) {
   if (search.loading) {
     return (
@@ -73,11 +105,20 @@ export function ReleaseList({ search, service }: { search: Search; service: stri
   if (!search.releases.length) return <Text className="px-1 text-sm text-muted-foreground">Keine Versionen gefunden.</Text>
   return (
     <View className="gap-2">
-      <Text className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <Chips title="Sortieren" options={RELEASE_SORTS} value={search.sort} onChange={search.setSort} />
+      {search.languages.length > 1 && (
+        <Chips
+          title="Sprache"
+          options={[{ value: undefined, label: 'Alle' }, ...search.languages.map((l) => ({ value: l, label: l }))]}
+          value={search.language}
+          onChange={search.setLanguage}
+        />
+      )}
+      <Text className="px-1 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {search.total === 1
           ? '1 Version'
           : search.total > search.releases.length
-            ? `Die besten ${search.releases.length} von ${search.total} Versionen`
+            ? `Die ersten ${search.releases.length} von ${search.total} Versionen`
             : `${search.total} Versionen`}
       </Text>
       {search.releases.map((release) => (

@@ -314,6 +314,8 @@ export type ArrRelease = {
   size?: number
   ageHours?: number
   quality?: { quality?: { name?: string } }
+  /** Rank of the quality in the profile, higher is better. */
+  qualityWeight?: number
   languages?: { name: string }[]
   protocol?: string
   seeders?: number
@@ -387,6 +389,9 @@ const LANGUAGES: Record<string, string> = {
   Unknown: 'Unbekannt',
 }
 
+/** The languages of a release, in German. */
+export const releaseLanguages = (release: ArrRelease) => release.languages?.map((l) => LANGUAGES[l.name] ?? l.name) ?? []
+
 function formatAge(hours?: number) {
   if (hours === undefined) return undefined
   const days = Math.floor(hours / 24)
@@ -406,7 +411,7 @@ export function describeRelease(release: ArrRelease) {
     title: release.title,
     quality: release.quality?.quality?.name,
     size: formatSize(release.size),
-    languages: release.languages?.map((l) => LANGUAGES[l.name] ?? l.name).join(', '),
+    languages: releaseLanguages(release).join(', '),
     /** Age, indexer and seeders. */
     source: [
       formatAge(release.ageHours),

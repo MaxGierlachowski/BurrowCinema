@@ -20,7 +20,7 @@ import {
   type SeriesScope,
 } from '@shared/arr'
 import { useArrStatus, useRefreshArrStatus } from '@shared/hooks/useArrStatus'
-import { useReleaseSearch } from '@shared/hooks/useReleaseSearch'
+import { RELEASE_SORTS, useReleaseSearch } from '@shared/hooks/useReleaseSearch'
 import { SCOPE_OPTIONS, useSeriesRequest } from '@shared/hooks/useSeriesRequest'
 import { getSettings, updateSettings } from '@shared/userSettings'
 import { cn } from '@/lib/utils'
@@ -151,7 +151,38 @@ function DeliveryChoice({ download, onChange }: { download: boolean; onChange: (
   )
 }
 
-/** The releases of the interactive search, best first as Radarr/Sonarr rank them; one can be picked. */
+/** A row of small toggle buttons. */
+function Chips<T extends string | undefined>({
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  title: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  return (
+    <div className="space-y-1.5">
+      <p className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
+      <div className="flex flex-wrap gap-2 px-1">
+        {options.map((option) => (
+          <Button
+            key={option.label}
+            size="sm"
+            variant={option.value === value ? 'default' : 'secondary'}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The releases of the interactive search, best first as Radarr/Sonarr rank them, or sorted and filtered; one can be picked. */
 function ReleaseList({ search, service }: { search: ReturnType<typeof useReleaseSearch>; service: string }) {
   if (search.loading) {
     return (
@@ -167,11 +198,20 @@ function ReleaseList({ search, service }: { search: ReturnType<typeof useRelease
   if (!search.releases.length) return <p className="px-1 text-sm text-muted-foreground">Keine Versionen gefunden.</p>
   return (
     <div className="space-y-2">
+      <Chips title="Sortieren" options={RELEASE_SORTS} value={search.sort} onChange={search.setSort} />
+      {search.languages.length > 1 && (
+        <Chips
+          title="Sprache"
+          options={[{ value: undefined, label: 'Alle' }, ...search.languages.map((l) => ({ value: l, label: l }))]}
+          value={search.language}
+          onChange={search.setLanguage}
+        />
+      )}
       <p className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {search.total === 1
           ? '1 Version'
           : search.total > search.releases.length
-            ? `Die besten ${search.releases.length} von ${search.total} Versionen`
+            ? `Die ersten ${search.releases.length} von ${search.total} Versionen`
             : `${search.total} Versionen`}
       </p>
       {search.releases.map((release) => {
