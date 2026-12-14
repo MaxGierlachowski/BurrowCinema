@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { RatingCard, SeasonRating } from '@/components/Rating'
 import { RequestButton } from '@/components/RequestButton'
 import { getArrSettings, type ArrKind } from '@shared/arr'
+import { useEpisodeRef } from '@shared/hooks/useEpisodeRef'
 import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
 import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
@@ -101,6 +102,7 @@ export default function ItemDetail() {
   const session = useSession()
   const { folders } = useFolders()
   const { data: item, isLoading, error } = useQuery({ queryKey: ['item', id], queryFn: () => getItem(session, id) })
+  const episodeRef = useEpisodeRef(item)
 
   if (isLoading) return <DetailSkeleton />
   if (!item) return <div className="p-4"><EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text={error?.message ?? "Titel nicht gefunden"} /></div>
@@ -145,6 +147,7 @@ export default function ItemDetail() {
         <>
           <AddToFolder item={folderItem} />
           {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
+          {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
           <Button asChild size="lg" variant="secondary">
             <a href={webUrl(session, item.Id)} target="_blank" rel="noreferrer">
               <ExternalLink /> In Jellyfin öffnen

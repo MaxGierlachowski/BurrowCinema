@@ -8,6 +8,7 @@ import { fromJellyfin } from '@shared/folders'
 import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
+import { useEpisodeRef } from '@shared/hooks/useEpisodeRef'
 import { useFolders } from '@shared/hooks/useFolders'
 import {
   backdropUrl,
@@ -280,6 +281,7 @@ function ItemDetail({ id }: { id: string }) {
   const { folders } = useFolders()
   const [sourceId, setSourceId] = useState<string>()
   const { data: item, isLoading, error, refetch } = useQuery({ queryKey: qk.item(id), queryFn: () => getItem(session, id) })
+  const episodeRef = useEpisodeRef(item)
 
   if (isLoading) return <DetailSkeleton />
   if (!item) {
@@ -366,6 +368,7 @@ function ItemDetail({ id }: { id: string }) {
           <FavoriteButton item={item} />
           {!isEpisode && <AddToFolder item={folderItem} variant="secondary" />}
           {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
+          {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
           {!!trailer && (
             <Button size="lg" variant="secondary" icon={Film} onPress={() => Linking.openURL(trailer)}>
               Trailer

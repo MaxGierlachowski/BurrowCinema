@@ -509,6 +509,7 @@ def up_next():
         check('e2: stopped before the next episode', wait_report(lambda r: reports(r, 'e2', ('stopped',)), 30), must=False)
         check('e3: starts through Up Next', wait_report(lambda r: reports(r, 'e3', ('playing',)), 25))
         close_player('e3')
+        episode_release()
     else:
         close_player('e2')
     to_tabs()
@@ -664,7 +665,7 @@ def pick_release(title):
     """Opens the release list of the open request sheet and picks the release with this title."""
     wait_for('Bereitstellung', 8)  # the button is enabled once the profiles are there
     time.sleep(1)
-    tap_text('Version wählen')
+    tap_text('Version wählen', last=True)  # the episode page has a button of that name behind the sheet
     if not check(f'release list shows {title}', wait_for(title, 15) or find_scrolling(title, 3) is not None, str(texts()[:20])):
         return False
     found = texts()
@@ -673,6 +674,20 @@ def pick_release(title):
     tap(find_scrolling(title, 3))
     time.sleep(0.5)
     return tap_text('Diese Version laden')
+
+
+def episode_release():
+    """The page of episode 3 offers its own interactive search; the picked release is grabbed in Sonarr."""
+    time.sleep(2)
+    button = find_scrolling('Version wählen', 3)
+    if not check('episode page offers Version wählen', button is not None, str(texts()[:20])):
+        return
+    tap(button)
+    if not check('episode sheet offers Folge neu suchen', wait_for('Folge neu suchen', 10), str(texts()[:20])):
+        return
+    if pick_release('Severance.E103.German.DL.1080p.BluRay.x264'):
+        grabbed = lambda r: 'Severance.E103-de' in r.get('sonarrGrabs', [])
+        check('Sonarr grabs the picked release of episode 3', wait_report(grabbed, 8), str(report().get('sonarrGrabs')))
 
 
 def dune_release():

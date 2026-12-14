@@ -6,6 +6,7 @@ import { toast } from 'sonner-native'
 import {
   ARR_LABEL,
   getRequestOptions,
+  getSonarrEpisodes,
   grabRelease,
   requestArr,
   requestSeason,
@@ -55,6 +56,8 @@ type Props = {
   inArr?: boolean
   /** Request only this season of a series. */
   season?: number
+  /** Request only this episode of a series, e.g. a better version of one that is there. */
+  episode?: { season: number; number: number }
   /** Own trigger instead of the button, e.g. a season card. */
   trigger?: (open: () => void) => ReactNode
 }
@@ -64,14 +67,14 @@ type Props = {
  * downloaded title that should be replaced in another quality). With a season only that season is requested.
  * Instead of letting Radarr/Sonarr pick, "Version wählen" lists every release found (interactive search).
  */
-export function RequestButton({ kind, id, title, inArr, season, trigger }: Props) {
+export function RequestButton({ kind, id, title, inArr, season, episode, trigger }: Props) {
   const label = ARR_LABEL[kind]
   const queryClient = useQueryClient()
   const refreshStatus = useRefreshArrStatus()
   const status = useArrStatus(kind, id)
   const change = status ? status.phase !== 'none' : !!inArr
   // A whole series can be requested in parts: some seasons or single episodes.
-  const series = kind === 'sonarr' && season === undefined
+  const series = kind === 'sonarr' && season === undefined && !episode
   const [open, setOpen] = useState(false)
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
@@ -90,9 +93,30 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
   const folderPath = folder ?? (folders.find((f) => f.path === last.rootFolderPath) ?? folders[0])?.path ?? ''
   const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath, download: download ?? !!last.download }
   const parts = useSeriesRequest(id, title, open && series, profileId && folderPath ? chosen : undefined)
-  const ready = !!profileId && (change || !!folderPath) && (!series || parts.ready)
-  const what = series ? parts.what : season === undefined ? title : `Staffel ${season} von ${title}`
-  const scope: SeriesScope | undefined = series ? parts.scope : season === undefined ? undefined : { kind: 'seasons', seasons: [season] }
+  // A single episode needs its Sonarr id, from the episodes of the series.
+  const episodes = useQuery({
+    queryKey: ['sonarr-episodes', id],
+    queryFn: () => getSonarrEpisodes(id, chosen),
+    enabled: open && !!episode && !!profileId,
+    staleTime: 60_000,
+  })
+  const episodeId = episodes.data?.find((e) => e.seasonNumber === episode?.season && e.episodeNumber === episode.number)?.id
+  const ready = !!profileId && (change || !!folderPath) && (!series || parts.ready) && (!episode || !!episodeId)
+  const episodeName = episode && `Folge ${episode.number} von Staffel ${episode.season}`
+  const what = series
+    ? parts.what
+    : episodeName
+      ? `${episodeName} von ${title}`
+      : season === undefined
+        ? title
+        : `Staffel ${season} von ${title}`
+  const scope: SeriesScope | undefined = series
+    ? parts.scope
+    : episodeId
+      ? { kind: 'episodes', episodeIds: [episodeId] }
+      : season === undefined
+        ? undefined
+        : { kind: 'seasons', seasons: [season] }
   const releases = useReleaseSearch(kind, id, scope, ready ? chosen : undefined, open && picking)
 
   const close = () => {
@@ -106,7 +130,7 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
     mutationFn: (release?: ArrRelease) => {
       updateSettings({ lastRequest: { ...getSettings().lastRequest, [kind]: chosen } }).catch(() => undefined)
       if (release) return grabRelease(kind, id, release, chosen)
-      if (series) return requestSeries(id, parts.scope, chosen)
+      if (series || episode) return requestSeries(id, scope!, chosen)
       return season === undefined ? requestArr(kind, id, chosen) : requestSeason(id, season, chosen)
     },
     onSuccess: (_, release) => {
@@ -133,27 +157,35 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
 
   const sheetTitle = picking
     ? 'Version wählen'
-    : season !== undefined
-      ? `Staffel ${season} anfragen`
-      : series
-        ? 'Serie anfragen'
-        : change
-          ? 'Qualitätsprofil ändern'
-          : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
+    : episode
+      ? 'Folge anfragen'
+      : season !== undefined
+        ? `Staffel ${season} anfragen`
+        : series
+          ? 'Serie anfragen'
+          : change
+            ? 'Qualitätsprofil ändern'
+            : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
   const description = picking
     ? `${what} mit ${profileName}, ${chosen.download ? 'Download' : 'On Demand'}. Gelb markierte Versionen würde ${label} selbst nicht nehmen, laden kannst du sie trotzdem.`
-    : season !== undefined
-      ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
-      : series
-        ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
-        : change
-          ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
-          : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
+    : episode
+      ? `${label} sucht ${what} neu, oder du wählst unten eine Version selbst. Das Profil gilt für die ganze Serie.`
+      : season !== undefined
+        ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
+        : series
+          ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
+          : change
+            ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
+            : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
 
   return (
     <>
       {trigger ? (
         trigger(() => setOpen(true))
+      ) : episode ? (
+        <Button size="lg" variant="secondary" icon={ListFilter} onPress={() => setOpen(true)}>
+          Version wählen
+        </Button>
       ) : change && !series ? (
         <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOpen(true)}>
           Profil ändern
@@ -196,7 +228,13 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
                 disabled={!ready}
                 onPress={() => request.mutate(undefined)}
               >
-                {season !== undefined ? 'Staffel anfragen' : change && !series ? 'Profil ändern und suchen' : 'Jetzt anfragen'}
+                {episode
+                  ? 'Folge neu suchen'
+                  : season !== undefined
+                    ? 'Staffel anfragen'
+                    : change && !series
+                      ? 'Profil ändern und suchen'
+                      : 'Jetzt anfragen'}
               </Button>
               <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
                 Version wählen
@@ -207,6 +245,8 @@ export function RequestButton({ kind, id, title, inArr, season, trigger }: Props
       >
         {picking ? (
           <ReleaseList search={releases} service={label} />
+        ) : episodes.isError ? (
+          <Text className="text-sm text-destructive">{episodes.error.message}</Text>
         ) : (
           <View className="gap-5">
             {series && <SeriesParts parts={parts} />}
