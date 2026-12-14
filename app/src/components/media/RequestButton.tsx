@@ -186,8 +186,8 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
       {trigger ? (
         trigger(() => setOpen(true))
       ) : episode ? (
-        <Button size="lg" variant="secondary" icon={ListFilter} onPress={() => setOpen(true)}>
-          Version wählen
+        <Button size="lg" variant="secondary" icon={releasePicking ? ListFilter : Download} onPress={() => setOpen(true)}>
+          {releasePicking ? 'Version wählen' : 'Folge neu suchen'}
         </Button>
       ) : change && !series ? (
         <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOpen(true)}>
