@@ -677,7 +677,7 @@ def pick_release(title):
 
 
 def episode_release():
-    """The page of episode 3 offers its own interactive search; the picked release is grabbed in Sonarr."""
+    """The page of episode 2 (the player returns there) offers its own interactive search; the picked release is grabbed in Sonarr."""
     time.sleep(2)
     button = find_scrolling('Version wählen', 3)
     if not check('episode page offers Version wählen', button is not None, str(texts()[:20])):
@@ -685,9 +685,9 @@ def episode_release():
     tap(button)
     if not check('episode sheet offers Folge neu suchen', wait_for('Folge neu suchen', 10), str(texts()[:20])):
         return
-    if pick_release('Severance.E103.German.DL.1080p.BluRay.x264'):
-        grabbed = lambda r: 'Severance.E103-de' in r.get('sonarrGrabs', [])
-        check('Sonarr grabs the picked release of episode 3', wait_report(grabbed, 8), str(report().get('sonarrGrabs')))
+    if pick_release('Severance.E102.German.DL.1080p.BluRay.x264'):
+        grabbed = lambda r: 'Severance.E102-de' in r.get('sonarrGrabs', [])
+        check('Sonarr grabs the picked release of episode 2', wait_report(grabbed, 8), str(report().get('sonarrGrabs')))
 
 
 def dune_release():
