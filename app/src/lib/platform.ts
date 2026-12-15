@@ -11,7 +11,7 @@ configurePlatform({
     setItem: (key, value) => Storage.setItemSync(key, value),
     removeItem: (key) => void Storage.removeItemSync(key),
   },
-  deviceName: isTV ? 'BurrowCinema Android TV' : `BurrowCinema ${Platform.OS === 'ios' ? 'iOS' : 'Android'}`,
+  deviceName: `BurrowCinema ${isTV ? (Platform.OS === 'ios' ? 'Apple TV' : 'Android TV') : Platform.OS === 'ios' ? 'iOS' : 'Android'}`,
   notify: { success: (m) => toast.success(m), error: (m) => toast.error(m), warning: (m) => toast.warning(m) },
   // Native apps may talk to http servers in the home network.
   blocksInsecureRequests: false,

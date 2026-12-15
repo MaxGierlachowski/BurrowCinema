@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { router } from 'expo-router'
-import * as ScreenOrientation from 'expo-screen-orientation'
 import { Activity, AudioLines, Gauge, ListOrdered, Ratio, SlidersHorizontal, Subtitles, X } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, AppState, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native'
@@ -33,6 +32,7 @@ import { useProgressReporter } from '@/lib/player/useProgressReporter'
 import { useSegments } from '@/lib/player/useSegments'
 import { noteInteraction, useUpNext } from '@/lib/player/useUpNext'
 import { setHandoff } from '@/lib/cast'
+import { lockLandscape, lockPortrait } from '@/lib/orientation'
 import { qk } from '@/lib/queryKeys'
 import { playHref, type PlayParams } from '@/lib/routes'
 import { isTV, useBackHandler } from '@/lib/tv'
@@ -69,10 +69,10 @@ function useLandscape() {
   useEffect(() => {
     if (isTV) return
     landscapeUsers++
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(ignore)
+    lockLandscape()
     return () => {
       landscapeUsers--
-      if (!landscapeUsers) ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(ignore)
+      if (!landscapeUsers) lockPortrait()
     }
   }, [])
 }

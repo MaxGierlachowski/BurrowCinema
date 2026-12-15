@@ -1,4 +1,3 @@
-import * as Notifications from 'expo-notifications'
 import { Bug, CircleCheck, KeyRound, LogOut } from 'lucide-react-native'
 import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
@@ -21,8 +20,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
-import { sendDiagnostics } from '@/lib/diagnostics'
+import { diagnosticsAvailable, sendDiagnostics } from '@/lib/diagnostics'
 import { features } from '@/lib/features'
+import { cancelAllReminders } from '@/lib/notifications'
 import { isTV, tvPageScrollProps } from '@/lib/tv'
 
 function ConnectedTitle({ children, connected }: { children: string; connected: boolean }) {
@@ -115,8 +115,7 @@ function JellyfinCard() {
         text: 'Abmelden',
         style: 'destructive',
         onPress: () => {
-          // Reminders belong to this user; the next person on this device should not get them.
-          Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined)
+          cancelAllReminders()
           signOut()
         },
       },
@@ -164,7 +163,7 @@ export default function Settings() {
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
               {selfUpdates && <UpdateCard />}
-              <DiagnosticsCard />
+              {diagnosticsAvailable && <DiagnosticsCard />}
               <Text className="px-1 text-xs text-muted-foreground">
                 API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.
               </Text>

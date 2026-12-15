@@ -1,5 +1,8 @@
 import { registerRootComponent } from 'expo'
-import { Pressable, ScrollView, Share, Text, View } from 'react-native'
+import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native'
+
+/** tvOS has no share sheet. */
+const canShare = !(Platform.OS === 'ios' && Platform.isTV)
 
 const colors = { background: '#110d0a', card: '#1b1612', text: '#f6f1e9', muted: '#a9a094', primary: '#f3bd5c', primaryText: '#271a09' }
 
@@ -16,12 +19,14 @@ function CrashReport({ text }: { text: string }) {
           {text}
         </Text>
       </ScrollView>
-      <Pressable
-        onPress={() => Share.share({ message: text })}
-        style={{ backgroundColor: colors.primary, borderRadius: 12, height: 48, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: '600' }}>Bericht teilen</Text>
-      </Pressable>
+      {canShare && (
+        <Pressable
+          onPress={() => Share.share({ message: text })}
+          style={{ backgroundColor: colors.primary, borderRadius: 12, height: 48, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: '600' }}>Bericht teilen</Text>
+        </Pressable>
+      )}
     </View>
   )
 }

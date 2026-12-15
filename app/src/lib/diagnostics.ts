@@ -4,6 +4,9 @@ import { api } from '@shared/draws'
 import type { Session } from '@shared/jellyfin'
 import { currentRelease } from '@/lib/appUpdate'
 
+/** The log file only exists on Android (plugins/withCrashLog.js), so the card is hidden elsewhere. */
+export const diagnosticsAvailable = Platform.OS === 'android'
+
 /** Written natively at every start (plugins/withCrashLog.js): the Android log up to and including the last run. */
 const logFile = () => new File(Paths.document, 'previous-log.txt')
 

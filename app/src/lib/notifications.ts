@@ -1,9 +1,10 @@
-import * as Notifications from 'expo-notifications'
+import type * as ExpoNotifications from 'expo-notifications'
 import { router, type Href } from 'expo-router'
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import type { DrawSummary } from '@shared/draws'
 import { load, save } from '@shared/storage'
+import { isTV } from '@/lib/tv'
 
 const CHANNEL = 'draws'
 const ASKED_KEY = 'bc.notifications.asked'
@@ -11,27 +12,40 @@ const seenKey = (userId: string) => `bc.draws.seen.${userId}`
 const startId = (id: string) => `draw-start-${id}`
 const endId = (id: string) => `draw-end-${id}`
 
-// Also show notifications while the app is open.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
-})
+let loaded: Promise<typeof ExpoNotifications> | undefined
+
+/**
+ * Loaded on first use, only on phones: Apple TV has no expo-notifications native module and loading it there
+ * would crash the app. TVs never use notifications (see useDrawNotifications in the root layout).
+ */
+function notifications() {
+  loaded ??= import('expo-notifications').then((module) => {
+    // Also show notifications while the app is open.
+    module.setNotificationHandler({
+      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    })
+    return module
+  })
+  return loaded
+}
 
 /** Android 13+ only shows the permission prompt once a channel exists. */
 export async function ensureChannel() {
   if (Platform.OS !== 'android') return
-  await Notifications.setNotificationChannelAsync(CHANNEL, {
+  const { setNotificationChannelAsync, AndroidImportance } = await notifications()
+  await setNotificationChannelAsync(CHANNEL, {
     name: 'Auslosungen',
     description: 'Einladungen, Start und Ende von Auslosungen',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
   })
 }
 
-export const getPermission = () => Notifications.getPermissionsAsync()
+export const getPermission = async () => (await notifications()).getPermissionsAsync()
 
 export async function requestPermission() {
   await ensureChannel()
   save(ASKED_KEY, true)
-  return Notifications.requestPermissionsAsync()
+  return (await notifications()).requestPermissionsAsync()
 }
 
 /** Asks once, the first time the Auslosung tab is opened. Returns whether notifications are allowed. */
@@ -45,10 +59,11 @@ export async function askOnce() {
 const urlData = (id: string) => ({ url: `/draws/${id}` })
 
 async function scheduleAt(identifier: string, date: number, title: string, body: string, id: string) {
-  await Notifications.scheduleNotificationAsync({
+  const { scheduleNotificationAsync, SchedulableTriggerInputTypes } = await notifications()
+  await scheduleNotificationAsync({
     identifier,
     content: { title, body, data: urlData(id) },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
+    trigger: { type: SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL },
   })
 }
 
@@ -70,11 +85,12 @@ export async function scheduleDrawReminders(draws: DrawSummary[]) {
       await scheduleAt(endId(draw.id), draw.endsAt, draw.title, 'Auslosung beendet: Ergebnis ansehen', draw.id)
     }
   }
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync()
+  const { getAllScheduledNotificationsAsync, cancelScheduledNotificationAsync } = await notifications()
+  const scheduled = await getAllScheduledNotificationsAsync()
   await Promise.all(
     scheduled
       .filter((n) => /^draw-(start|end)-/.test(n.identifier) && !wanted.has(n.identifier))
-      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+      .map((n) => cancelScheduledNotificationAsync(n.identifier)),
   )
 }
 
@@ -87,11 +103,18 @@ export function takeNewInvitations(userId: string, draws: DrawSummary[]) {
 }
 
 export async function notifyInvitation(draw: DrawSummary) {
-  await Notifications.scheduleNotificationAsync({
+  const { scheduleNotificationAsync } = await notifications()
+  await scheduleNotificationAsync({
     identifier: `draw-invite-${draw.id}`,
     content: { title: `Neue Auslosung von ${draw.owner.name}: ${draw.title}`, body: 'Jetzt swipen und mitentscheiden', data: urlData(draw.id) },
     trigger: { channelId: CHANNEL },
   })
+}
+
+/** On sign out: reminders belong to this user, the next person on this device should not get them. TVs have none. */
+export async function cancelAllReminders() {
+  if (isTV) return
+  await (await notifications()).cancelAllScheduledNotificationsAsync().catch(() => undefined)
 }
 
 /** Called whenever the app fetched the draw list: the user sees the list, so nothing in it is a new invitation. */
@@ -104,14 +127,22 @@ export function onDrawsFetched(userId: string, draws: DrawSummary[]) {
 export function useNotificationTaps(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return
-    const open = (response: Notifications.NotificationResponse | null) => {
-      const url = response?.notification.request.content.data?.url
-      if (typeof url !== 'string') return
-      Notifications.clearLastNotificationResponse()
-      router.push(url as Href)
+    let subscription: ExpoNotifications.EventSubscription | undefined
+    let active = true
+    notifications().then((module) => {
+      if (!active) return
+      const open = (response: ExpoNotifications.NotificationResponse | null) => {
+        const url = response?.notification.request.content.data?.url
+        if (typeof url !== 'string') return
+        module.clearLastNotificationResponse()
+        router.push(url as Href)
+      }
+      open(module.getLastNotificationResponse())
+      subscription = module.addNotificationResponseReceivedListener(open)
+    })
+    return () => {
+      active = false
+      subscription?.remove()
     }
-    open(Notifications.getLastNotificationResponse())
-    const subscription = Notifications.addNotificationResponseReceivedListener(open)
-    return () => subscription.remove()
   }, [enabled])
 }

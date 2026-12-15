@@ -30,7 +30,10 @@ import { withUniwind } from 'uniwind'
 import { colors } from '@shared/theme'
 import { cn } from '@/lib/utils'
 
-/** One APK for phone and TV: decided at runtime from the Android UI mode (also true on Fire TV). */
+/**
+ * Android: one APK for phone and TV, decided at runtime from the UI mode (also true on Fire TV).
+ * Apple: the build is Apple TV only (config-tv `isTV`), so this is always true there.
+ */
 export const isTV = Platform.isTV
 
 /** TV layout and focus tokens (dp on the 960 × 540 canvas), see docs/tv-design.md. */
