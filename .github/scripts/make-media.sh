@@ -16,6 +16,8 @@ for id in m0 m1 m2 m3 m4 m5 s0 s0-1 e1 e2 e3; do
   [ -s "img/$id-Primary.jpg" ] || ff -f lavfi -i "gradients=s=$primary:n=3:seed=$seed:speed=0" -frames:v 1 -q:v 4 "img/$id-Primary.jpg"
   [ -s "img/$id-Backdrop.jpg" ] || ff -f lavfi -i "gradients=s=1280x720:n=4:seed=$((seed + 100)):speed=0" -frames:v 1 -q:v 4 "img/$id-Backdrop.jpg"
 done
+# A title logo with transparency, larger than shown, like the ones Jellyfin serves for real series.
+[ -s img/s0-Logo.png ] || ff -f lavfi -i "color=c=black@0:s=800x240,format=rgba,drawbox=x=20:y=60:w=760:h=120:color=0xF5E6C8@1:t=fill" -frames:v 1 img/s0-Logo.png
 
 [ -s test.mp4 ] && [ -s hls/index.m3u8 ] && exit 0
 

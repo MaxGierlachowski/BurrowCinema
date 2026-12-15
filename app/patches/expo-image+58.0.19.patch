@@ -1,0 +1,19 @@
+diff --git a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
+--- a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
++++ b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
+@@ -485,6 +485,15 @@
+       .customize(blurRadius) {
+         transform(SoftwareBlurTransformation(min(it, 25), 4))
+       }
++      // BurrowCinema patch: no hardware bitmaps on TVs. Scaled down, Android copies them on the GPU, and that copy
++      // crashes the Mali driver of Sony Bravia TVs (Android 10) in glCopyTexSubImage2D.
++      .customize(`when` = isTelevision) {
++        disallowHardwareConfig()
++      }
++  }
++
++  private val isTelevision by lazy {
++    context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+   }
+ 
+   fun onViewDestroys() {

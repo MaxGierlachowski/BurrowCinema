@@ -131,6 +131,19 @@ def christmas():
     check('no sleigh while animations are off', not flying, must=False)
 
 
+def series_detail():
+    """Severance with its logo, the Sonarr season and Dateien: opening a series must not end the app (crash in 036)."""
+    step('series detail')
+    if not sidebar('Serien'):
+        return
+    key('KEYCODE_DPAD_CENTER')
+    check('series detail shows Staffel 2 from Sonarr', wait_for('Staffel 2', 20))
+    check('series detail shows Dateien', bool(find('Dateien')))
+    time.sleep(5)  # artwork and the deferred rows are drawn by now
+    check('app alive on the series detail', alive() and in_front())
+    key('KEYCODE_BACK', pause=3)
+
+
 def resume_arrival():
     step('Arrival')
     if not check('focus Arrival', scan_for('Arrival'), str(focused())):
@@ -315,6 +328,7 @@ if __name__ == '__main__':
         christmas()
         if resume_arrival():
             back_home()
+        series_detail()
         tour()
         performance()
         crash_report('android.intent.category.LEANBACK_LAUNCHER')

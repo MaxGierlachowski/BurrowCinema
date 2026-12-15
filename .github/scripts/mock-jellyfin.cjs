@@ -21,7 +21,7 @@ movies[0].ProviderIds = { Tmdb: '438631' }
 movies[0].Trickplay = { 'ms-m0': { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 6, Interval: 10000 } } }
 movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }]
 
-const series = { Id: 's0', Name: 'Severance', Type: 'Series', ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
+const series = { Id: 's0', Name: 'Severance', Type: 'Series', ImageTags: { Primary: 'p', Logo: 'l' }, ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
 const season = { Id: 's0-1', Name: 'Staffel 1', Type: 'Season', IndexNumber: 1, SeriesId: 's0', SeriesName: 'Severance', ChildCount: 3 }
 const episodes = ['Gute Nachrichten', 'Halbe Loop', 'Im Takt'].map((Name, i) => ({
   Id: `e${i + 1}`, Name, Type: 'Episode', MediaType: 'Video', IndexNumber: i + 1, ParentIndexNumber: 1, Overview: `Folge ${i + 1} der Testserie`,
@@ -468,6 +468,9 @@ function handle(req, res, body) {
   if (/^\/Videos\/[^/]+\/[^/]+\/Subtitles\/\d+\/\d+\/Stream\.\w+$/.test(p)) {
     report.subtitleRequests.push(p)
     return sendFile(req, res, path.join(MEDIA, 'test.srt'), 'application/x-subrip')
+  }
+  if ((match = /^\/Items\/([^/]+)\/Images\/Logo(?:\/\d+)?$/.exec(p))) {
+    return sendFile(req, res, path.join(MEDIA, 'img', `${match[1]}-Logo.png`), 'image/png')
   }
   if ((match = /^\/Items\/([^/]+)\/Images\/(Primary|Backdrop|Thumb)(?:\/\d+)?$/.exec(p))) {
     return sendFile(req, res, path.join(MEDIA, 'img', `${match[1]}-${match[2] === 'Thumb' ? 'Backdrop' : match[2]}.jpg`), 'image/jpeg')
