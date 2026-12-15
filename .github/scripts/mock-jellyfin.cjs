@@ -75,7 +75,7 @@ const severance = {
 }
 
 const severanceEpisodes = [
-  ...[1, 2, 3].map((n) => ({ id: 100 + n, seriesId: 1, seasonNumber: 1, episodeNumber: n, title: `Folge ${n}`, hasFile: true, monitored: true })),
+  ...[1, 2, 3].map((n) => ({ id: 100 + n, seriesId: 1, seasonNumber: 1, episodeNumber: n, title: `Folge ${n}`, hasFile: true, monitored: true, episodeFileId: 1000 + n })),
   ...Array.from({ length: 10 }, (_, i) => ({ id: 201 + i, seriesId: 1, seasonNumber: 2, episodeNumber: i + 1, title: `Neue Folge ${i + 1}`, hasFile: false, monitored: false })),
 ]
 
@@ -97,6 +97,17 @@ function releases(name) {
   ]
 }
 
+/** Files on disk: Dune's movie file and one file per episode of Severance season 1. */
+const file = (id, relativePath, extra) => ({ id, relativePath, size: 8 * GB, quality: { quality: { name: 'Bluray-1080p' } }, languages: [{ name: 'German' }], ...extra })
+const duneFile = file(80, 'Dune (2010) Bluray-1080p.mkv')
+const severanceFiles = [1, 2, 3].map((n) => file(1000 + n, `Season 01/Severance S01E0${n} Bluray-1080p.mkv`, { seasonNumber: 1 }))
+
+function files(res, api, q, m, list, deleted) {
+  if (m !== 'DELETE') return json(res, list)
+  deleted.push(Number(api.split('/').pop()))
+  return json(res, {})
+}
+
 function release(res, q, m, body, grabs, name) {
   if (m !== 'POST') return json(res, releases(name))
   grabs.push(JSON.parse(body).guid)
@@ -106,6 +117,7 @@ function release(res, q, m, body, grabs, name) {
 function sonarr(res, p, q, m, body) {
   const api = p.replace(/^\/sonarr\/api\/v3/, '')
   if (api === '/tag') return tags(sonarrTags, res, m, body)
+  if (api.startsWith('/episodefile')) return files(res, api, q, m, q.seriesid === '1' ? severanceFiles : [], report.sonarrDeleted)
   if (api === '/release') return release(res, q, m, body, report.sonarrGrabs, q.episodeid ? `Severance.E${q.episodeid}` : `Severance.S0${q.seasonnumber}`)
   if (api === '/system/status') return json(res, { version: '4.0.0' })
   if (api === '/qualityprofile') return json(res, qualityProfiles)
@@ -151,6 +163,7 @@ function radarr(res, p, q, m, body) {
   report.radarrRequests.push(p)
   const api = p.replace(/^\/radarr\/api\/v3/, '')
   if (api === '/tag') return tags(radarrTags, res, m, body)
+  if (api.startsWith('/moviefile')) return files(res, api, q, m, q.movieid === '8' ? [duneFile] : [], report.radarrDeleted)
   if (api === '/release') return release(res, q, m, body, report.radarrGrabs, q.movieid === '8' ? 'Dune.2010' : 'Interstellar.2014')
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/movies' }])
@@ -194,7 +207,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
 }
 

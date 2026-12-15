@@ -10,6 +10,7 @@ import { Poster } from '@/components/PosterCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { RatingCard, SeasonRating } from '@/components/Rating'
+import { FilesButton } from '@/components/FilesButton'
 import { RequestButton } from '@/components/RequestButton'
 import { getArrSettings, type ArrKind } from '@shared/arr'
 import { useEpisodeRef } from '@shared/hooks/useEpisodeRef'
@@ -148,6 +149,8 @@ export default function ItemDetail() {
           <AddToFolder item={folderItem} />
           {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
           {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
+          {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}
+          {episodeRef && <FilesButton kind="sonarr" id={episodeRef.tvdbId} title={item.Name} episode={episodeRef.episode} />}
           <Button asChild size="lg" variant="secondary">
             <a href={webUrl(session, item.Id)} target="_blank" rel="noreferrer">
               <ExternalLink /> In Jellyfin öffnen

@@ -37,6 +37,7 @@ import { FavoriteButton } from '@/components/media/FavoriteButton'
 import { episodeCode, PersonCard, Thumb } from '@/components/media/MediaCard'
 import { PlayActions } from '@/components/media/PlayActions'
 import { RatingCard, StarsBadge } from '@/components/media/Rating'
+import { FilesButton } from '@/components/media/FilesButton'
 import { RequestButton } from '@/components/media/RequestButton'
 import { VersionPicker } from '@/components/media/VersionPicker'
 import { WatchedButton } from '@/components/media/WatchedButton'
@@ -369,6 +370,8 @@ function ItemDetail({ id }: { id: string }) {
           {!isEpisode && <AddToFolder item={folderItem} variant="secondary" />}
           {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
           {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
+          {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}
+          {episodeRef && <FilesButton kind="sonarr" id={episodeRef.tvdbId} title={item.Name} episode={episodeRef.episode} />}
           {!!trailer && (
             <Button size="lg" variant="secondary" icon={Film} onPress={() => Linking.openURL(trailer)}>
               Trailer

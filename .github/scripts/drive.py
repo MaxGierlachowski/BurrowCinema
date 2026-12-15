@@ -602,6 +602,7 @@ def library_requests():
             scroll_top()
             check('Dune shows Release gefunden after the search', wait_for('Release gefunden', 15), str(texts()[:20]))
             dune_release()
+            delete_file('Dune (2010) Bluray-1080p.mkv', 'radarrDeleted', 80)
     to_tabs()
 
     tap_text('Suche', last=True)
@@ -691,6 +692,27 @@ def pick_release(title, newest=None):
     return tap_text('Diese Version laden')
 
 
+def delete_file(name, key, file_id):
+    """Dateien on the open detail page: the file is listed, chosen and deleted after the confirmation."""
+    scroll_top()
+    button = find_scrolling('Dateien', 3)
+    if not check('detail offers Dateien', button is not None, str(texts()[:20])):
+        return
+    tap(button)
+    if not check(f'files sheet lists {name}', wait_for(name, 10), str(texts()[:20])):
+        return key_back()
+    tap_text(name)
+    time.sleep(0.5)
+    tap_text('1 löschen')
+    time.sleep(0.5)
+    if check('delete asks for confirmation', tap_text('Wirklich 1 Datei löschen?')):
+        check(f'{key} gets file {file_id}', wait_report(lambda r: file_id in r.get(key, []), 8), str(report().get(key)))
+
+
+def key_back():
+    key('KEYCODE_BACK', pause=2)
+
+
 def episode_release():
     """The page of episode 2 (the player returns there) offers its own interactive search; the picked release is grabbed in Sonarr."""
     time.sleep(2)
@@ -703,6 +725,7 @@ def episode_release():
     if pick_release('Severance.E102.German.DL.1080p.BluRay.x264'):
         grabbed = lambda r: 'Severance.E102-de' in r.get('sonarrGrabs', [])
         check('Sonarr grabs the picked release of episode 2', wait_report(grabbed, 8), str(report().get('sonarrGrabs')))
+    delete_file('Season 01/Severance S01E02 Bluray-1080p.mkv', 'sonarrDeleted', 1002)
 
 
 def dune_release():

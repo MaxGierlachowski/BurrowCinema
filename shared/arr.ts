@@ -390,7 +390,7 @@ const LANGUAGES: Record<string, string> = {
 }
 
 /** The languages of a release, in German. */
-export const releaseLanguages = (release: ArrRelease) => release.languages?.map((l) => LANGUAGES[l.name] ?? l.name) ?? []
+export const releaseLanguages = (release: Pick<ArrRelease, 'languages'>) => release.languages?.map((l) => LANGUAGES[l.name] ?? l.name) ?? []
 
 function formatAge(hours?: number) {
   if (hours === undefined) return undefined
@@ -424,4 +424,69 @@ export function describeRelease(release: ArrRelease) {
     /** Why Radarr/Sonarr would not pick it themselves; it can still be downloaded. */
     problem: release.rejected ? release.rejections?.join(', ') : undefined,
   }
+}
+
+/** A file Radarr/Sonarr keep for a movie or for episodes of a series. */
+export type ArrFile = {
+  id: number
+  name: string
+  /** Size, quality and languages, for the list. */
+  details: string
+  /** Sonarr only: the season and the episodes in the file. */
+  season?: number
+  episodes?: string
+}
+
+type RawFile = {
+  id: number
+  relativePath?: string
+  path?: string
+  size?: number
+  seasonNumber?: number
+  quality?: { quality?: { name?: string } }
+  languages?: { name: string }[]
+}
+
+const fileDetails = (f: RawFile) =>
+  [formatSize(f.size), f.quality?.quality?.name, releaseLanguages(f).join(', ')].filter(Boolean).join(' · ')
+
+/**
+ * The files of a movie, or of a series. Of a series only one season or one episode can be asked for.
+ * Titles that are not in Radarr/Sonarr have none.
+ */
+export async function getArrFiles(kind: ArrKind, externalId: string, only: { season?: number; episode?: number } = {}) {
+  const config = requireConfig(kind)
+  const { id } = await lookup(config, kind, externalId)
+  if (!id) return []
+  if (kind === 'radarr') {
+    const files = await arrFetch<RawFile[]>(config, `/moviefile?movieId=${id}`)
+    return files.map((f): ArrFile => ({ id: f.id, name: f.relativePath ?? f.path ?? 'Datei', details: fileDetails(f) }))
+  }
+  const [files, episodes] = await Promise.all([
+    arrFetch<RawFile[]>(config, `/episodefile?seriesId=${id}`),
+    arrFetch<(SonarrEpisode & { episodeFileId?: number })[]>(config, `/episode?seriesId=${id}`),
+  ])
+  const inFile = (fileId: number) => episodes.filter((e) => e.episodeFileId === fileId)
+  return files
+    .map((f): ArrFile & { numbers: number[] } => ({
+      id: f.id,
+      name: f.relativePath ?? f.path ?? 'Datei',
+      details: fileDetails(f),
+      season: f.seasonNumber,
+      numbers: inFile(f.id).map((e) => e.episodeNumber),
+      episodes: inFile(f.id)
+        .map((e) => `F${e.episodeNumber}`)
+        .join(', '),
+    }))
+    .filter(
+      (f) => (only.season === undefined || f.season === only.season) && (only.episode === undefined || f.numbers.includes(only.episode)),
+    )
+    .sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.numbers[0] ?? 0) - (b.numbers[0] ?? 0))
+}
+
+/** Deletes files from disk through Radarr/Sonarr; Jellyfin drops the title with its next library scan. */
+export async function deleteArrFiles(kind: ArrKind, fileIds: number[]) {
+  const config = requireConfig(kind)
+  const path = kind === 'radarr' ? '/moviefile' : '/episodefile'
+  await Promise.all(fileIds.map((id) => arrFetch(config, `${path}/${id}`, { method: 'DELETE' })))
 }
