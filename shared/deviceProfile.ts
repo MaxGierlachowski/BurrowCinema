@@ -1,7 +1,26 @@
-/** What the device can decode itself. The app probes this (see app/src/lib/deviceCaps.ts); shared code only reads it. */
-export type DeviceCaps = { isTV: boolean; hevc: boolean; av1: boolean; ac3: boolean; maxAudioChannels: number; sidecarSubtitles: boolean }
+/** Media3 (ExoPlayer) on Android, AVPlayer on Apple; they differ in containers, HLS segments and subtitles. */
+export type Player = 'media3' | 'avplayer'
 
-export const DEFAULT_CAPS: DeviceCaps = { isTV: false, hevc: true, av1: false, ac3: false, maxAudioChannels: 2, sidecarSubtitles: true }
+/** What the device can decode itself. The app probes this (see app/src/lib/deviceCaps.ts); shared code only reads it. */
+export type DeviceCaps = {
+  player: Player
+  isTV: boolean
+  hevc: boolean
+  av1: boolean
+  ac3: boolean
+  maxAudioChannels: number
+  sidecarSubtitles: boolean
+}
+
+export const DEFAULT_CAPS: DeviceCaps = {
+  player: 'media3',
+  isTV: false,
+  hevc: true,
+  av1: false,
+  ac3: false,
+  maxAudioChannels: 2,
+  sidecarSubtitles: true,
+}
 
 export type DeviceProfile = Record<string, unknown>
 
@@ -56,11 +75,71 @@ export function buildCastProfile(maxBitrate: number): DeviceProfile {
   }
 }
 
+/**
+ * Profile for AVPlayer (Apple TV), after Jellyfin's own Swiftfin client: only MP4 and MOV play directly, everything
+ * else (MKV) is remuxed to HLS with fMP4 segments, which Apple requires for HEVC. HEVC needs the hvc1 or dvh1 tag;
+ * the server re-tags it when it remuxes. Text subtitles follow `sidecarSubtitles` like on Android.
+ */
+function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number, subtitles: Record<string, string>[]): DeviceProfile {
+  const video = list(caps.av1 && 'av1', caps.hevc && 'hevc', 'h264')
+  const dolby = caps.ac3 && 'ac3,eac3'
+  return {
+    Name: 'BurrowCinema AVPlayer',
+    MaxStaticBitrate: maxBitrate,
+    MaxStreamingBitrate: maxBitrate,
+    DirectPlayProfiles: [
+      { Type: 'Video', Container: 'mp4,m4v', VideoCodec: video, AudioCodec: list('aac', dolby, 'alac,flac,mp3') },
+      {
+        Type: 'Video',
+        Container: 'mov',
+        VideoCodec: list(caps.hevc && 'hevc', 'h264'),
+        AudioCodec: list('aac', dolby, 'alac,mp3,pcm_s16le,pcm_s24le'),
+      },
+    ],
+    TranscodingProfiles: [
+      {
+        Type: 'Video',
+        Context: 'Streaming',
+        Protocol: 'hls',
+        Container: 'mp4',
+        VideoCodec: video,
+        AudioCodec: list('aac', dolby, 'alac,flac'),
+        MaxAudioChannels: String(caps.maxAudioChannels),
+        MinSegments: 2,
+        BreakOnNonKeyFrames: true,
+      },
+    ],
+    CodecProfiles: [
+      {
+        Type: 'Video',
+        Codec: 'h264',
+        Conditions: [
+          { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '8', IsRequired: false },
+          { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
+        ],
+      },
+      {
+        Type: 'Video',
+        Codec: 'hevc',
+        Conditions: [
+          { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
+          { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
+          { Condition: 'EqualsAny', Property: 'VideoCodecTag', Value: 'hvc1|dvh1', IsRequired: true },
+          { Condition: 'LessThanEqual', Property: 'VideoFramerate', Value: '60', IsRequired: true },
+        ],
+      },
+    ],
+    SubtitleProfiles: subtitles,
+  }
+}
+
 export function buildDeviceProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfile {
   const dolby = caps.ac3 && 'ac3,eac3'
   const subtitles = caps.sidecarSubtitles
     ? TEXT_SUBTITLES.map((Format) => ({ Format, Method: 'External' }))
     : [...TEXT_SUBTITLES, ...OTHER_TEXT_SUBTITLES].map((Format) => ({ Format, Method: 'Encode' }))
+  const subtitleProfiles = [...subtitles, ...IMAGE_SUBTITLES.map((Format) => ({ Format, Method: 'Encode' }))]
+  if (caps.player === 'avplayer') return buildAvPlayerProfile(caps, maxBitrate, subtitleProfiles)
 
   return {
     Name: 'BurrowCinema Media3',
@@ -99,6 +178,6 @@ export function buildDeviceProfile(caps: DeviceCaps, maxBitrate: number): Device
         Conditions: [{ Condition: 'NotEquals', Property: 'VideoRangeType', Value: 'DOVI', IsRequired: true }],
       },
     ],
-    SubtitleProfiles: [...subtitles, ...IMAGE_SUBTITLES.map((Format) => ({ Format, Method: 'Encode' }))],
+    SubtitleProfiles: subtitleProfiles,
   }
 }

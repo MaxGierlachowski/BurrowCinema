@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DeviceCaps } from '@shared/deviceProfile'
+import type { DeviceCaps, Player } from '@shared/deviceProfile'
 import { JellyfinError, type BaseItem, type Session } from '@shared/jellyfin'
 import {
   applyTrackChoice,
@@ -29,7 +29,11 @@ export const errorText = (error: unknown) =>
   error instanceof PlaybackError || error instanceof JellyfinError ? error.message : 'Verbindung zu Jellyfin fehlgeschlagen'
 
 /** Audio codecs the device profile direct plays (shared/deviceProfile.ts), AC 3 and E AC 3 only with caps.ac3. */
-const DIRECT_AUDIO = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_s24le'])
+/** What each player decodes itself besides Dolby, as in the direct play audio of its device profile. */
+const DIRECT_AUDIO: Record<Player, Set<string>> = {
+  media3: new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_s24le']),
+  avplayer: new Set(['aac', 'mp3', 'alac', 'flac']),
+}
 const DOLBY_AUDIO = new Set(['ac3', 'eac3'])
 
 /**
@@ -42,7 +46,7 @@ function audioNeedsServer(current: ResolvedPlayback, caps: DeviceCaps, streamInd
   const codec = stream?.Codec?.toLowerCase()
   if (!stream) return false
   if (stream.IsExternal) return true
-  return !!codec && !DIRECT_AUDIO.has(codec) && !(caps.ac3 && DOLBY_AUDIO.has(codec))
+  return !!codec && !DIRECT_AUDIO[caps.player].has(codec) && !(caps.ac3 && DOLBY_AUDIO.has(codec))
 }
 
 /**
