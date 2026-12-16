@@ -66,6 +66,39 @@ final class RemoteUITests: XCTestCase {
     shot("18-after-purge")
   }
 
+  /// Run by smoke_tvos.sh after the couch session: with the app icon focused on the home screen, the Top Shelf shows
+  /// Weiterschauen; Select opens the title in the app, Play/Pause plays it.
+  func testTopShelf() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(5) // the app publishes the shelf once the home rows are loaded
+    let home = XCUIApplication(bundleIdentifier: "com.apple.HeadBoard")
+    let icon = home.icons["BurrowCinema"]
+    // tvOS fetches the shelf on its own schedule: about five minutes after the app first reports new content.
+    func focusShelf(timeout: TimeInterval) {
+      remote.press(.home)
+      sleep(3)
+      for _ in 0..<8 where !icon.hasFocus { press(.right) }
+      XCTAssertTrue(icon.hasFocus, "app icon on the home screen")
+      let arrival = home.cells.matching(NSPredicate(format: "identifier == 'LabeledContentTopShelfCell' AND label == 'Arrival'")).firstMatch
+      XCTAssertTrue(arrival.waitForExistence(timeout: timeout), "Top Shelf shows Weiterschauen")
+      press(.up)
+      sleep(2)
+    }
+    focusShelf(timeout: 330)
+    shot("19-top-shelf")
+    press(.select)
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+    XCTAssertTrue(app.buttons["Von vorne"].waitForExistence(timeout: 20), "Select on the shelf opens the title")
+    shot("20-from-top-shelf")
+    focusShelf(timeout: 20)
+    press(.playPause)
+    sleep(8)
+    shot("21-played-from-top-shelf")
+    press(.menu)
+    sleep(3)
+  }
+
   /// Server address with the system keyboard, then Quick Connect (the mock approves the code).
   func login() {
     XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 30), "login screen")

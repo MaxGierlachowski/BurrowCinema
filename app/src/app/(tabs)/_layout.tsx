@@ -1,5 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useActiveDownloadCount } from '@shared/hooks/useDownloads'
+import { useTopShelf } from '@/components/home/useTopShelf'
 import { colors } from '@shared/theme'
 import { AppleTvTabs } from '@/components/tv/AppleTvTabs'
 import { TvTabs } from '@/components/tv/TvTabs'
@@ -14,6 +15,7 @@ import { hasAppleTvSidebar, isAppleTV, isTV } from '@/lib/tv'
  */
 export default function TabLayout() {
   const active = useActiveDownloadCount()
+  useTopShelf()
   if (isTV && features.tvShell && !isAppleTV) return <TvTabs />
   if (hasAppleTvSidebar) {
     return (

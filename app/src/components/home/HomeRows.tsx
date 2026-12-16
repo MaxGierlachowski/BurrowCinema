@@ -20,9 +20,14 @@ const WIDE = isTV ? 228 : 240
 const POSTER = isTV ? 124 : 112
 const LIBRARY_TYPES = new Set(['movies', 'tvshows'])
 
-export function useResume() {
+export function useResume(enabled = true) {
   const session = useSession()
-  return useQuery({ queryKey: qk.homeResume, queryFn: () => getResume(session) })
+  return useQuery({ queryKey: qk.homeResume, queryFn: () => getResume(session), enabled })
+}
+
+export function useNextUp(enabled = true) {
+  const session = useSession()
+  return useQuery({ queryKey: qk.homeNextUp, queryFn: () => getNextUp(session), enabled })
 }
 
 /** Movie and series libraries of the user, in the server's order. */
@@ -108,10 +113,9 @@ function LatestRow({ view, focus, tv }: { view: UserView; focus: FocusMemory; tv
 
 /** Weiterschauen, Nächste Folgen and the newest titles per library. Empty rows are left out. */
 export const HomeRows = memo(function HomeRows({ focus, onFocusItem, snapOffset }: { focus: FocusMemory } & TvRows) {
-  const session = useSession()
   const tv = useMemo(() => ({ onFocusItem, snapOffset }), [onFocusItem, snapOffset])
   const resume = useResume()
-  const nextUp = useQuery({ queryKey: qk.homeNextUp, queryFn: () => getNextUp(session) })
+  const nextUp = useNextUp()
   const views = useLibraryViews()
 
   return (

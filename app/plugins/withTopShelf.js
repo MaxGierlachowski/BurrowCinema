@@ -1,0 +1,107 @@
+const fs = require('fs')
+const path = require('path')
+const plist = require('@expo/plist').default
+const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject } = require('expo/config-plugins')
+
+// Apple TV Top Shelf: a TV app extension (targets/top-shelf) that shows what the app publishes through an App Group
+// (modules/top-shelf). Only for the Apple TV build: EXPO_TV=0 builds the iPhone app, which has no Top Shelf.
+const TARGET = 'TopShelf'
+const SOURCES = path.join(__dirname, '..', 'targets', 'top-shelf')
+const FILES = ['ContentProvider.swift', 'Info.plist', `${TARGET}.entitlements`]
+
+const appGroup = (config) => `group.${config.ios.bundleIdentifier}`
+
+function extensionInfoPlist(config) {
+  return {
+    CFBundleDevelopmentRegion: '$(DEVELOPMENT_LANGUAGE)',
+    CFBundleDisplayName: config.name,
+    CFBundleExecutable: '$(EXECUTABLE_NAME)',
+    CFBundleIdentifier: '$(PRODUCT_BUNDLE_IDENTIFIER)',
+    CFBundleInfoDictionaryVersion: '6.0',
+    CFBundleName: '$(PRODUCT_NAME)',
+    CFBundlePackageType: '$(PRODUCT_BUNDLE_PACKAGE_TYPE)',
+    // Extensions carry the version of their app.
+    CFBundleShortVersionString: config.version,
+    CFBundleVersion: config.ios.buildNumber ?? '1',
+    BurrowCinemaAppGroup: appGroup(config),
+    NSExtension: {
+      NSExtensionPointIdentifier: 'com.apple.tv-top-shelf',
+      NSExtensionPrincipalClass: '$(PRODUCT_MODULE_NAME).ContentProvider',
+    },
+  }
+}
+
+const withAppGroup = (config) =>
+  withEntitlementsPlist(config, (mod) => {
+    const groups = mod.modResults['com.apple.security.application-groups'] ?? []
+    if (!groups.includes(appGroup(config))) groups.push(appGroup(config))
+    mod.modResults['com.apple.security.application-groups'] = groups
+    return mod
+  })
+
+const withAppGroupKey = (config) =>
+  withInfoPlist(config, (mod) => {
+    mod.modResults.BurrowCinemaAppGroup = appGroup(config)
+    return mod
+  })
+
+const withExtensionFiles = (config) =>
+  withDangerousMod(config, [
+    'ios',
+    (mod) => {
+      const dir = path.join(mod.modRequest.platformProjectRoot, TARGET)
+      fs.mkdirSync(dir, { recursive: true })
+      fs.copyFileSync(path.join(SOURCES, 'ContentProvider.swift'), path.join(dir, 'ContentProvider.swift'))
+      fs.writeFileSync(path.join(dir, 'Info.plist'), plist.build(extensionInfoPlist(config)))
+      const entitlements = { 'com.apple.security.application-groups': [appGroup(config)] }
+      fs.writeFileSync(path.join(dir, `${TARGET}.entitlements`), plist.build(entitlements))
+      return mod
+    },
+  ])
+
+const withExtensionTarget = (config) =>
+  withXcodeProject(config, (mod) => {
+    const project = mod.modResults
+    if (project.pbxTargetByName(TARGET)) return mod
+    const app = project.getFirstTarget()
+
+    const group = project.addPbxGroup(FILES, TARGET, TARGET)
+    project.addToPbxGroup(group.uuid, project.getFirstProject().firstProject.mainGroup)
+
+    const target = project.addTarget(TARGET, 'app_extension', TARGET, `${config.ios.bundleIdentifier}.${TARGET}`)
+    project.addBuildPhase(['ContentProvider.swift'], 'PBXSourcesBuildPhase', 'Sources', target.uuid)
+    project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid)
+    project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid)
+    project.addTargetDependency(app.uuid, [target.uuid])
+
+    // Same platform, deployment target and signing as the app; settings as in Xcode's tvOS extension template.
+    const configurations = project.pbxXCBuildConfigurationSection()
+    const appSettings = (name) =>
+      Object.values(configurations).find(
+        (entry) => entry.name === name && entry.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER?.replace(/"/g, '') === config.ios.bundleIdentifier,
+      )?.buildSettings ?? {}
+    const list = project.pbxXCConfigurationList()[target.pbxNativeTarget.buildConfigurationList]
+    for (const { value } of list.buildConfigurations) {
+      const entry = configurations[value]
+      const fromApp = appSettings(entry.name)
+      Object.assign(entry.buildSettings, {
+        SDKROOT: 'appletvos',
+        TARGETED_DEVICE_FAMILY: '3',
+        TVOS_DEPLOYMENT_TARGET: fromApp.TVOS_DEPLOYMENT_TARGET ?? '16.4',
+        SWIFT_VERSION: '5.0',
+        INFOPLIST_FILE: `${TARGET}/Info.plist`,
+        CODE_SIGN_ENTITLEMENTS: `${TARGET}/${TARGET}.entitlements`,
+        PRODUCT_NAME: '"$(TARGET_NAME)"',
+        SKIP_INSTALL: 'YES',
+        LD_RUNPATH_SEARCH_PATHS: '"$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"',
+        CODE_SIGN_STYLE: fromApp.CODE_SIGN_STYLE ?? 'Automatic',
+        ...(fromApp.DEVELOPMENT_TEAM && { DEVELOPMENT_TEAM: fromApp.DEVELOPMENT_TEAM }),
+      })
+    }
+    return mod
+  })
+
+module.exports = function withTopShelf(config) {
+  if (process.env.EXPO_TV === '0') return config
+  return withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppGroup(config))))
+}
