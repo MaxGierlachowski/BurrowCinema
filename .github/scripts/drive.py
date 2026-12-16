@@ -831,6 +831,9 @@ def crash_report(category='android.intent.category.LAUNCHER'):
     if shown:
         shot('crash-report')
     check('native crash shows a report on the next start', shown, ' | '.join(texts()[:4]))
+    check('report offers Weiter zur App', bool(find('Weiter zur App')))
+    key('KEYCODE_BACK')
+    check('back leaves the report for the app', wait_for('Weiterschauen', 30))
     sh('am', 'force-stop', PKG)
     sh('monkey', '-p', PKG, '-c', category, '1')
     check('normal start after the report', wait_for('Weiterschauen', 30))
