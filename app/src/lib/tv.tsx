@@ -332,6 +332,24 @@ export function FocusGuide({
   )
 }
 
+/**
+ * TV: turns false a moment after another screen covered this one (after its transition), so the big images of
+ * screens further down the stack free their memory. True again as soon as the screen is shown. Always true on phones.
+ */
+export function useScreenVisible() {
+  const focused = useIsFocused()
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    if (focused || !isTV) return
+    const timer = setTimeout(() => setHidden(true), 600)
+    return () => {
+      clearTimeout(timer)
+      setHidden(false)
+    }
+  }, [focused])
+  return focused || !hidden
+}
+
 const lastChosen = new Map<string, string>()
 
 /**

@@ -10,8 +10,13 @@ import { isTV } from '@/lib/tv'
  * settings open from the gear in the library. The Downloads tab counts what Radarr and Sonarr load right now.
  */
 export default function TabLayout() {
-  const active = useActiveDownloadCount()
   if (isTV && features.tvShell) return <TvTabs />
+  return <PhoneTabs />
+}
+
+/** The badge polls Radarr and Sonarr, so only the phone tabs, which show it, ask for it. */
+function PhoneTabs() {
+  const active = useActiveDownloadCount()
   return (
     <NativeTabs
       backgroundColor={colors.card}
