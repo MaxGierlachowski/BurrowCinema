@@ -102,7 +102,8 @@ final class RemoteUITests: XCTestCase {
     XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dune'")).firstMatch.waitForExistence(timeout: 10), "search result")
   }
 
-  /// "Nächste Folgen": S1:F2 in Apple's player, skip the intro, the credits bring up Up Next, F3 starts by itself.
+  /// "Nächste Folgen": the episode page, back, then Play/Pause on the card plays S1:F2 in Apple's player; skip the
+  /// intro, the credits bring up Up Next, F3 starts by itself.
   func nextEpisode() {
     // The first Severance card is the "Nächste Folgen" row (S1:F2).
     focus("Severance", .down)
@@ -110,8 +111,11 @@ final class RemoteUITests: XCTestCase {
     press(.select)
     sleep(4)
     shot("12-episode")
-    focus("Abspielen", .down)
-    press(.select)
+    XCTAssertTrue(app.buttons["Abspielen"].exists, "episode page")
+    press(.menu)
+    sleep(3)
+    focus("Severance, Staffel 1, Folge 2", .down)
+    press(.playPause)
     sleep(6)
     shot("13-intro")
     press(.select)

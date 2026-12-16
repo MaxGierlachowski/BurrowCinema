@@ -6,8 +6,10 @@ import { Star } from 'lucide-react-native'
 import { memo, useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { FlatList, useWindowDimensions, View, type RefreshControlProps, type ScrollViewProps, type ViewStyle } from 'react-native'
 import { itemLink, type FolderItem } from '@shared/folders'
+import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
+import { quickPlay } from '@/lib/quickPlay'
 import { Focusable, FocusFrame, isTV, TV, tvListProps, tvPageScrollProps, useArtworkSlot } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { BurrowMark } from './BurrowMark'
@@ -62,10 +64,20 @@ type CardProps = {
 }
 
 export const PosterCard = memo(function PosterCard({ item, badge, action, preferredFocus, onPress, onFocus }: CardProps) {
+  const session = useSession()
   return (
     <View>
       <Focusable
-        accessibilityLabel={item.title}
+        accessibilityLabel={[item.title, item.year].filter(Boolean).join(', ')}
+        // Radarr and Sonarr results are not in the library yet, so there is nothing to play.
+        onPlayPause={
+          item.source === 'jellyfin'
+            ? () => {
+                onPress?.()
+                void quickPlay(session, item.id, item.type === 'series' ? 'Series' : 'Movie')
+              }
+            : undefined
+        }
         preferredFocus={preferredFocus}
         focusStyle="none"
         onFocus={onFocus}

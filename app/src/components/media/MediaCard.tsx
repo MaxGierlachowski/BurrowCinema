@@ -8,6 +8,7 @@ import { Poster } from '@/components/PosterCard'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { quickPlay } from '@/lib/quickPlay'
 import { itemHref, personHref } from '@/lib/routes'
 import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
@@ -50,6 +51,17 @@ export function Thumb({ item, className, focused }: { item: BaseItem; className?
   )
 }
 
+/** What VoiceOver reads: title, episode in words and how far it is watched ("Severance, Staffel 1, Folge 2, …"). */
+function spokenLabel(item: BaseItem, title: string) {
+  const percent = progressPercent(item)
+  const episode =
+    item.Type === 'Episode' && item.IndexNumber !== undefined
+      ? `Staffel ${item.ParentIndexNumber ?? 1}, Folge ${item.IndexNumber}, ${item.Name}`
+      : item.ProductionYear?.toString()
+  const watched = item.UserData?.Played ? 'gesehen' : percent !== undefined ? `${Math.round(percent)} % gesehen` : undefined
+  return [title, episode, watched].filter(Boolean).join(', ')
+}
+
 type Props = { item: BaseItem; preferredFocus?: boolean; onPress?: () => void; onFocus?: () => void }
 
 /** Landscape card for Continue Watching and Next Up: still, progress bar, title and episode line. */
@@ -57,9 +69,14 @@ export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress
   const code = episodeCode(item)
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
   const subtitle = code ? `${code} · ${item.Name}` : item.ProductionYear?.toString()
+  const session = useSession()
   return (
     <Focusable
-      accessibilityLabel={title}
+      accessibilityLabel={spokenLabel(item, title)}
+      onPlayPause={() => {
+        onPress?.()
+        void quickPlay(session, item.Id, item.Type)
+      }}
       preferredFocus={preferredFocus}
       focusStyle="none"
       onFocus={onFocus}

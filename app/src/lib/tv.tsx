@@ -315,11 +315,21 @@ export type FocusableProps = Omit<PressableProps, 'children' | 'style'> & {
   focusStyle?: 'ring' | 'lift' | 'none'
   /** Corner radius of the ring, matching the element. */
   ringRadius?: number
+  /** TV: the remote's Play/Pause (or Play) key while this element has the focus, e.g. to play a card. */
+  onPlayPause?: () => void
   style?: StyleProp<ViewStyle>
   children: ReactNode | ((state: { focused: boolean }) => ReactNode)
 }
 
 const AnimatedPressable = withUniwind(Animated.createAnimatedComponent(Pressable))
+
+/** Listens only while mounted, so of all cards just the focused one has a listener. */
+function PlayPauseKey({ onPress }: { onPress: () => void }) {
+  useRemoteKeys(({ key, action }) => {
+    if (action === 'up' && (key === 'playPause' || key === 'play')) onPress()
+  })
+  return null
+}
 
 /** Pressable that shows focus on TV (see focusStyle) and behaves like a normal Pressable on phones. */
 export function Focusable({
@@ -333,6 +343,7 @@ export function Focusable({
   onFocus,
   onBlur,
   onPress,
+  onPlayPause,
   ref,
   accessibilityRole = 'button',
   ...props
@@ -371,6 +382,7 @@ export function Focusable({
     >
       {typeof children === 'function' ? children({ focused: showFocus }) : children}
       {isTV && focusStyle === 'ring' && <FocusRing progress={progress} radius={ringRadius} />}
+      {showFocus && onPlayPause && <PlayPauseKey onPress={onPlayPause} />}
     </AnimatedPressable>
   )
 }
