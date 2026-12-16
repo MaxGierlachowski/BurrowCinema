@@ -37,7 +37,15 @@ Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.
 * Auf dem TV `FlatList` statt FlashList, Navigation über `TvSidebar`, Abstände für Overscan beachten.
 * Anmeldung am TV per Quick Connect.
 
-**Smoke Test.** `.github/workflows/android-smoke.yml` baut eine x86_64 APK und steuert sie auf einem Handy und einem TV Emulator gegen einen Mock Jellyfin (`.github/scripts/`).
+**Apple TV.** Der Apple Build ist die Apple TV App (`isTV` in config-tv), `EXPO_TV=0` baut die iPhone App. Auf Apple TV gilt das System statt der eigenen TV Oberfläche (`isAppleTV`, `hasAppleTvSidebar` aus `@/lib/tv`):
+* Navigation: die tvOS Seitenleiste ab tvOS 18 (`modules/apple-tv-tabs`, SwiftUI `TabView` im Stil `sidebarAdaptable`, als Navigator `components/tv/AppleTvTabs.tsx`), davor die Tab Leiste oben. Der Tab Suche nutzt das Suchfeld und die Tastatur von tvOS (`useSystemSearchText`). Den sicheren Bereich (Overscan und Seitenleiste) bekommen die Tabs über `useSafeAreaInsets`.
+* Karten: `FocusFrame artwork` zeichnet das Bild nativ mit dem Fokuseffekt von tvOS (`modules/tv-artwork`), Abzeichen und Fortschritt schweben mit. Play/Pause auf einer Karte spielt sie ab (`onPlayPause`, `@/lib/quickPlay`).
+* Player: Apples eigener Player (`modules/tv-player`, `components/player/AppleTvPlayer.tsx`).
+* Top Shelf: Weiterschauen und Nächste Folgen auf dem Home Bildschirm (`targets/top-shelf`, `modules/top-shelf`, `components/home/useTopShelf.ts`).
+* `plugins/withAppleTv.js` legt die Top Shelf Erweiterung, die App Group und User Management (jeder tvOS Benutzer hat seine eigene Anmeldung) an. Geräte Builds brauchen App Group und User Management im Provisioning der App und von `app.burrowcinema.TopShelf`.
+* Gespeichert wird in NSUserDefaults (`@/lib/platform`): tvOS darf alles andere löschen, wenn der Speicher knapp wird.
+
+**Smoke Test.** `.github/workflows/android-smoke.yml` baut eine x86_64 APK und steuert sie auf einem Handy und einem TV Emulator gegen einen Mock Jellyfin (`.github/scripts/`). `.github/scripts/smoke_tvos.sh` steuert die Apple TV App im Simulator mit der Siri Remote (`.github/tvos-uitests`): Anmeldung, Seitenleiste, Suche, Player mit Intro und Up Next, Anmeldung nach geleertem Cache, Top Shelf.
 
 **Prüfen vor dem Abschluss**
 ```bash
@@ -54,4 +62,13 @@ Pakete nur mit `npx expo install` hinzufügen.
 ```bash
 npm install
 npx expo run:android   # Development Build auf Gerät oder Emulator
+```
+
+Apple TV (Simulator):
+```bash
+EXPO_TV=1 npx expo prebuild --platform ios --no-install && (cd ios && pod install)
+xcodebuild -workspace ios/BurrowCinema.xcworkspace -scheme BurrowCinema -configuration Release -sdk appletvsimulator \
+  -destination 'generic/platform=tvOS Simulator' -derivedDataPath /tmp/bc-tvos build
+# aus dem Hauptordner:
+APP=/tmp/bc-tvos/Build/Products/Release-appletvsimulator/BurrowCinema.app bash .github/scripts/smoke_tvos.sh
 ```
