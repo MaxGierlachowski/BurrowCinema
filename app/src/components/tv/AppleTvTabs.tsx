@@ -1,6 +1,7 @@
 import { createStandardRouterNavigator, TabRouter, type NavigatorContentProps } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context'
 import { SidebarTabsView } from '../../../modules/apple-tv-tabs'
 
 type SidebarTabOptions = {
@@ -18,6 +19,9 @@ function SidebarTabsContent({ state, descriptors, actions }: NavigatorContentPro
   // visit turns a tab's placeholder route into a real one with a new key, and the tab's native child must stay.
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([selected.name]))
   if (!visited.has(selected.name)) setVisited(new Set(visited).add(selected.name))
+  // SwiftUI knows the tabs' safe area (overscan and the sidebar), pages read it with useSafeAreaInsets.
+  const windowInsets = useSafeAreaInsets()
+  const [insets, setInsets] = useState<EdgeInsets>(windowInsets)
   const tabs = routes.map((route) => {
     const { title = route.name, systemImage = 'circle' } = descriptors[route.key].options
     return { key: route.name, title, systemImage }
@@ -28,10 +32,18 @@ function SidebarTabsContent({ state, descriptors, actions }: NavigatorContentPro
       tabs={tabs}
       selectedKey={selected.name}
       onSelect={({ nativeEvent }) => actions.navigate(nativeEvent.key)}
+      onSafeAreaInsets={({ nativeEvent }) => {
+        const { top, left, bottom, right } = nativeEvent
+        if (top !== insets.top || left !== insets.left || bottom !== insets.bottom || right !== insets.right) {
+          setInsets({ top, left, bottom, right })
+        }
+      }}
     >
       {routes.map((route) => (
         <View key={route.name} collapsable={false} style={StyleSheet.absoluteFill}>
-          {visited.has(route.name) && descriptors[route.key].render()}
+          <SafeAreaInsetsContext.Provider value={insets}>
+            {visited.has(route.name) && descriptors[route.key].render()}
+          </SafeAreaInsetsContext.Provider>
         </View>
       ))}
     </SidebarTabsView>

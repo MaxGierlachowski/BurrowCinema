@@ -14,6 +14,8 @@ export type SidebarTabsProps = ViewProps & {
   tabs: SidebarTab[]
   selectedKey: string
   onSelect: (event: { nativeEvent: { key: string } }) => void
+  /** TV overscan plus the room of the sidebar. */
+  onSafeAreaInsets: (event: { nativeEvent: { top: number; left: number; bottom: number; right: number } }) => void
   /** One child per tab, in the order of `tabs`. */
   children: ReactNode
 }
