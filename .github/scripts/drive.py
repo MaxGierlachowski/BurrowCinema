@@ -711,8 +711,12 @@ def delete_file(name, key, file_id):
     button = find_scrolling('Dateien', 3)
     if not check('detail offers Dateien', button is not None, str(texts()[:20])):
         return
-    tap(button)
-    if not check(f'files sheet lists {name}', wait_for(name, 10), str(texts()[:20])):
+    # The status above the buttons can change right after the grab and move Dateien; tap again if the sheet did not open.
+    for _ in range(2):
+        tap(find_scrolling('Dateien', 3))
+        if wait_for(name, 10):
+            break
+    if not check(f'files sheet lists {name}', wait_for(name, 2), str(texts()[:20])):
         return key_back()
     tap_text(name)
     time.sleep(0.5)
