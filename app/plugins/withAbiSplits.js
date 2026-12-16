@@ -10,6 +10,10 @@ const SPLITS = `android {
             include 'arm64-v8a', 'armeabi-v7a'
             universalApk true
         }
+    }
+    // libmpv and FFmpeg also bring emulator (x86) libraries; release APKs only carry the two ARM ABIs.
+    if (System.getenv('BC_ABI_SPLITS')) {
+        packagingOptions.jniLibs.excludes += ['lib/x86/**', 'lib/x86_64/**']
     }`
 
 module.exports = function withAbiSplits(config) {
