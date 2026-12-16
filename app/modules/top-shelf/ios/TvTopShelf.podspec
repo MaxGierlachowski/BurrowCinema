@@ -1,5 +1,5 @@
 # Apple TV only: the Top Shelf exists on tvOS alone, so the module is not linked on iOS. Not named TopShelf: that
-# is the extension target (plugins/withTopShelf.js), and both would be Swift modules of that name.
+# is the extension target (plugins/withAppleTv.js), and both would be Swift modules of that name.
 Pod::Spec.new do |s|
   s.name           = 'TvTopShelf'
   s.version        = '1.0.0'

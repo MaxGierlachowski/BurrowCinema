@@ -137,7 +137,7 @@
       ],
       "@react-native-community/datetimepicker",
       "./plugins/withCrashLog",
-      "./plugins/withTopShelf",
+      "./plugins/withAppleTv",
       [
         "react-native-google-cast",
         {

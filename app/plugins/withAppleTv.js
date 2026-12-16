@@ -3,13 +3,22 @@ const path = require('path')
 const plist = require('@expo/plist').default
 const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject } = require('expo/config-plugins')
 
-// Apple TV Top Shelf: a TV app extension (targets/top-shelf) that shows what the app publishes through an App Group
-// (modules/top-shelf). Only for the Apple TV build: EXPO_TV=0 builds the iPhone app, which has no Top Shelf.
+// Apple TV system integration, only for the Apple TV build (EXPO_TV=0 builds the iPhone app):
+// - Top Shelf: a TV app extension (targets/top-shelf) that shows what the app publishes through an App Group
+//   (modules/top-shelf).
+// - User Management: the app runs as the current tvOS user, so every household member has their own preferences
+//   and with them their own Jellyfin sign-in (the session lives in NSUserDefaults, see src/lib/platform.ts). The
+//   extension runs the same way, so it reads the current user's shelf.
 const TARGET = 'TopShelf'
 const SOURCES = path.join(__dirname, '..', 'targets', 'top-shelf')
 const FILES = ['ContentProvider.swift', 'Info.plist', `${TARGET}.entitlements`]
 
 const appGroup = (config) => `group.${config.ios.bundleIdentifier}`
+
+const entitlements = (config) => ({
+  'com.apple.security.application-groups': [appGroup(config)],
+  'com.apple.developer.user-management': ['runs-as-current-user-with-user-independent-keychain'],
+})
 
 function extensionInfoPlist(config) {
   return {
@@ -31,11 +40,11 @@ function extensionInfoPlist(config) {
   }
 }
 
-const withAppGroup = (config) =>
+const withAppEntitlements = (config) =>
   withEntitlementsPlist(config, (mod) => {
-    const groups = mod.modResults['com.apple.security.application-groups'] ?? []
-    if (!groups.includes(appGroup(config))) groups.push(appGroup(config))
-    mod.modResults['com.apple.security.application-groups'] = groups
+    for (const [key, values] of Object.entries(entitlements(config))) {
+      mod.modResults[key] = [...new Set([...(mod.modResults[key] ?? []), ...values])]
+    }
     return mod
   })
 
@@ -53,8 +62,7 @@ const withExtensionFiles = (config) =>
       fs.mkdirSync(dir, { recursive: true })
       fs.copyFileSync(path.join(SOURCES, 'ContentProvider.swift'), path.join(dir, 'ContentProvider.swift'))
       fs.writeFileSync(path.join(dir, 'Info.plist'), plist.build(extensionInfoPlist(config)))
-      const entitlements = { 'com.apple.security.application-groups': [appGroup(config)] }
-      fs.writeFileSync(path.join(dir, `${TARGET}.entitlements`), plist.build(entitlements))
+      fs.writeFileSync(path.join(dir, `${TARGET}.entitlements`), plist.build(entitlements(config)))
       return mod
     },
   ])
@@ -101,7 +109,7 @@ const withExtensionTarget = (config) =>
     return mod
   })
 
-module.exports = function withTopShelf(config) {
+module.exports = function withAppleTv(config) {
   if (process.env.EXPO_TV === '0') return config
-  return withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppGroup(config))))
+  return withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppEntitlements(config))))
 }
