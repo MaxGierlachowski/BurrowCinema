@@ -56,25 +56,29 @@ jobs:
         # The release number goes into the JS bundle, so the app can compare it with the newest GitHub release.
         env:
           EXPO_PUBLIC_RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          # One APK per ABI next to the universal one (plugins/withAbiSplits.js); the updater picks its own.
+          BC_ABI_SPLITS: '1'
         # Phones are arm64, but many TV boxes still run a 32 bit system, so armeabi-v7a is built too.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Check APK
         # One APK for phones and Android TV: both ABIs and the TV launcher entry must be present.
         run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
+          apk=android/app/build/outputs/apk/release/app-universal-release.apk
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt
           "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -E "native-code|launchable-activity|uses-feature" "$RUNNER_TEMP/badging.txt"
           for needle in "'arm64-v8a'" "'armeabi-v7a'" "leanback-launchable-activity"; do
             grep -q "$needle" "$RUNNER_TEMP/badging.txt" || { echo "::error::APK is missing $needle"; exit 1; }
           done
-          echo "APK size: $(du -h "$apk" | cut -f1)"
+          ls -lh android/app/build/outputs/apk/release/*.apk
 
       - name: Name the APK
         run: |
           version=${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || format('main-{0}', github.run_number) }}
-          cp android/app/build/outputs/apk/release/app-release.apk "../BurrowCinema-$version.apk"
+          out=android/app/build/outputs/apk/release
+          cp "$out/app-universal-release.apk" "../BurrowCinema-$version.apk"
+          for abi in arm64-v8a armeabi-v7a; do cp "$out/app-$abi-release.apk" "../BurrowCinema-$version-$abi.apk"; done
           ls -lh ../BurrowCinema-*.apk
 
       - uses: actions/upload-artifact@v4
@@ -93,7 +97,7 @@ jobs:
           body: |
             Android App zum direkten Installieren.
 
-            1. `BurrowCinema-${{ inputs.release || github.ref_name }}.apk` unten herunterladen und auf dem Handy öffnen.
+            1. `BurrowCinema-${{ inputs.release || github.ref_name }}.apk` unten herunterladen und auf dem Handy öffnen. Kleiner: `-arm64-v8a` für Handys, `-armeabi-v7a` für 32 Bit TVs.
             2. Falls nachgefragt, die Installation aus dieser Quelle erlauben.
             3. In der App mit dem Jellyfin Account anmelden. Radarr, Sonarr und der Auslosung Server kommen automatisch aus dem Jellyfin Profil.
 

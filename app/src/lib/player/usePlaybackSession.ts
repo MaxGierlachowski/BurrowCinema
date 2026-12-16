@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DeviceCaps } from '@shared/deviceProfile'
+import { choosePlayer, EXO_AUDIO, type PlayerKind } from '@shared/deviceProfile'
 import { JellyfinError, type BaseItem, type Session } from '@shared/jellyfin'
 import {
   applyTrackChoice,
@@ -28,33 +28,31 @@ export type TrackChange = { audioStreamIndex?: number; subtitleStreamIndex?: num
 export const errorText = (error: unknown) =>
   error instanceof PlaybackError || error instanceof JellyfinError ? error.message : 'Verbindung zu Jellyfin fehlgeschlagen'
 
-/** Audio codecs the device profile direct plays (shared/deviceProfile.ts), AC 3 and E AC 3 only with caps.ac3. */
-const DIRECT_AUDIO = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_s24le'])
-const DOLBY_AUDIO = new Set(['ac3', 'eac3'])
-
 /**
- * Jellyfin only checks the selected audio track for direct play. Switching inside the player to a track the device
- * cannot decode (DTS, TrueHD, an external file) would play silently, so that switch goes to the server instead.
+ * Jellyfin only checks the selected audio track for direct play. Switching inside ExoPlayer to a track it cannot
+ * decode (an external file, a rare codec) would play silently, so that switch goes to a new negotiation instead.
+ * mpv plays every track of the file.
  */
-function audioNeedsServer(current: ResolvedPlayback, caps: DeviceCaps, streamIndex?: number) {
+function audioNeedsServer(current: ResolvedPlayback, streamIndex?: number) {
   if (current.playMethod === 'Transcode' || streamIndex === undefined || streamIndex === current.audioStreamIndex) return false
   const stream = current.audioStreams.find((m) => m.Index === streamIndex)
   const codec = stream?.Codec?.toLowerCase()
   if (!stream) return false
   if (stream.IsExternal) return true
-  return !!codec && !DIRECT_AUDIO.has(codec) && !(caps.ac3 && DOLBY_AUDIO.has(codec))
+  return current.player === 'exo' && !!codec && !EXO_AUDIO.includes(codec)
 }
 
 /**
- * Negotiates the stream (PlaybackInfo) and renegotiates at the current position when a track or the quality
- * needs it. A failing direct play gets exactly one retry as transcode before the error is shown.
+ * Negotiates the stream (PlaybackInfo) for the player that suits the file and renegotiates at the current position
+ * when a track or the quality needs it. A failing direct play goes from ExoPlayer to mpv, and only when that fails
+ * too to a server transcode, before the error is shown.
  */
 export function usePlaybackSession(session: Session, item: BaseItem | undefined, params: PlayParams, settings: PlaybackSettings) {
   const [playback, setPlayback] = useState<ResolvedPlayback>()
   const [error, setError] = useState<string>()
   const current = useRef<ResolvedPlayback | undefined>(undefined)
   const lastRequest = useRef<PlaybackRequest | undefined>(undefined)
-  const fellBack = useRef(false)
+  const tried = useRef(new Set<string>())
   // Only the latest renegotiation may replace the stream (two quick changes, or leaving the player meanwhile).
   const generation = useRef(0)
   const latest = useRef({ item, params, settings })
@@ -73,16 +71,21 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     ;(async () => {
       const source = item.MediaSources?.find((m) => m.Id === params.mediaSourceId) ?? item.MediaSources?.[0]
       const remembered = source ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
+      const audioStreamIndex = params.audio ?? remembered.audioStreamIndex
+      const caps = await getDeviceCaps()
+      const player: PlayerKind =
+        settings.player !== 'auto' ? settings.player : source ? choosePlayer(source, caps, audioStreamIndex ?? source.DefaultAudioStreamIndex) : 'exo'
       const handed = params.start === 'beginning' ? undefined : takeHandoff(item.Id)
       const request: PlaybackRequest = {
         itemId: item.Id,
         mediaSourceId: source?.Id,
         // Coming back from the Chromecast continues where it was.
         startTicks: handed !== undefined ? secondsToTicks(handed) : startTicksFor(item, params.start ?? 'resume', settings.resumeRewindSeconds),
-        audioStreamIndex: params.audio ?? remembered.audioStreamIndex,
+        audioStreamIndex,
         subtitleStreamIndex: params.sub ?? remembered.subtitleStreamIndex,
         maxBitrate: settings.maxBitrate,
-        caps: await getDeviceCaps(settings.allowAc3OnPhone),
+        caps,
+        player,
       }
       const resolved = await startPlayback(session, request)
       if (cancelled) return
@@ -134,8 +137,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     (change: TrackChange, positionTicks: number) => {
       const old = current.current
       if (!old) return
-      const caps = lastRequest.current?.caps
-      const server = needsRenegotiation(old, change) || (!!caps && audioNeedsServer(old, caps, change.audioStreamIndex))
+      const server = needsRenegotiation(old, change) || audioNeedsServer(old, change.audioStreamIndex)
       if (server) return void renegotiate(change, positionTicks)
       const next = { ...old, ...change }
       current.current = next
@@ -151,12 +153,16 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     [renegotiate],
   )
 
-  /** Called on a player error. Returns true when a transcode retry was started. */
+  /** Called on a player error. Returns true when the next step (mpv, then a transcode) was started. */
   const fallback = useCallback(
     (positionTicks: number) => {
-      if (fellBack.current || current.current?.playMethod !== 'DirectPlay') return false
-      fellBack.current = true
-      void renegotiate({ enableDirectPlay: false }, positionTicks)
+      const failed = current.current
+      if (failed?.playMethod !== 'DirectPlay') return false
+      tried.current.add(failed.player)
+      const next = tried.current.has('mpv') ? 'transcode' : 'mpv'
+      if (tried.current.has(next)) return false
+      tried.current.add(next)
+      void renegotiate(next === 'mpv' ? { player: 'mpv' } : { player: 'exo', enableDirectPlay: false }, positionTicks)
       return true
     },
     [renegotiate],
@@ -165,7 +171,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
   const maxBitrate = lastRequest.current?.maxBitrate ?? settings.maxBitrate
   const retry = useCallback(() => {
     setError(undefined)
-    fellBack.current = false
+    tried.current.clear()
     setAttempt((n) => n + 1)
   }, [])
 

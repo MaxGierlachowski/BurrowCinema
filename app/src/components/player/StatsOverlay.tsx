@@ -19,6 +19,7 @@ export function StatsOverlay({ playback }: { playback: ResolvedPlayback }) {
   const audio = playback.audioStreams.find((m) => m.Index === playback.audioStreamIndex) ?? playback.audioStreams[0]
   const rows: [string, string | undefined][] = [
     ['Wiedergabe', METHOD[playback.playMethod]],
+    ['Player', playback.player === 'mpv' ? 'mpv' : 'ExoPlayer'],
     ['Container', mediaSource.Container],
     ['Video', video && join(video.Codec?.toUpperCase(), video.Width && `${video.Width}×${video.Height}`, video.VideoRangeType)],
     ['Audio', audio && join(audio.Codec?.toUpperCase(), audio.ChannelLayout ?? (audio.Channels && `${audio.Channels} Kanäle`))],

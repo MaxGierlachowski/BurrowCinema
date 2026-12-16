@@ -225,8 +225,15 @@ function userData(item) {
 function mediaSource(item, directPlay = true) {
   const id = item.Id
   const noAudio = id === 'm3'
-  const streams = [{ Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' }]
-  if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: 'Deutsch AAC Stereo', Channels: 2, IsDefault: true })
+  // Whiplash: an old XviD AVI that ExoPlayer cannot read, so the app plays it with mpv.
+  const avi = id === 'm5'
+  const streams = [
+    avi
+      ? { Index: 0, Type: 'Video', Codec: 'mpeg4', Width: 640, Height: 360, DisplayTitle: '360p MPEG4', RealFrameRate: 25 }
+      : { Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' },
+  ]
+  const audioCodec = avi ? 'mp3' : 'aac'
+  if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: audioCodec, Language: 'ger', DisplayTitle: `Deutsch ${audioCodec.toUpperCase()} Stereo`, Channels: 2, IsDefault: true })
   streams.push({
     // Like an SRT track inside an MKV: Jellyfin calls it subrip and delivers it under that extension.
     Index: 2, Type: 'Subtitle', Codec: 'subrip', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: false, IsTextSubtitleStream: true,
@@ -234,7 +241,7 @@ function mediaSource(item, directPlay = true) {
   })
   const canDirect = directPlay && id !== 'm2'
   return {
-    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.mp4`, Protocol: 'File', IsRemote: false, Container: 'mp4', RunTimeTicks: RUNTIME,
+    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.${avi ? 'avi' : 'mp4'}`, Protocol: 'File', IsRemote: false, Container: avi ? 'avi' : 'mp4', RunTimeTicks: RUNTIME,
     Size: 5_000_000, Bitrate: 700_000, ETag: `etag-${id}`, SupportsDirectPlay: canDirect, SupportsDirectStream: canDirect, SupportsTranscoding: true,
     TranscodingUrl: canDirect ? undefined : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=VideoCodecNotSupported`,
     TranscodingSubProtocol: canDirect ? undefined : 'hls', TranscodingContainer: canDirect ? undefined : 'ts',
@@ -426,7 +433,7 @@ function handle(req, res, body) {
     report.playbackInfo.push({
       ItemId: item.Id, EnableDirectPlay: info.EnableDirectPlay, StartTimeTicks: info.StartTimeTicks, MediaSourceId: info.MediaSourceId,
       AudioStreamIndex: info.AudioStreamIndex, SubtitleStreamIndex: info.SubtitleStreamIndex, MaxStreamingBitrate: info.MaxStreamingBitrate,
-      HasDeviceProfile: !!info.DeviceProfile,
+      HasDeviceProfile: !!info.DeviceProfile, Profile: info.DeviceProfile?.Name,
     })
     return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false)] })
   }
@@ -455,6 +462,7 @@ function handle(req, res, body) {
       res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': 1024 })
       return res.end(crypto.randomBytes(1024))
     }
+    if (match[1] === 'm5') return sendFile(req, res, path.join(MEDIA, 'test.avi'), 'video/x-msvideo')
     return sendFile(req, res, path.join(MEDIA, match[1] === 'm3' ? 'test-noaudio.mp4' : 'test.mp4'), 'video/mp4')
   }
   if ((match = /^\/Videos\/[^/]+\/(?:master|main|index)\.m3u8$/.exec(p))) {

@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo'
 import { DownloadTask, File, Paths } from 'expo-file-system'
 import * as IntentLauncher from 'expo-intent-launcher'
 import { useEffect } from 'react'
@@ -20,6 +21,9 @@ export const currentRelease = process.env.EXPO_PUBLIC_RELEASE || undefined
 /** GitHub APKs update themselves; the Google Play version is updated by Play. */
 export const selfUpdates = Platform.OS === 'android' && process.env.EXPO_PUBLIC_STORE !== 'play'
 
+const SPLIT_ABIS = ['arm64-v8a', 'armeabi-v7a']
+const abi: string = requireOptionalNativeModule<{ abi: string }>('MpvPlayer')?.abi ?? ''
+
 export type AppRelease = { tag: string; apkUrl: string }
 
 /** The newest release, or null when this app is already on it. */
@@ -29,7 +33,9 @@ export async function findUpdate(): Promise<AppRelease | null> {
   const tag = res.url.split('/tag/')[1]
   if (!tag) throw new Error('Kein Release gefunden')
   if (Number(tag) <= Number(currentRelease ?? 0)) return null
-  return { tag, apkUrl: `${RELEASES}/download/${tag}/BurrowCinema-${tag}.apk` }
+  // Releases carry an APK per ABI (only its own native libraries, much smaller) next to the universal one.
+  const suffix = SPLIT_ABIS.includes(abi) ? `-${abi}` : ''
+  return { tag, apkUrl: `${RELEASES}/download/${tag}/BurrowCinema-${tag}${suffix}.apk` }
 }
 
 let installing = false

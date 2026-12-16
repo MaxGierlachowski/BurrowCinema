@@ -1,4 +1,4 @@
-import { buildCastProfile, buildDeviceProfile, type DeviceCaps } from './deviceProfile'
+import { buildCastProfile, buildDeviceProfile, type DeviceCaps, type PlayerKind } from './deviceProfile'
 import {
   authHeader,
   deviceId,
@@ -29,6 +29,8 @@ export type PlaybackRequest = {
   subtitleStreamIndex?: number
   maxBitrate: number
   caps: DeviceCaps
+  /** The player the stream is negotiated for (device only); default ExoPlayer. */
+  player?: PlayerKind
   enableDirectPlay?: boolean
   /** 'cast': the stream is for a Chromecast, negotiated with its profile instead of this device's. */
   target?: 'device' | 'cast'
@@ -43,13 +45,16 @@ export type SubtitleTrack = {
   label: string
   language?: string
   uri: string
-  mimeType: 'application/x-subrip' | 'text/vtt' | 'application/ttml+xml'
+  /** Undefined for formats only mpv reads (ASS, PGS files ...). */
+  mimeType?: 'application/x-subrip' | 'text/vtt' | 'application/ttml+xml'
 }
 
 export type ResolvedPlayback = {
   url: string
   headers: Record<string, string>
   playMethod: PlayMethod
+  /** Transcodes always play in ExoPlayer. */
+  player: PlayerKind
   playSessionId: string
   mediaSource: MediaSourceInfo
   audioStreams: MediaStream[]
@@ -78,7 +83,7 @@ export class PlaybackError extends Error {
 export function getPlaybackInfo(s: Session, req: PlaybackRequest) {
   const body = {
     UserId: s.userId,
-    DeviceProfile: req.target === 'cast' ? buildCastProfile(req.maxBitrate) : buildDeviceProfile(req.caps, req.maxBitrate),
+    DeviceProfile: req.target === 'cast' ? buildCastProfile(req.maxBitrate) : buildDeviceProfile(req.caps, req.maxBitrate, req.player),
     MaxStreamingBitrate: req.maxBitrate,
     StartTimeTicks: req.startTicks ?? 0,
     AudioStreamIndex: req.audioStreamIndex,
@@ -115,7 +120,6 @@ function externalSubtitle(s: Session, stream: MediaStream): SubtitleTrack | unde
   if (stream.DeliveryMethod !== 'External' || !stream.DeliveryUrl || stream.IsExternalUrl) return undefined
   const extension = stream.DeliveryUrl.split('?')[0].split('.').pop()?.toLowerCase() ?? ''
   const mimeType = SUBTITLE_TYPES[extension]
-  if (!mimeType) return undefined
   return {
     streamIndex: stream.Index,
     title: `jf-${stream.Index}`,
@@ -169,6 +173,7 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
     // The Jellyfin token only goes to our own server; remote sources and external subtitles must never see it.
     headers: url.startsWith(s.server) ? { Authorization: authHeader(s.token), ...source.RequiredHttpHeaders } : { ...source.RequiredHttpHeaders },
     playMethod,
+    player: playMethod === 'Transcode' ? 'exo' : (req.player ?? 'exo'),
     playSessionId: info.PlaySessionId,
     mediaSource: source,
     audioStreams: streams.filter((m) => m.Type === 'Audio'),
@@ -188,6 +193,12 @@ export async function startPlayback(s: Session, req: PlaybackRequest) {
 /** Position of an audio stream among the container's audio tracks (what the player calls the track index), or -1. */
 export function audioTrackPosition(source: MediaSourceInfo, streamIndex: number) {
   const tracks = (source.MediaStreams ?? []).filter((m) => m.Type === 'Audio' && !m.IsExternal).sort((a, b) => a.Index - b.Index)
+  return tracks.findIndex((m) => m.Index === streamIndex)
+}
+
+/** Position of an embedded subtitle stream among the container's subtitle tracks, or -1. */
+export function subtitleTrackPosition(source: MediaSourceInfo, streamIndex: number) {
+  const tracks = (source.MediaStreams ?? []).filter((m) => m.Type === 'Subtitle' && !m.IsExternal).sort((a, b) => a.Index - b.Index)
   return tracks.findIndex((m) => m.Index === streamIndex)
 }
 
@@ -335,7 +346,8 @@ export type SegmentAction = 'off' | 'button' | 'auto'
 
 export type PlaybackSettings = {
   maxBitrate: number
-  allowAc3OnPhone: boolean
+  /** 'auto' picks per file (shared/deviceProfile.ts choosePlayer). */
+  player: 'auto' | PlayerKind
   resumeRewindSeconds: number
   segmentActions: Record<MediaSegmentType, SegmentAction>
   autoPlayNext: boolean
@@ -346,7 +358,7 @@ export type PlaybackSettings = {
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   maxBitrate: 120_000_000,
-  allowAc3OnPhone: false,
+  player: 'auto',
   resumeRewindSeconds: 0,
   segmentActions: { Intro: 'button', Outro: 'button', Recap: 'button', Preview: 'button', Commercial: 'off' },
   autoPlayNext: true,

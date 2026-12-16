@@ -11,7 +11,7 @@ import {
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { Focusable, isTV } from '@/lib/tv'
+import { Focusable } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Option<T> = { value: T; label: string }
@@ -21,6 +21,11 @@ const seconds = (values: number[], zero?: string): Option<number>[] =>
 const ON_OFF: Option<boolean>[] = [
   { value: true, label: 'An' },
   { value: false, label: 'Aus' },
+]
+const PLAYERS: Option<PlaybackSettings['player']>[] = [
+  { value: 'auto', label: 'Automatisch' },
+  { value: 'exo', label: 'ExoPlayer' },
+  { value: 'mpv', label: 'mpv' },
 ]
 const SEGMENT_ACTIONS: Option<SegmentAction>[] = [
   { value: 'off', label: 'Aus' },
@@ -100,15 +105,13 @@ export function PlaybackSettingsCard() {
         value={settings.maxBitrate}
         onChange={(maxBitrate) => update({ maxBitrate })}
       />
-      {!isTV && (
-        <Choice
-          label="Dolby Digital direkt abspielen"
-          hint="Nur einschalten, wenn das Handy AC 3 wiedergeben kann. Sonst wandelt der Server den Ton um."
-          options={ON_OFF}
-          value={settings.allowAc3OnPhone}
-          onChange={(allowAc3OnPhone) => update({ allowAc3OnPhone })}
-        />
-      )}
+      <Choice
+        label="Player"
+        hint="Automatisch nimmt ExoPlayer und für Formate, die das Gerät nicht selbst kann, mpv. So muss der Server fast nie umwandeln."
+        options={PLAYERS}
+        value={settings.player}
+        onChange={(player) => update({ player })}
+      />
       <Choice
         label="Beim Fortsetzen zurückspulen"
         options={seconds([0, 5, 10, 15, 30], 'Aus')}
