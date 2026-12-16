@@ -18,6 +18,6 @@ android {
 }
 
 dependencies {
-  // libmpv with FFmpeg for Android, the build Findroid uses
+  // libmpv with FFmpeg for Android, the build Findroid uses. Keep the version in plugins/withNewestLibcxx.js in step.
   implementation "dev.jdtech.mpv:libmpv:1.1.0"
 }

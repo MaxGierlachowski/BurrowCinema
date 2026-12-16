@@ -97,9 +97,16 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
   /** Called once after every batch of prop changes. */
   fun apply() {
     if (uri.isEmpty()) return
-    val lib = mpv ?: create().also {
-      mpv = it
-      if (surfaceView.holder.surface.isValid) surfaceCreated(surfaceView.holder)
+    val lib = mpv ?: try {
+      create().also {
+        mpv = it
+        if (surfaceView.holder.surface.isValid) surfaceCreated(surfaceView.holder)
+      }
+    } catch (e: Throwable) {
+      // A libmpv that cannot load must not take the app down; the player falls back to the server.
+      uri = ""
+      post { onError(mapOf("message" to "mpv startet nicht: ${e.message}")) }
+      return
     }
     lib.setPropertyBoolean("pause", paused)
     lib.setPropertyDouble("speed", rate)

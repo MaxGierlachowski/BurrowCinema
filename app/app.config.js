@@ -13,5 +13,5 @@ module.exports = ({ config }) => {
     android.permissions = android.permissions.filter((p) => p !== INSTALL_PACKAGES)
     android.blockedPermissions = [...(android.blockedPermissions ?? []), INSTALL_PACKAGES]
   }
-  return { ...config, android, plugins: [...config.plugins, './plugins/withUploadSigning', './plugins/withAbiSplits'] }
+  return { ...config, android, plugins: [...config.plugins, './plugins/withUploadSigning', './plugins/withAbiSplits', './plugins/withNewestLibcxx'] }
 }
