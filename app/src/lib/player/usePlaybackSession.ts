@@ -12,6 +12,7 @@ import {
   type PlaybackRequest,
   type PlaybackSettings,
   secondsToTicks,
+  sourceToPlay,
   type ResolvedPlayback,
 } from '@shared/playback'
 import { takeHandoff } from '@/lib/cast'
@@ -75,18 +76,21 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     if (!item) return
     let cancelled = false
     ;(async () => {
-      const source = item.MediaSources?.find((m) => m.Id === params.mediaSourceId) ?? item.MediaSources?.[0]
-      const remembered = source ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
+      const caps = await getDeviceCaps(settings.allowAc3OnPhone)
+      // Coming back from the Chromecast continues where it was.
       const handed = params.start === 'beginning' ? undefined : takeHandoff(item.Id)
+      const resumeTicks = startTicksFor(item, params.start ?? 'resume', settings.resumeRewindSeconds)
+      const startTicks = handed !== undefined ? secondsToTicks(handed) : resumeTicks
+      const source = await sourceToPlay(session, item, params.mediaSourceId, { startTicks, maxBitrate: settings.maxBitrate, caps })
+      const remembered = source ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
       const request: PlaybackRequest = {
         itemId: item.Id,
         mediaSourceId: source?.Id,
-        // Coming back from the Chromecast continues where it was.
-        startTicks: handed !== undefined ? secondsToTicks(handed) : startTicksFor(item, params.start ?? 'resume', settings.resumeRewindSeconds),
+        startTicks,
         audioStreamIndex: params.audio ?? remembered.audioStreamIndex,
         subtitleStreamIndex: params.sub ?? remembered.subtitleStreamIndex,
         maxBitrate: settings.maxBitrate,
-        caps: await getDeviceCaps(settings.allowAc3OnPhone),
+        caps,
       }
       const resolved = await startPlayback(session, request)
       if (cancelled) return

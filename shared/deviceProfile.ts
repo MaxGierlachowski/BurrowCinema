@@ -10,6 +10,8 @@ export type DeviceCaps = {
   ac3: boolean
   maxAudioChannels: number
   sidecarSubtitles: boolean
+  /** Whether the screen shows HDR; undefined when the app cannot tell. */
+  hdr?: boolean
 }
 
 export const DEFAULT_CAPS: DeviceCaps = {

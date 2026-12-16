@@ -181,6 +181,61 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
   }
 }
 
+/** Transcode reasons that leave the video untouched (it is copied into the new container). */
+const AUDIO_SIDE_REASONS = new Set(['SecondaryAudioNotSupported', 'ContainerNotSupported'])
+
+/**
+ * Server work a version needs on this device: 0 direct play, 1 repackaging only (remux, nothing re-encoded),
+ * 2 audio conversion, 3 video conversion. Lower is better: no quality loss and no load on the server.
+ */
+export function serverWork(source: MediaSourceInfo): 0 | 1 | 2 | 3 {
+  if (source.SupportsDirectPlay) return 0
+  if (source.SupportsDirectStream) return 1
+  const reasons = source.TranscodingUrl ? transcodeReasons(source.TranscodingUrl) : []
+  const audioOnly = reasons.length > 0 && reasons.every((r) => r.startsWith('Audio') || AUDIO_SIDE_REASONS.has(r))
+  return audioOnly ? 2 : 3
+}
+
+const videoStream = (source: MediaSourceInfo) => source.MediaStreams?.find((m) => m.Type === 'Video')
+
+/**
+ * The version to play when the user did not pick one. A re-encoded picture always loses, then HDR when the screen
+ * shows it (SDR when it does not, so nothing is tone mapped), the higher resolution and bitrate, and last the
+ * least server work: repackaging (remux) costs no quality, so 4K HDR in MKV beats 1080p MP4 on Apple TV.
+ */
+export function pickSource(sources: MediaSourceInfo[], caps: DeviceCaps): MediaSourceInfo | undefined {
+  const hdrFit = (source: MediaSourceInfo) => {
+    const hdr = videoStream(source)?.VideoRange === 'HDR'
+    if (caps.hdr === undefined || !hdr) return 0
+    return caps.hdr ? 1 : -1
+  }
+  const rank = (source: MediaSourceInfo) => {
+    const work = serverWork(source)
+    return [work === 3 ? -1 : 0, hdrFit(source), videoStream(source)?.Height ?? 0, source.Bitrate ?? 0, -work]
+  }
+  return sources.reduce<MediaSourceInfo | undefined>((best, source) => {
+    if (!best) return source
+    const [a, b] = [rank(source), rank(best)]
+    const better = a.findIndex((value, i) => value !== b[i])
+    return better >= 0 && a[better] > b[better] ? source : best
+  }, undefined)
+}
+
+/**
+ * The version to play: the one the user picked, otherwise, when there are several, the best one for this device
+ * (or the Chromecast), after asking the server how each would play.
+ */
+export async function sourceToPlay(s: Session, item: BaseItem, picked: string | undefined, req: Omit<PlaybackRequest, 'itemId'>) {
+  const sources = item.MediaSources ?? []
+  let id = picked
+  if (!id && sources.length > 1) {
+    const all = { ...req, itemId: item.Id, mediaSourceId: undefined, audioStreamIndex: undefined, subtitleStreamIndex: undefined }
+    const info = await getPlaybackInfo(s, all)
+    id = pickSource(info.MediaSources ?? [], req.caps)?.Id
+  }
+  return sources.find((m) => m.Id === id) ?? sources[0]
+}
+
 export async function startPlayback(s: Session, req: PlaybackRequest) {
   return resolvePlayback(s, await getPlaybackInfo(s, req), req)
 }

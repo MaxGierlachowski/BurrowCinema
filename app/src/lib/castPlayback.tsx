@@ -18,6 +18,7 @@ import {
   recallTracks,
   rememberTracks,
   secondsToTicks,
+  sourceToPlay,
   startPlayback,
   startTicksFor,
   ticksToSeconds,
@@ -90,6 +91,9 @@ export type CastPlayback = {
 const CastContext = createContext<CastPlayback | undefined>(undefined)
 
 /** Undefined on TV and when signed out. */
+/** `fresh`: a newly started title, which gets the tracks remembered for its series unless they are passed. */
+type LoadRequest = { start: number; source?: string; audio?: number; sub?: number; fresh?: boolean }
+
 export const useCastPlayback = () => useContext(CastContext)
 
 /** Keeps the cast playback alive across screens, so the cast screen can be minimized to the mini bar. */
@@ -120,21 +124,22 @@ function ActiveCastProvider({ session, children }: { session: Session; children:
 
   /** Negotiates with the Chromecast profile and hands the stream to the receiver. */
   const load = useCallback(
-    async (remote: RemoteMediaClient, item: BaseItem, req: { start: number; source?: string; audio?: number; sub?: number }) => {
+    async (remote: RemoteMediaClient, item: BaseItem, req: LoadRequest) => {
       const mine = ++run.current
       setError(undefined)
       const settings = getPlaybackSettings()
-      const source = item.MediaSources?.find((m) => m.Id === req.source) ?? item.MediaSources?.[0]
+      const base = { startTicks: secondsToTicks(req.start), maxBitrate: settings.maxBitrate, caps: DEFAULT_CAPS, target: 'cast' } as const
+      const source = await sourceToPlay(session, item, req.source, base)
+      // A newly started title gets the tracks remembered for the series, unless the caller chose them.
+      const remembered = source && req.fresh ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
+      const audio = req.audio ?? remembered.audioStreamIndex
       const playback = await startPlayback(session, {
+        ...base,
         itemId: item.Id,
         mediaSourceId: source?.Id,
-        startTicks: secondsToTicks(req.start),
-        audioStreamIndex: req.audio,
-        subtitleStreamIndex: req.sub,
-        maxBitrate: settings.maxBitrate,
-        caps: DEFAULT_CAPS,
-        enableDirectPlay: needsServerAudio(source, req.audio) ? false : undefined,
-        target: 'cast',
+        audioStreamIndex: audio,
+        subtitleStreamIndex: req.sub ?? remembered.subtitleStreamIndex,
+        enableDirectPlay: needsServerAudio(source, audio) ? false : undefined,
       })
       if (mine !== run.current) return
       setCurrent({ item, playback })
@@ -153,16 +158,9 @@ function ActiveCastProvider({ session, children }: { session: Session; children:
       starting.current = item.Id
       if (current) void reporter.stop()
       const settings = getPlaybackSettings()
-      const source = item.MediaSources?.find((m) => m.Id === params.mediaSourceId) ?? item.MediaSources?.[0]
-      const remembered = source ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
       const handed = params.start === 'beginning' ? undefined : takeHandoff(item.Id)
       const start = handed ?? ticksToSeconds(startTicksFor(item, params.start ?? 'resume', settings.resumeRewindSeconds))
-      load(client, item, {
-        start,
-        source: source?.Id,
-        audio: params.audio ?? remembered.audioStreamIndex,
-        sub: params.sub ?? remembered.subtitleStreamIndex,
-      })
+      load(client, item, { start, source: params.mediaSourceId, audio: params.audio, sub: params.sub, fresh: true })
         .catch(fail)
         .finally(() => {
           if (starting.current === item.Id) starting.current = undefined
