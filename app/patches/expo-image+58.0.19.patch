@@ -1,7 +1,30 @@
+diff --git a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt
+index 39de154..45e7bb0 100644
+--- a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt
++++ b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageAppGlideModule.kt
+@@ -27,6 +27,17 @@ class ExpoImageAppGlideModule : AppGlideModule() {
+       ExpoImageDiskCache.Factory(InternalCacheDiskCacheFactory(context))
+     )
+ 
++    // BurrowCinema patch: TVs keep one screen of decoded images plus one for reuse instead of two plus one, and at
++    // most a fifth of the app's memory class instead of two fifths; low end TVs have little RAM to spare.
++    if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
++      builder.setMemorySizeCalculator(
++        com.bumptech.glide.load.engine.cache.MemorySizeCalculator.Builder(context)
++          .setMemoryCacheScreens(1f)
++          .setBitmapPoolScreens(1f)
++          .setMaxSizeMultiplier(0.2f)
++      )
++    }
++
+     builder.setLogLevel(
+       if (BuildConfig.ALLOW_GLIDE_LOGS) {
+         Log.VERBOSE
 diff --git a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
+index e0689c9..c0a0650 100644
 --- a/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
 +++ b/node_modules/expo-image/android/src/main/java/expo/modules/image/ExpoImageViewWrapper.kt
-@@ -485,6 +485,15 @@
+@@ -485,6 +485,15 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
        .customize(blurRadius) {
          transform(SoftwareBlurTransformation(min(it, 25), 4))
        }

@@ -17,7 +17,7 @@ import { Text } from '@/components/ui/text'
 import { feature, useFeatured } from '@/lib/featured'
 import { features } from '@/lib/features'
 import { itemHref, playHref } from '@/lib/routes'
-import { TV } from '@/lib/tv'
+import { TV, useScreenVisible } from '@/lib/tv'
 
 /** The first title to continue, otherwise the newest movie. */
 export function useHeroItem(): BaseItem | undefined {
@@ -33,7 +33,8 @@ export function useHeroItem(): BaseItem | undefined {
 export function FeaturedBackdrop({ hero, height }: { hero?: BaseItem; height: number }) {
   const session = useSession()
   const item = useFeatured() ?? hero
-  const source = item && backdropUrl(session, item, 1280)
+  const visible = useScreenVisible()
+  const source = visible && item && backdropUrl(session, item, 1280)
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, width: '80%', height }}>
       {!!source && (

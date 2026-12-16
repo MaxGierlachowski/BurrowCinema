@@ -115,6 +115,7 @@
       ],
       "@react-native-community/datetimepicker",
       "./plugins/withCrashLog",
+      "./plugins/withLargeHeap",
       [
         "react-native-google-cast",
         {
