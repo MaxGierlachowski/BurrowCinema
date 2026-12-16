@@ -36,6 +36,9 @@ import { cn } from '@/lib/utils'
  */
 export const isTV = Platform.isTV
 
+/** Apple TV: native tvOS navigation (tab bar) and player instead of the Android TV sidebar and controls. */
+export const isAppleTV = isTV && Platform.OS === 'ios'
+
 /** TV layout and focus tokens (dp on the 960 × 540 canvas), see docs/tv-design.md. */
 export const TV = {
   /** Content distance to the screen edges (overscan); backgrounds bleed. */
