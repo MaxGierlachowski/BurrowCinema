@@ -255,8 +255,12 @@ export function needsRenegotiation(
   const audioChanged = change.audioStreamIndex !== undefined && change.audioStreamIndex !== current.audioStreamIndex
   if (audioChanged && current.playMethod === 'Transcode') return true
   if (change.subtitleStreamIndex === undefined || change.subtitleStreamIndex === current.subtitleStreamIndex) return false
-  const burnedIn = (index: number) => current.subtitleStreams.find((m) => m.Index === index)?.DeliveryMethod === 'Encode'
-  return burnedIn(change.subtitleStreamIndex) || burnedIn(current.subtitleStreamIndex)
+  const method = (index: number) => current.subtitleStreams.find((m) => m.Index === index)?.DeliveryMethod
+  const burnedIn = (index: number) => method(index) === 'Encode'
+  // A direct played file only has sidecar and embedded subtitles; others come with a server stream (HLS on Apple TV).
+  const inFile = (index: number) => method(index) === 'External' || method(index) === 'Embed'
+  const notInFile = (index: number) => index >= 0 && current.playMethod === 'DirectPlay' && !inFile(index)
+  return notInFile(change.subtitleStreamIndex) || burnedIn(change.subtitleStreamIndex) || burnedIn(current.subtitleStreamIndex)
 }
 
 export const streamLabel = (stream: MediaStream) => stream.DisplayTitle ?? stream.Language ?? `Spur ${stream.Index}`

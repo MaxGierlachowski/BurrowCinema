@@ -1,0 +1,44 @@
+import { NativeModule, requireOptionalNativeModule } from 'expo'
+
+/** Times in seconds. See ios/Records.swift. */
+export type PlayerItem = {
+  url: string
+  startSeconds: number
+  title: string
+  subtitle?: string
+  overview?: string
+  artworkUrl?: string
+  genre?: string
+  contentRating?: string
+  chapters?: { title: string; startSeconds: number }[]
+  /** ISO 639 code, '' for off, undefined for the system choice. */
+  subtitleLanguage?: string
+  audioLanguage?: string
+}
+export type PlayerMenu = { id: string; title: string; symbol?: string; options: { id: string; title: string; selected: boolean }[] }
+export type UpNext = { title: string; subtitle?: string; artworkUrl?: string; transitionSeconds?: number; autoPlaySeconds?: number }
+
+type Events = {
+  onProgress: (e: { position: number; duration?: number; paused: boolean; buffering: boolean }) => void
+  onEnd: () => void
+  onClose: (e: { position?: number }) => void
+  onError: (e: { message: string }) => void
+  onMenu: (e: { menu: string; option: string }) => void
+  onSkip: (e: { id: string }) => void
+  onNext: () => void
+  onTracks: (e: { kind: 'audio' | 'subtitle'; language?: string; off: boolean }) => void
+}
+
+declare class TvPlayerModule extends NativeModule<Events> {
+  isHdrEligible(): boolean
+  present(item: PlayerItem): Promise<void>
+  load(item: PlayerItem): Promise<void>
+  setMenus(menus: PlayerMenu[]): Promise<void>
+  setSkip(skip: { id: string; title: string } | null): Promise<void>
+  setUpNext(upNext: UpNext | null): Promise<void>
+  seek(seconds: number): Promise<void>
+  dismiss(): Promise<void>
+}
+
+/** Apple's own player on Apple TV (AVPlayerViewController); null everywhere else. */
+export const TvPlayer = requireOptionalNativeModule<TvPlayerModule>('TvPlayer')

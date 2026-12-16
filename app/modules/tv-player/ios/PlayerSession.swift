@@ -1,0 +1,228 @@
+import AVKit
+import UIKit
+
+typealias SendEvent = (_ name: String, _ body: [String: Any?]) -> Void
+
+/**
+ One playback in Apple's own player: Siri Remote, info panel, subtitles, speeds and Now Playing come from
+ AVPlayerViewController. It is presented full screen, which is what lets tvOS switch the TV to the film's
+ dynamic range and frame rate. JavaScript reports progress to Jellyfin and decides what plays next.
+ */
+@MainActor
+final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
+  private let controller = AVPlayerViewController()
+  private let player = AVPlayer()
+  private let send: SendEvent
+  private var timeObserver: Any?
+  private var observations: [NSKeyValueObservation] = []
+  private var notifications: [NSObjectProtocol] = []
+  private var record = PlayerItemRecord()
+  private var startPending = false
+  private var closed = false
+
+  /** Still on screen: a new title (the next episode) plays in it instead of opening another player. */
+  var isActive: Bool { !closed }
+
+  var upNext: UpNextRecord? {
+    didSet { applyUpNext() }
+  }
+
+  var skip: SkipRecord? {
+    didSet {
+      controller.contextualActions = skip.map { skip in
+        [UIAction(title: skip.title) { [weak self] _ in self?.send("onSkip", ["id": skip.id]) }]
+      } ?? []
+    }
+  }
+
+  var menus: [MenuRecord] = [] {
+    didSet {
+      controller.transportBarCustomMenuItems = menus.map { menu in
+        UIMenu(
+          title: menu.title,
+          image: menu.symbol.flatMap { UIImage(systemName: $0) },
+          options: .singleSelection,
+          children: menu.options.map { option in
+            UIAction(title: option.title, state: option.selected ? .on : .off) { [weak self] _ in
+              self?.send("onMenu", ["menu": menu.id, "option": option.id])
+            }
+          }
+        )
+      }
+    }
+  }
+
+  init(send: @escaping SendEvent) {
+    self.send = send
+    super.init()
+    controller.player = player
+    controller.delegate = self
+    controller.modalPresentationStyle = .fullScreen
+    // The header documents no default, Apple's guide says the player applies the criteria itself: set it explicitly.
+    controller.appliesPreferredDisplayCriteriaAutomatically = true
+    timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.reportProgress() }
+    }
+  }
+
+  func present(_ record: PlayerItemRecord, from presenter: UIViewController) {
+    load(record)
+    presenter.present(controller, animated: true)
+  }
+
+  /** Plays another stream in the same player: a new audio track or version, or the next episode. */
+  func load(_ record: PlayerItemRecord) {
+    guard let url = record.url else {
+      send("onError", ["message": "Keine Adresse zum Abspielen"])
+      return
+    }
+    self.record = record
+    let item = AVPlayerItem(url: url)
+    item.externalMetadata = Metadata.items(for: record)
+    if !record.chapters.isEmpty {
+      item.navigationMarkerGroups = [Metadata.chapters(record.chapters)]
+    }
+    observe(item)
+    startPending = record.startSeconds > 0
+    player.replaceCurrentItem(with: item)
+    applyUpNext()
+    player.play()
+    Metadata.loadArtwork(record.artworkUrl) { [weak item] artwork in
+      guard let item, let artwork else { return }
+      item.externalMetadata.append(artwork)
+    }
+  }
+
+  func seek(to seconds: Double) {
+    player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+  }
+
+  func dismiss() {
+    controller.dismiss(animated: true) { [weak self] in self?.close() }
+  }
+
+  // MARK: Item state
+
+  private func observe(_ item: AVPlayerItem) {
+    observations = [
+      item.observe(\.status) { [weak self] item, _ in
+        MainActor.assumeIsolated { self?.statusChanged(item) }
+      }
+    ]
+    notifications.forEach(NotificationCenter.default.removeObserver)
+    notifications = [
+      NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.send("onEnd", [:]) }
+      },
+      NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
+        let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+        MainActor.assumeIsolated { self?.send("onError", ["message": error?.localizedDescription ?? "Wiedergabe abgebrochen"]) }
+      },
+    ]
+  }
+
+  private func statusChanged(_ item: AVPlayerItem) {
+    switch item.status {
+    case .readyToPlay:
+      if startPending {
+        startPending = false
+        seek(to: record.startSeconds)
+      }
+      selectTracks(item)
+    case .failed:
+      send("onError", ["message": item.error?.localizedDescription ?? "Wiedergabe fehlgeschlagen"])
+    default:
+      break
+    }
+  }
+
+  /** Starts with the tracks remembered for the series; afterwards the info panel is in charge. */
+  private func selectTracks(_ item: AVPlayerItem) {
+    let record = record
+    Task { @MainActor in
+      if let language = record.subtitleLanguage, let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) {
+        item.select(language.isEmpty ? nil : Self.option(in: group, language: language), in: group)
+      }
+      if let language = record.audioLanguage, let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+        let option = Self.option(in: group, language: language)
+      {
+        item.select(option, in: group)
+      }
+    }
+  }
+
+  private static func option(in group: AVMediaSelectionGroup, language: String) -> AVMediaSelectionOption? {
+    AVMediaSelectionGroup.mediaSelectionOptions(from: group.options, filteredAndSortedAccordingToPreferredLanguages: [language]).first
+  }
+
+  private func reportProgress() {
+    guard let item = player.currentItem, !closed else { return }
+    let duration = item.duration.seconds
+    send("onProgress", [
+      "position": player.currentTime().seconds,
+      "duration": duration.isFinite ? duration : nil,
+      "paused": player.timeControlStatus == .paused,
+      "buffering": player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
+    ])
+  }
+
+  private func applyUpNext() {
+    guard let item = player.currentItem else { return }
+    guard let upNext else {
+      item.nextContentProposal = nil
+      return
+    }
+    let time = upNext.transitionSeconds.map { CMTime(seconds: $0, preferredTimescale: 600) } ?? .indefinite
+    let propose = { (image: UIImage?) in
+      let proposal = AVContentProposal(contentTimeForTransition: time, title: upNext.title, previewImage: image)
+      // NaN: no automatic start, the proposal waits for the user.
+      proposal.automaticAcceptanceInterval = upNext.autoPlaySeconds ?? .nan
+      item.nextContentProposal = proposal
+    }
+    propose(nil)
+    Metadata.loadImage(upNext.artworkUrl) { image in
+      if image != nil, item.nextContentProposal?.title == upNext.title { propose(image) }
+    }
+  }
+
+  private func close() {
+    guard !closed else { return }
+    closed = true
+    let position = player.currentTime().seconds
+    player.pause()
+    if let timeObserver { player.removeTimeObserver(timeObserver) }
+    notifications.forEach(NotificationCenter.default.removeObserver)
+    observations = []
+    player.replaceCurrentItem(with: nil)
+    send("onClose", ["position": position.isFinite ? position : nil])
+  }
+
+  // MARK: AVPlayerViewControllerDelegate
+
+  nonisolated func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
+    MainActor.assumeIsolated { close() }
+  }
+
+  nonisolated func playerViewController(
+    _ playerViewController: AVPlayerViewController,
+    didSelect mediaSelectionOption: AVMediaSelectionOption?,
+    in mediaSelectionGroup: AVMediaSelectionGroup
+  ) {
+    let audio = mediaSelectionGroup.options.contains { $0.mediaType == .audio }
+    let language = mediaSelectionOption?.extendedLanguageTag ?? mediaSelectionOption?.locale?.language.languageCode?.identifier
+    MainActor.assumeIsolated {
+      send("onTracks", ["kind": audio ? "audio" : "subtitle", "language": language, "off": mediaSelectionOption == nil])
+    }
+  }
+
+  nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, shouldPresent proposal: AVContentProposal) -> Bool {
+    MainActor.assumeIsolated {
+      controller.contentProposalViewController = UpNextViewController(subtitle: upNext?.subtitle, autoPlaySeconds: upNext?.autoPlaySeconds)
+    }
+    return true
+  }
+
+  nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, didAccept proposal: AVContentProposal) {
+    MainActor.assumeIsolated { send("onNext", [:]) }
+  }
+}

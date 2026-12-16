@@ -77,7 +77,7 @@ function useLandscape() {
   }, [])
 }
 
-function PlayerMessage({ title, detail, onRetry }: { title: string; detail?: string; onRetry: () => void }) {
+export function PlayerMessage({ title, detail, onRetry }: { title: string; detail?: string; onRetry: () => void }) {
   return (
     <View className="flex-1 items-center justify-center gap-4 bg-black px-8">
       <Text className="text-center text-xl font-semibold">{title}</Text>
@@ -105,7 +105,7 @@ function useScreenReader() {
   return enabled
 }
 
-function Loading() {
+export function Loading() {
   const insets = useSafeAreaInsets()
   return (
     <View className="flex-1 items-center justify-center bg-black">

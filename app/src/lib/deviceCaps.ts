@@ -1,6 +1,7 @@
 import { Platform } from 'react-native'
 import { DEFAULT_CAPS, type DeviceCaps } from '@shared/deviceProfile'
 import { probeDecoders } from '@/components/player/VideoSurface'
+import { TvPlayer } from '../../modules/tv-player'
 import { isTV } from '@/lib/tv'
 
 /**
@@ -27,5 +28,7 @@ export async function getDeviceCaps(allowAc3OnPhone: boolean): Promise<DeviceCap
     // Apple TV passes Dolby Digital Plus 7.1.
     maxAudioChannels: isTV ? (Platform.OS === 'ios' ? 8 : 6) : 2,
     ...(Platform.OS === 'ios' && APPLE),
+    // Apple TV knows whether the TV shows HDR right now; elsewhere it stays unknown.
+    hdr: TvPlayer?.isHdrEligible(),
   }
 }

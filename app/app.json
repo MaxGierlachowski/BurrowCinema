@@ -29,7 +29,11 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "NSLocalNetworkUsageDescription": "BurrowCinema verbindet sich mit Jellyfin, Radarr und Sonarr in deinem Heimnetz."
+        "NSLocalNetworkUsageDescription": "BurrowCinema verbindet sich mit Jellyfin, Radarr und Sonarr in deinem Heimnetz.",
+        "CFBundleDevelopmentRegion": "de",
+        "CFBundleLocalizations": [
+          "de"
+        ]
       }
     },
     "plugins": [

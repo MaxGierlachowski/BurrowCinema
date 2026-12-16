@@ -77,12 +77,27 @@ export function buildCastProfile(maxBitrate: number): DeviceProfile {
   }
 }
 
+const APPLE_RANGES = [
+  'SDR',
+  'HDR10',
+  'HDR10Plus',
+  'HLG',
+  'DOVI',
+  'DOVIWithSDR',
+  'DOVIWithHDR10',
+  'DOVIWithHDR10Plus',
+  'DOVIWithHLG',
+  'DOVIWithEL',
+  'DOVIWithELHDR10Plus',
+].join('|')
+
 /**
  * Profile for AVPlayer (Apple TV), after Jellyfin's own Swiftfin client: only MP4 and MOV play directly, everything
  * else (MKV) is remuxed to HLS with fMP4 segments, which Apple requires for HEVC. HEVC needs the hvc1 or dvh1 tag;
- * the server re-tags it when it remuxes. Text subtitles follow `sidecarSubtitles` like on Android.
+ * the server re-tags it when it remuxes. Text subtitles come as WebVTT inside the HLS stream (the system's subtitle
+ * menu, nothing burned in); MP4 text tracks play as they are. Only image subtitles are burned in.
  */
-function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number, subtitles: Record<string, string>[]): DeviceProfile {
+function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfile {
   const video = list(caps.av1 && 'av1', caps.hevc && 'hevc', 'h264')
   const dolby = caps.ac3 && 'ac3,eac3'
   return {
@@ -109,6 +124,7 @@ function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number, subtitles: R
         MaxAudioChannels: String(caps.maxAudioChannels),
         MinSegments: 2,
         BreakOnNonKeyFrames: true,
+        EnableSubtitlesInManifest: true,
       },
     ],
     CodecProfiles: [
@@ -125,13 +141,19 @@ function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number, subtitles: R
         Codec: 'hevc',
         Conditions: [
           { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false },
+          // Declared so the server keeps Dolby Vision and HDR (Swiftfin's list); tvOS tone maps itself on SDR TVs.
+          { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: APPLE_RANGES, IsRequired: false },
           { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
           { Condition: 'EqualsAny', Property: 'VideoCodecTag', Value: 'hvc1|dvh1', IsRequired: true },
           { Condition: 'LessThanEqual', Property: 'VideoFramerate', Value: '60', IsRequired: true },
         ],
       },
     ],
-    SubtitleProfiles: subtitles,
+    SubtitleProfiles: [
+      { Format: 'mov_text', Method: 'Embed' },
+      ...[...TEXT_SUBTITLES, ...OTHER_TEXT_SUBTITLES].map((Format) => ({ Format, Method: 'Hls' })),
+      ...IMAGE_SUBTITLES.map((Format) => ({ Format, Method: 'Encode' })),
+    ],
   }
 }
 
@@ -140,8 +162,7 @@ export function buildDeviceProfile(caps: DeviceCaps, maxBitrate: number): Device
   const subtitles = caps.sidecarSubtitles
     ? TEXT_SUBTITLES.map((Format) => ({ Format, Method: 'External' }))
     : [...TEXT_SUBTITLES, ...OTHER_TEXT_SUBTITLES].map((Format) => ({ Format, Method: 'Encode' }))
-  const subtitleProfiles = [...subtitles, ...IMAGE_SUBTITLES.map((Format) => ({ Format, Method: 'Encode' }))]
-  if (caps.player === 'avplayer') return buildAvPlayerProfile(caps, maxBitrate, subtitleProfiles)
+  if (caps.player === 'avplayer') return buildAvPlayerProfile(caps, maxBitrate)
 
   return {
     Name: 'BurrowCinema Media3',
@@ -180,6 +201,6 @@ export function buildDeviceProfile(caps: DeviceCaps, maxBitrate: number): Device
         Conditions: [{ Condition: 'NotEquals', Property: 'VideoRangeType', Value: 'DOVI', IsRequired: true }],
       },
     ],
-    SubtitleProfiles: subtitleProfiles,
+    SubtitleProfiles: [...subtitles, ...IMAGE_SUBTITLES.map((Format) => ({ Format, Method: 'Encode' }))],
   }
 }

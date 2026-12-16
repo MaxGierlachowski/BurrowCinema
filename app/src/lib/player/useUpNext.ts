@@ -25,8 +25,16 @@ type Options = {
   onPlay: (episode: BaseItem) => void
 }
 
-/** Next episode with countdown. Auto play needs both the Jellyfin user setting and the device setting. */
-export function useUpNext(session: Session, item: BaseItem, { position, duration, segment, paused, settings, onPlay }: Options) {
+/** Whether the next episode may start by itself: not after several in a row without input ("Schaust du noch?"). */
+export const mayAutoPlay = () => autoPlayedInRow < STILL_WATCHING_AFTER
+
+/** Counts an episode that started by itself. */
+export function noteAutoPlay() {
+  autoPlayedInRow++
+}
+
+/** Previous and next episode, and whether auto play is on: needs both the Jellyfin user setting and the device setting. */
+export function useAdjacentEpisodes(session: Session, item: BaseItem, settings: PlaybackSettings) {
   const isEpisode = item.Type === 'Episode' && !!item.SeriesId
   const { data: adjacent } = useQuery({
     queryKey: ['adjacent-episodes', item.Id],
@@ -34,8 +42,14 @@ export function useUpNext(session: Session, item: BaseItem, { position, duration
     enabled: isEpisode,
   })
   const { data: me } = useQuery({ queryKey: qk.me, queryFn: () => getMe(session), staleTime: 5 * 60_000, enabled: isEpisode })
-  const next = adjacent?.next
   const autoPlay = settings.autoPlayNext && !!me?.Configuration?.EnableNextEpisodeAutoPlay
+  return { next: adjacent?.next, previous: adjacent?.previous, autoPlay }
+}
+
+/** Next episode with countdown. */
+export function useUpNext(session: Session, item: BaseItem, { position, duration, segment, paused, settings, onPlay }: Options) {
+  const adjacent = useAdjacentEpisodes(session, item, settings)
+  const { next, autoPlay } = adjacent
 
   const [dismissed, setDismissed] = useState(false)
   const [opened, setOpened] = useState(false)
@@ -73,15 +87,15 @@ export function useUpNext(session: Session, item: BaseItem, { position, duration
   const due = counting && secondsLeft === 0
   useEffect(() => {
     if (!due || !next) return
-    if (autoPlayedInRow >= STILL_WATCHING_AFTER) return setStillWatching(true)
-    autoPlayedInRow++
+    if (!mayAutoPlay()) return setStillWatching(true)
+    noteAutoPlay()
     autoPlayed.current = true
     latest.current(next)
   }, [due, next])
 
   return {
     next,
-    previous: adjacent?.previous,
+    previous: adjacent.previous,
     visible,
     autoPlay,
     secondsLeft,
