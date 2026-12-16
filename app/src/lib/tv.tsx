@@ -3,7 +3,19 @@
  * Implementation for react-native-tvos; with plain React Native only this file changes.
  */
 import { useIsFocused } from 'expo-router'
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type Ref } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import {
   BackHandler,
   Platform,
@@ -29,6 +41,7 @@ import Animated, {
 import { withUniwind } from 'uniwind'
 import { colors } from '@shared/theme'
 import { cn } from '@/lib/utils'
+import { TvArtworkView } from '../../modules/tv-artwork'
 
 /**
  * Android: one APK for phone and TV, decided at runtime from the UI mode (also true on Fire TV).
@@ -59,6 +72,8 @@ export const TV = {
   /** Where the focused row of a page lands, from the top of the scroll view. */
   keyline: 40,
 } as const
+
+const CARD_PARALLAX = { enabled: false } as const
 
 const FOCUS_TIMING = { duration: 160, easing: Easing.bezier(0.2, 0, 0, 1) }
 
@@ -124,14 +139,78 @@ function FocusRing({ progress, radius }: { progress: SharedValue<number>; radius
  * Artwork of a card: scales up and gets the ring while the card is focused (TV). The card's text stays below,
  * outside the frame, so the ring never touches it.
  */
+/** Apple TV: a Poster inside a FocusFrame hands its image to the frame, which draws it natively. */
+type ArtworkSlot = { claim: (src: string | undefined) => void; failed: boolean }
+const ArtworkSlotContext = createContext<ArtworkSlot | null>(null)
+
+/** The FocusFrame around a Poster on Apple TV; null elsewhere. */
+export function useArtworkSlot() {
+  return useContext(ArtworkSlotContext)
+}
+
+/**
+ * Apple TV: the system focus effect instead of scale and ring. tvOS lifts the artwork, tilts it with the touch
+ * surface and draws its highlight while the card has the focus; overlays float with it (modules/tv-artwork).
+ */
+function AppleTvFocusFrame({ radius, className, children }: { radius: number; className?: string; children: ReactNode }) {
+  const [artwork, setArtwork] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  const claim = useCallback((src: string | undefined) => {
+    setArtwork(src)
+    setFailed(false)
+  }, [])
+  const slot = useMemo(() => ({ claim, failed }), [claim, failed])
+  return (
+    <View className={cn('bg-muted', className)} style={{ borderRadius: radius }}>
+      <TvArtworkView
+        source={failed ? undefined : artwork}
+        cornerRadius={radius}
+        onError={() => setFailed(true)}
+        style={StyleSheet.absoluteFill}
+      >
+        <ArtworkSlotContext.Provider value={slot}>{children}</ArtworkSlotContext.Provider>
+      </TvArtworkView>
+    </View>
+  )
+}
+
 export function FocusFrame({
   focused,
+  artwork = false,
   radius = 10,
   className,
   children,
 }: {
   focused: boolean
+  /** The Poster inside is the card's image: on Apple TV the frame draws it with the system focus effect. */
+  artwork?: boolean
   radius?: number
+  className?: string
+  children: ReactNode
+}) {
+  if (isAppleTV && artwork) {
+    return (
+      <AppleTvFocusFrame radius={radius} className={className}>
+        {children}
+      </AppleTvFocusFrame>
+    )
+  }
+  return (
+    <ScaledFocusFrame focused={focused} radius={radius} className={className}>
+      {children}
+    </ScaledFocusFrame>
+  )
+}
+
+/** Android TV and phones: the card scales and gets a ring while focused (docs/tv-design.md). */
+function ScaledFocusFrame({
+  focused,
+  radius,
+  className,
+  children,
+}: {
+  focused: boolean
+  radius: number
   className?: string
   children: ReactNode
 }) {
@@ -269,6 +348,8 @@ export function Focusable({
       ref={ref}
       accessibilityRole={accessibilityRole}
       hasTVPreferredFocus={isTV && preferredFocus}
+      // Apple TV cards: the artwork tilts with the system effect (FocusFrame), not the whole card as well.
+      tvParallaxProperties={isAppleTV && focusStyle === 'none' ? CARD_PARALLAX : undefined}
       onFocus={(e) => {
         setFocused(true)
         onFocus?.(e)

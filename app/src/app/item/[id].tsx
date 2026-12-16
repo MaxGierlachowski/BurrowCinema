@@ -82,7 +82,7 @@ function MissingSeason({
         <Focusable accessibilityLabel={`${name} anfragen`} onPress={open} focusStyle="none">
           {({ focused }) => (
             <>
-              <FocusFrame focused={focused} className="aspect-[2/3] border border-white/5">
+              <FocusFrame artwork focused={focused} className="aspect-[2/3] border border-white/5">
                 <View className="size-full opacity-40">
                   <Poster src={posterUrl(session, series, 300)} title={name} />
                 </View>
@@ -135,7 +135,7 @@ function JellyfinSeason({ series, season }: { series: BaseItem; season: BaseItem
     <Focusable accessibilityLabel={season.Name} onPress={() => router.push(seasonHref(season.Id, series.Id))} focusStyle="none">
       {({ focused }) => (
         <>
-          <FocusFrame focused={focused} className="aspect-[2/3] border border-white/5">
+          <FocusFrame artwork focused={focused} className="aspect-[2/3] border border-white/5">
             <Poster src={posterUrl(session, season, 300) ?? posterUrl(session, series, 300)} title={season.Name} />
           </FocusFrame>
           <Text className="text-sm font-medium" style={{ marginTop: CARD_TEXT }} numberOfLines={1}>

@@ -38,7 +38,7 @@ export function Thumb({ item, className, focused }: { item: BaseItem; className?
   const session = useSession()
   const percent = progressPercent(item)
   return (
-    <FocusFrame focused={!!focused} radius={12} className={cn('aspect-video border border-border', className)}>
+    <FocusFrame artwork focused={!!focused} radius={12} className={cn('aspect-video border border-border', className)}>
       <Poster src={thumbUrl(session, item, 600)} title={item.SeriesName ?? item.Name} />
       {item.UserData?.Played && (
         <View accessibilityLabel="Gesehen" className="absolute top-1.5 right-1.5 rounded-full bg-black/60">
@@ -97,7 +97,7 @@ export function PersonCard({ id, name, role, image }: PersonProps) {
       {({ focused }) => (
         <>
           <View className="w-full">
-            <FocusFrame focused={focused} radius={999} className="aspect-square border border-white/10">
+            <FocusFrame artwork focused={focused} radius={999} className="aspect-square border border-white/10">
               <Poster
                 src={image}
                 title={name

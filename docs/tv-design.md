@@ -36,6 +36,9 @@ Canvas: a 1080p TV renders 960 × 540 dp. All numbers are dp.
   scale to 1.05.
 * **Sidebar items**: icon plus label pill, focused pill in cream, the active page marked amber.
 * **Free space**: every row and grid keeps 16 dp around cards for scale and ring, so nothing gets clipped.
+* **Apple TV** follows the system instead: the tvOS sidebar on the left (search with the system keyboard), and cards
+  whose artwork floats natively while focused (`FocusFrame artwork`: lift, tilt with the touch surface, Liquid Glass
+  highlight, overlays float along; modules/tv-artwork). Collages keep scale and ring.
 
 ## Scrolling
 
