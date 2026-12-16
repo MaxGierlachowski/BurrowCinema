@@ -2,7 +2,6 @@ package app.burrowcinema.mpv
 
 import android.os.Build
 import expo.modules.kotlin.modules.Module
-import android.os.Build
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class MpvPlayerModule : Module() {

@@ -52,7 +52,7 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
   }
 
   private fun create(): MPVLib {
-    val lib = MPVLib.create(context)
+    val lib = MPVLib.create(context) ?: error("libmpv konnte nicht gestartet werden")
     val options = mapOf(
       "vo" to "gpu",
       "gpu-context" to "android",
