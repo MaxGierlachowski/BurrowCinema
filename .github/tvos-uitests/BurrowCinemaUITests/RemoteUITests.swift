@@ -57,6 +57,15 @@ final class RemoteUITests: XCTestCase {
     nextEpisode()
   }
 
+  /// Run by smoke_tvos.sh after it emptied the app's Caches, as tvOS does when storage runs low: still signed in.
+  func testSignedInAfterPurge() {
+    app.launch()
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+    // The sidebar exists only when signed in; its Start entry carries the house symbol.
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "still signed in after the purge")
+    shot("18-after-purge")
+  }
+
   /// Server address with the system keyboard, then Quick Connect (the mock approves the code).
   func login() {
     XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 30), "login screen")

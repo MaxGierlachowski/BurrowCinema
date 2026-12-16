@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Apple TV smoke test in the tvOS simulator: starts the mock Jellyfin with generated media, installs the app fresh
 # and runs the Siri Remote UI test (.github/tvos-uitests): Quick Connect login, every tab, an episode in Apple's
-# player with intro skip, Up Next and the next episode. Then checks the mock's report. Screenshots, the test result
+# player with intro skip, Up Next and the next episode; then empties the app's Caches as tvOS may and checks the app is
+# still signed in. Then checks the mock's report. Screenshots, the test result
 # and the app log land in smoke-tvos/. Exits non zero when a check fails.
 #   APP=path/to/BurrowCinema.app bash .github/scripts/smoke_tvos.sh
 set -u
@@ -36,13 +37,26 @@ xcrun simctl bootstatus "$udid" -b > /dev/null || fail "simulator did not boot"
 xcrun simctl uninstall "$udid" "$BUNDLE" 2> /dev/null
 xcrun simctl install "$udid" "$APP" || fail "install failed"
 
+uitest() { # name of the test method, log name
+  rm -rf "$OUT/$2.xcresult"
+  TEST_RUNNER_SMOKE_OUT=$OUT TEST_RUNNER_MOCK_URL=$MOCK xcodebuild test \
+    -project .github/tvos-uitests/BurrowCinemaUITests.xcodeproj -scheme BurrowCinemaUITests \
+    -destination "id=$udid" -derivedDataPath "${UITEST_DERIVED_DATA:-/tmp/bc-uitests-dd}" -resultBundlePath "$OUT/$2.xcresult" \
+    -only-testing:"BurrowCinemaUITests/RemoteUITests/$1" CODE_SIGNING_ALLOWED=NO > "$OUT/$2.log" 2>&1
+  local status=$?
+  grep -E "error:|Test Case .*(passed|failed)" "$OUT/$2.log" | tail -20
+  return $status
+}
+
 echo "===== Siri Remote UI test ====="
-rm -rf "$OUT/uitest.xcresult"
-TEST_RUNNER_SMOKE_OUT=$OUT TEST_RUNNER_MOCK_URL=$MOCK xcodebuild test \
-  -project .github/tvos-uitests/BurrowCinemaUITests.xcodeproj -scheme BurrowCinemaUITests \
-  -destination "id=$udid" -derivedDataPath "${UITEST_DERIVED_DATA:-/tmp/bc-uitests-dd}" -resultBundlePath "$OUT/uitest.xcresult" \
-  CODE_SIGNING_ALLOWED=NO > "$OUT/uitest.log" 2>&1 || fail "UI test failed"
-grep -E "error:|Test Case .*(passed|failed)" "$OUT/uitest.log" | tail -20
+uitest testCouchSession uitest || fail "UI test failed"
+
+# tvOS purges Caches when storage runs low; the session must survive that.
+echo "===== Signed in after the Caches purge ====="
+xcrun simctl terminate "$udid" "$BUNDLE" 2> /dev/null
+caches="$(xcrun simctl get_app_container "$udid" "$BUNDLE" data)/Library/Caches"
+rm -rf "${caches:?}"/*
+uitest testSignedInAfterPurge uitest-purge || fail "signed out after the Caches purge"
 
 curl -sf "$MOCK/__report" > "$OUT/report.json" || fail "no mock report"
 python3 - "$OUT/report.json" << 'EOF' || fail "report checks failed"
