@@ -1,18 +1,34 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useActiveDownloadCount } from '@shared/hooks/useDownloads'
 import { colors } from '@shared/theme'
+import { AppleTvTabs } from '@/components/tv/AppleTvTabs'
 import { TvTabs } from '@/components/tv/TvTabs'
 import { features } from '@/lib/features'
-import { isAppleTV, isTV } from '@/lib/tv'
+import { hasAppleTvSidebar, isAppleTV, isTV } from '@/lib/tv'
 
 /**
- * System tab bar (Material 3 on Android, native on iOS, the tvOS tab bar on Apple TV); a sidebar on Android TV.
- * Android allows five tabs, so the settings open from the gear in the library; Apple TV has Filme, Serien and
- * Einstellungen as text-only tabs, like the Apple TV app. The Downloads tab counts what Radarr and Sonarr load right now.
+ * System navigation: Material 3 tab bar on Android, native tab bar on iOS, the tvOS sidebar on Apple TV (tab bar at
+ * the top before tvOS 18); an own sidebar on Android TV. Android allows five tabs, so the settings open from the gear
+ * in the library; Apple TV has Filme, Serien and Einstellungen as tabs, like the Apple TV app. The Downloads tab
+ * counts what Radarr and Sonarr load right now (tvOS has no badges in the sidebar).
  */
 export default function TabLayout() {
   const active = useActiveDownloadCount()
   if (isTV && features.tvShell && !isAppleTV) return <TvTabs />
+  if (hasAppleTvSidebar) {
+    return (
+      <AppleTvTabs>
+        <AppleTvTabs.Screen name="index" options={{ title: 'Start', systemImage: 'house' }} />
+        <AppleTvTabs.Screen name="search" options={{ title: 'Suche', systemImage: 'magnifyingglass' }} />
+        <AppleTvTabs.Screen name="movies" options={{ title: 'Filme', systemImage: 'film' }} />
+        <AppleTvTabs.Screen name="series" options={{ title: 'Serien', systemImage: 'tv' }} />
+        <AppleTvTabs.Screen name="folders" options={{ title: 'Ordner', systemImage: 'folder' }} />
+        <AppleTvTabs.Screen name="downloads" options={{ title: 'Downloads', systemImage: 'arrow.down.circle' }} />
+        <AppleTvTabs.Screen name="preferences" options={{ title: 'Einstellungen', systemImage: 'gearshape' }} />
+        <AppleTvTabs.Screen name="draws" options={{ hidden: true }} />
+      </AppleTvTabs>
+    )
+  }
   return (
     <NativeTabs
       backgroundColor={colors.card}

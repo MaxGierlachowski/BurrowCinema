@@ -1,0 +1,58 @@
+import { createStandardRouterNavigator, TabRouter, type NavigatorContentProps } from 'expo-router'
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { SidebarTabsView } from '../../../modules/apple-tv-tabs'
+
+type SidebarTabOptions = {
+  title?: string
+  /** SF Symbol name. */
+  systemImage?: string
+  /** A route of the folder that is not a tab on Apple TV. */
+  hidden?: boolean
+}
+
+function SidebarTabsContent({ state, descriptors, actions }: NavigatorContentProps<SidebarTabOptions>) {
+  const selected = state.routes[state.index]
+  const routes = state.routes.filter((route) => !descriptors[route.key].options.hidden)
+  // A tab's screen mounts on its first visit and then stays, as with the system tab bar. Names, not keys: the first
+  // visit turns a tab's placeholder route into a real one with a new key, and the tab's native child must stay.
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([selected.name]))
+  if (!visited.has(selected.name)) setVisited(new Set(visited).add(selected.name))
+  const tabs = routes.map((route) => {
+    const { title = route.name, systemImage = 'circle' } = descriptors[route.key].options
+    return { key: route.name, title, systemImage }
+  })
+  return (
+    <SidebarTabsView
+      style={styles.fill}
+      tabs={tabs}
+      selectedKey={selected.name}
+      onSelect={({ nativeEvent }) => actions.navigate(nativeEvent.key)}
+    >
+      {routes.map((route) => (
+        <View key={route.name} collapsable={false} style={StyleSheet.absoluteFill}>
+          {visited.has(route.name) && descriptors[route.key].render()}
+        </View>
+      ))}
+    </SidebarTabsView>
+  )
+}
+
+const styles = StyleSheet.create({ fill: { flex: 1 } })
+
+/**
+ * Apple TV navigation: the tvOS sidebar on the left (modules/apple-tv-tabs), as in the Apple TV app.
+ * The router state holds only visited tabs, so the others get a placeholder route and descriptor keyed by their name,
+ * as Expo Router's own tab navigators do; the sidebar lists every tab from the start.
+ */
+export const AppleTvTabs = createStandardRouterNavigator(SidebarTabsContent, TabRouter, {
+  processDescriptors: (descriptors, state, describe) => {
+    const missing = state.routeNames.filter((name) => !state.routes.some((route) => route.name === name))
+    return { ...descriptors, ...Object.fromEntries(missing.map((name) => [name, describe({ key: undefined, name })])) }
+  },
+  processState: (state) => {
+    const focusedKey = state.routes[state.index]?.key
+    const routes = state.routeNames.map((name) => state.routes.find((route) => route.name === name) ?? { key: name, name })
+    return { ...state, routes, index: Math.max(0, routes.findIndex((route) => route.key === focusedKey)) }
+  },
+})

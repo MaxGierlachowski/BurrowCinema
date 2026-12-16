@@ -29,10 +29,11 @@ final class RemoteUITests: XCTestCase {
     }
   }
 
-  /// Label of the focused element (a card's label includes its texts).
+  /// Label of the focused element (a card's label includes its texts; a sidebar cell carries it on its button).
   func focused() -> String {
     let element = app.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true"))
-    return element.exists ? element.label : ""
+    guard element.exists else { return "" }
+    return element.label.isEmpty ? element.buttons.firstMatch.label : element.label
   }
 
   /// Presses the direction until the focused element shows the text, like the Android TV driver.
@@ -68,21 +69,26 @@ final class RemoteUITests: XCTestCase {
     press(.menu)
     press(.down)
     press(.select)
-    XCTAssertTrue(app.tabBars.buttons["Start"].waitForExistence(timeout: 40), "signed in")
+    XCTAssertTrue(app.buttons["Fortsetzen"].waitForExistence(timeout: 40), "signed in")
     sleep(6)
     shot("03-start")
   }
 
-  /// Up into the tab bar, along it from Start to Einstellungen and back.
+  /// Left into the sidebar; for every tab down to it, Select opens it, Menu brings the sidebar back. Then Start.
   func tabs() {
-    focus("Start", .up)
-    let tabs = ["Filme", "Serien", "Suche", "Ordner", "Downloads", "Einstellungen"]
-    for (index, tab) in tabs.enumerated() {
-      focus(tab, .right)
-      sleep(3)
-      shot(String(format: "%02d-tab-%@", 4 + index, tab.lowercased()))
-    }
     focus("Start", .left)
+    shot("04-sidebar")
+    let tabs = ["Suche", "Filme", "Serien", "Ordner", "Downloads", "Einstellungen"]
+    for (index, tab) in tabs.enumerated() {
+      focus(tab, .down)
+      press(.select)
+      sleep(3)
+      shot(String(format: "%02d-tab-%@", 5 + index, tab.lowercased()))
+      press(.menu)
+      sleep(1)
+    }
+    focus("Start", .up)
+    press(.select)
     sleep(3)
   }
 
@@ -90,24 +96,24 @@ final class RemoteUITests: XCTestCase {
   func nextEpisode() {
     // The first Severance card is the "Nächste Folgen" row (S1:F2).
     focus("Severance", .down)
-    shot("10-next-episodes-row")
+    shot("11-next-episodes-row")
     press(.select)
     sleep(4)
-    shot("11-episode")
+    shot("12-episode")
     focus("Abspielen", .down)
     press(.select)
     sleep(6)
-    shot("12-intro")
+    shot("13-intro")
     press(.select)
     sleep(3)
-    shot("13-after-skip")
+    shot("14-after-skip")
     sleep(25)
-    shot("14-up-next")
+    shot("15-up-next")
     sleep(15)
-    shot("15-next-episode")
+    shot("16-next-episode")
     press(.menu, times: 3)
     sleep(4)
-    shot("16-back")
+    shot("17-back")
     XCTAssertEqual(app.state, .runningForeground)
   }
 }
