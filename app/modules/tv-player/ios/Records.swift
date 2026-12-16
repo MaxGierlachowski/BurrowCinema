@@ -15,6 +15,11 @@ struct PlayerItemRecord: Record {
   /// Subtitle language to select at the start (ISO 639 code), "" for off, nil for the system choice.
   @Field var subtitleLanguage: String? = nil
   @Field var audioLanguage: String? = nil
+  /// How Jellyfin delivers it (DirectPlay, Remux, Transcode) and why it converts, for the playback log.
+  @Field var playMethod: String? = nil
+  @Field var transcodeReasons: [String] = []
+  /// The file on the server, e.g. "mkv hevc/hev1 HDR10 62 Mbit/s, truehd".
+  @Field var source: String? = nil
 }
 
 struct ChapterRecord: Record {

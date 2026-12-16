@@ -14,6 +14,11 @@ export type PlayerItem = {
   /** ISO 639 code, '' for off, undefined for the system choice. */
   subtitleLanguage?: string
   audioLanguage?: string
+  /** How Jellyfin delivers it and why it converts, for the playback log. */
+  playMethod?: string
+  transcodeReasons?: string[]
+  /** The file on the server, e.g. "mkv hevc/hev1 HDR10 62 Mbit/s, truehd". */
+  source?: string
 }
 export type PlayerMenu = { id: string; title: string; symbol?: string; options: { id: string; title: string; selected: boolean }[] }
 export type UpNext = { title: string; subtitle?: string; artworkUrl?: string; transitionSeconds?: number; autoPlaySeconds?: number }

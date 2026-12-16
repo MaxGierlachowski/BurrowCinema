@@ -1,4 +1,5 @@
 import AVKit
+import OSLog
 import UIKit
 
 typealias SendEvent = (_ name: String, _ body: [String: Any?]) -> Void
@@ -18,6 +19,8 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   private var notifications: [NSObjectProtocol] = []
   private var record = PlayerItemRecord()
   private var startPending = false
+  /// What actually plays, readable with `log stream` or Console: no addresses, tokens or titles.
+  private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BurrowCinema", category: "player")
   private var closed = false
 
   /** Still on screen: a new title (the next episode) plays in it instead of opening another player. */
@@ -124,6 +127,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   private func statusChanged(_ item: AVPlayerItem) {
     switch item.status {
     case .readyToPlay:
+      logPlayback(item)
       if startPending {
         startPending = false
         seek(to: record.startSeconds)
@@ -134,6 +138,32 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     default:
       break
     }
+  }
+
+  /** One line per stream: how Jellyfin delivers it, the video format and whether tvOS may switch the TV's mode. */
+  private func logPlayback(_ item: AVPlayerItem) {
+    let video = item.tracks.compactMap(\.assetTrack).first { $0.mediaType == .video }
+    let format = (video?.formatDescriptions as? [CMFormatDescription])?.first
+    let codec = format.map { fourCC(CMFormatDescriptionGetMediaSubType($0)) } ?? "?"
+    let transfer = format.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String }
+    let range = switch (codec, transfer) {
+    case ("dvh1", _), ("dvhe", _): "Dolby Vision"
+    case (_, String(kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ)): "HDR10"
+    case (_, String(kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG)): "HLG"
+    default: "SDR"
+    }
+    let display = controller.view.window?.avDisplayManager
+    log.info("""
+      source=\(self.record.source ?? "?", privacy: .public) → play \(self.record.playMethod ?? "?", privacy: .public) reasons=\(self.record.transcodeReasons.joined(separator: ","), privacy: .public) \
+      video=\(codec, privacy: .public) \(range, privacy: .public) \(Int(item.presentationSize.width))x\(Int(item.presentationSize.height)) \
+      fps=\(video?.nominalFrameRate ?? 0) hdrEligible=\(AVPlayer.eligibleForHDRPlayback) \
+      matchContent=\(display?.isDisplayCriteriaMatchingEnabled ?? false) criteria=\(display?.preferredDisplayCriteria != nil) \
+      switching=\(display?.isDisplayModeSwitchInProgress ?? false)
+      """)
+  }
+
+  private func fourCC(_ code: FourCharCode) -> String {
+    String(bytes: [24, 16, 8, 0].map { UInt8((code >> $0) & 0xFF) }, encoding: .ascii) ?? "?"
   }
 
   /** Starts with the tracks remembered for the series; afterwards the info panel is in charge. */

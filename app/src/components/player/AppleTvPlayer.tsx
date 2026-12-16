@@ -59,7 +59,25 @@ function playerItem(session: Session, item: BaseItem, resolved: ResolvedPlayback
     })),
     subtitleLanguage: resolved.subtitleStreamIndex < 0 ? '' : language(resolved.subtitleStreamIndex, resolved.subtitleStreams),
     audioLanguage: language(resolved.audioStreamIndex, resolved.audioStreams),
+    playMethod: resolved.playMethod,
+    transcodeReasons: resolved.transcodeReasons,
+    source: sourceSummary(resolved),
   }
+}
+
+/** The file on the server for the playback log, without names or paths. */
+function sourceSummary({ mediaSource }: ResolvedPlayback) {
+  const streams = mediaSource.MediaStreams ?? []
+  const video = streams.find((m) => m.Type === 'Video')
+  const audio = streams.find((m) => m.Type === 'Audio' && m.IsDefault) ?? streams.find((m) => m.Type === 'Audio')
+  const codec = video && [video.Codec, video.CodecTag].filter(Boolean).join('/')
+  const bitrate = video?.BitRate ?? mediaSource.Bitrate
+  return [
+    [mediaSource.Container, codec, video?.VideoRangeType, bitrate && `${Math.round(bitrate / 1_000_000)} Mbit/s`].filter(Boolean).join(' '),
+    audio?.Codec,
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /**
