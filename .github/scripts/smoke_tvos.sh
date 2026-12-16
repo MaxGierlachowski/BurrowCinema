@@ -2,7 +2,7 @@
 # Apple TV smoke test in the tvOS simulator: starts the mock Jellyfin with generated media, installs the app fresh
 # and runs the Siri Remote UI test (.github/tvos-uitests): Quick Connect login, every tab, an episode in Apple's
 # player with intro skip, Up Next and the next episode; then empties the app's Caches as tvOS may and checks the app is
-# still signed in; then the Top Shelf on the home screen opens and plays a title. Then checks the mock's report. Screenshots, the test result
+# still signed in; then a server stream whose preferred variant starts slowly; then the Top Shelf on the home screen opens and plays a title. Then checks the mock's report. Screenshots, the test result
 # and the app log land in smoke-tvos/. Exits non zero when a check fails.
 #   APP=path/to/BurrowCinema.app bash .github/scripts/smoke_tvos.sh
 set -u
@@ -58,6 +58,9 @@ caches="$(xcrun simctl get_app_container "$udid" "$BUNDLE" data)/Library/Caches"
 rm -rf "${caches:?}"/*
 uitest testSignedInAfterPurge uitest-purge || fail "signed out after the Caches purge"
 
+echo "===== Server stream (HLS with a slow preferred variant) ====="
+uitest testServerStream uitest-stream || fail "server stream test failed"
+
 echo "===== Top Shelf ====="
 uitest testTopShelf uitest-topshelf || fail "Top Shelf failed"
 
@@ -79,6 +82,8 @@ checks = {
     'e3 started by Up Next': bool(of('e3', 'playing')),
     'e3 stopped on Menu': bool(of('e3', 'stopped')),
     'Arrival played from the Top Shelf': bool(of('m1', 'playing')),
+    'Her: the stream the server prefers, not its fallback': r['hlsVariants']['copy'] > 0 and r['hlsVariants']['fallback'] == 0,
+    'Her: the player took over the warmed-up job, the server started it once': r['hlsCopyJobs'] == 1,
 }
 for name, ok in checks.items():
     print(f"{'ok  ' if ok else 'FAIL'} {name}")

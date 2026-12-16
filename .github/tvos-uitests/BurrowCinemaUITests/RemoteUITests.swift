@@ -67,6 +67,21 @@ final class RemoteUITests: XCTestCase {
     shot("18-after-purge")
   }
 
+  /// Run by smoke_tvos.sh: "Her" comes from the server as HLS, with the stream the server prefers first and a fallback
+  /// after it, and the preferred one starts slowly (mock-jellyfin.cjs, appleStream). Apple's player must play it.
+  func testServerStream() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(4)
+    focus("Whiplash", .down)
+    focus("Her", .right)
+    press(.playPause)
+    sleep(25)
+    shot("18-server-stream")
+    press(.menu)
+    sleep(3)
+  }
+
   /// Run by smoke_tvos.sh after the couch session: with the app icon focused on the home screen, the Top Shelf shows
   /// Weiterschauen; Select opens the title in the app, Play/Pause plays it.
   func testTopShelf() {

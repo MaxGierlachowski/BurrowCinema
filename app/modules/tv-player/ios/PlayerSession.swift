@@ -11,6 +11,17 @@ typealias SendEvent = (_ name: String, _ body: [String: Any?]) -> Void
  */
 @MainActor
 final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
+  /**
+   The User-Agent of the player's requests, also sent by JavaScript when it starts a server stream ahead (warmUpHls).
+   Jellyfin keys a stream it converts by file, User-Agent, device and play session, so with one User-Agent the player
+   takes over the stream started for it instead of the server starting it again.
+   */
+  nonisolated static let userAgent: String = {
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+    let os = ProcessInfo.processInfo.operatingSystemVersion
+    return "BurrowCinema/\(version) tvOS/\(os.majorVersion).\(os.minorVersion)"
+  }()
+
   private let controller = AVPlayerViewController()
   private let player = AVPlayer()
   private let send: SendEvent
@@ -80,7 +91,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
       return
     }
     self.record = record
-    let item = AVPlayerItem(url: url)
+    let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: Self.userAgent]))
     item.externalMetadata = Metadata.items(for: record)
     if !record.chapters.isEmpty {
       item.navigationMarkerGroups = [Metadata.chapters(record.chapters)]

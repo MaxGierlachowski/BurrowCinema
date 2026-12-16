@@ -209,6 +209,8 @@ let connectPolls = 0
 const report = {
   playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
+  // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
+  hlsVariants: { copy: 0, fallback: 0 }, hlsCopyJobs: 0,
 }
 
 function userData(item) {
@@ -222,7 +224,51 @@ function userData(item) {
   return data
 }
 
-function mediaSource(item, directPlay = true) {
+// Like Jellyfin for AVPlayer with an HDR film (DynamicHlsHelper): the master playlist lists the copied picture first
+// and a re-encoded H.264 fallback after it, with the same bandwidth. The copy's first init segment takes 8 s, as when
+// the server starts the stream cold from network storage; AVPlayer gives a variant about 6 s, then takes the next one.
+// Jellyfin keys a job by file, User-Agent, device and play session (StreamingHelpers.GetOutputFilePath): a request
+// with another User-Agent starts a new job, cold again, and stops the running one.
+// (The VIDEO-RANGE labels are left out: the simulator shows no HDR.)
+const APPLE_STREAM = '/Videos/m2/apple/master.m3u8'
+const COLD_START_MS = 8000
+let copyJob = null
+
+function appleStream(req, res, p, q) {
+  const file = p.split('/').pop()
+  const variant = q.variant === 'fallback' ? 'fallback' : 'copy'
+  trackStream(req, res, 'hls')
+  if (file === 'master.m3u8') {
+    const inf = '#EXT-X-STREAM-INF:BANDWIDTH=900000,AVERAGE-BANDWIDTH=900000,CODECS="avc1.42c01e,mp4a.40.2",RESOLUTION=640x360,FRAME-RATE=25'
+    const body = ['#EXTM3U', inf, 'main.m3u8?variant=copy', inf, 'main.m3u8?variant=fallback&AllowVideoStreamCopy=false', ''].join('\n')
+    res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' })
+    return res.end(body)
+  }
+  if (file === 'main.m3u8') {
+    const playlist = fs.readFileSync(path.join(MEDIA, 'hls-fmp4', 'index.m3u8'), 'utf8')
+      .replace('URI="init.mp4"', `URI="init.mp4?variant=${variant}"`)
+      .replace(/^(seg\d+\.m4s)$/gm, `$1?variant=${variant}`)
+    res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' })
+    return res.end(playlist)
+  }
+  if (file === 'init.mp4') {
+    const send = () => sendFile(req, res, path.join(MEDIA, 'hls-fmp4', 'init.mp4'), 'video/mp4')
+    const userAgent = req.headers['user-agent'] ?? ''
+    if (variant === 'copy' && copyJob !== userAgent) {
+      copyJob = userAgent
+      report.hlsCopyJobs++
+      return setTimeout(send, COLD_START_MS)
+    }
+    return send()
+  }
+  if (/^seg\d+\.m4s$/.test(file)) {
+    report.hlsVariants[variant]++
+    return sendFile(req, res, path.join(MEDIA, 'hls-fmp4', file), 'video/iso.segment')
+  }
+  return notFound(res)
+}
+
+function mediaSource(item, directPlay = true, avPlayer = false) {
   const id = item.Id
   const noAudio = id === 'm3'
   const streams = [{ Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' }]
@@ -233,11 +279,16 @@ function mediaSource(item, directPlay = true) {
     SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.subrip`,
   })
   const canDirect = directPlay && id !== 'm2'
+  const apple = !canDirect && avPlayer
   return {
     Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.mp4`, Protocol: 'File', IsRemote: false, Container: 'mp4', RunTimeTicks: RUNTIME,
     Size: 5_000_000, Bitrate: 700_000, ETag: `etag-${id}`, SupportsDirectPlay: canDirect, SupportsDirectStream: canDirect, SupportsTranscoding: true,
-    TranscodingUrl: canDirect ? undefined : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=VideoCodecNotSupported`,
-    TranscodingSubProtocol: canDirect ? undefined : 'hls', TranscodingContainer: canDirect ? undefined : 'ts',
+    TranscodingUrl: canDirect
+      ? undefined
+      : apple
+        ? `${APPLE_STREAM}?MediaSourceId=ms-${id}&VideoCodec=hevc,h264&AudioCodec=aac&SegmentContainer=mp4&TranscodeReasons=ContainerNotSupported`
+        : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=VideoCodecNotSupported`,
+    TranscodingSubProtocol: canDirect ? undefined : 'hls', TranscodingContainer: canDirect ? undefined : apple ? 'mp4' : 'ts',
     MediaStreams: streams, DefaultAudioStreamIndex: noAudio ? undefined : 1, DefaultSubtitleStreamIndex: -1, HasSegments: !!segments[id],
   }
 }
@@ -428,7 +479,8 @@ function handle(req, res, body) {
       AudioStreamIndex: info.AudioStreamIndex, SubtitleStreamIndex: info.SubtitleStreamIndex, MaxStreamingBitrate: info.MaxStreamingBitrate,
       HasDeviceProfile: !!info.DeviceProfile,
     })
-    return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false)] })
+    const avPlayer = /AVPlayer/.test(info.DeviceProfile?.Name ?? '')
+    return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false, avPlayer)] })
   }
   if ((match = /^\/MediaSegments\/([^/]+)$/.exec(p))) {
     const items = (segments[match[1]] ?? []).map(([Type, start, end], i) => ({ Id: `${match[1]}-seg${i}`, ItemId: match[1], Type, StartTicks: start * TICKS, EndTicks: end * TICKS }))
@@ -457,6 +509,7 @@ function handle(req, res, body) {
     }
     return sendFile(req, res, path.join(MEDIA, match[1] === 'm3' ? 'test-noaudio.mp4' : 'test.mp4'), 'video/mp4')
   }
+  if (p.startsWith(path.dirname(APPLE_STREAM) + '/')) return appleStream(req, res, p, q)
   if ((match = /^\/Videos\/[^/]+\/(?:master|main|index)\.m3u8$/.exec(p))) {
     trackStream(req, res, 'hls')
     return sendFile(req, res, path.join(MEDIA, 'hls', 'index.m3u8'), 'application/vnd.apple.mpegurl')

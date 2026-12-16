@@ -17,6 +17,9 @@ public final class TvPlayerModule: Module {
     /// Whether the TV shows HDR right now (also false when it is switched to SDR in the settings).
     Function("isHdrEligible") { AVPlayer.eligibleForHDRPlayback }
 
+    /// The User-Agent of the player's requests (PlayerSession.userAgent).
+    Constant("userAgent") { PlayerSession.userAgent }
+
     AsyncFunction("present") { [weak self] (record: PlayerItemRecord) in
       try MainActor.assumeIsolated {
         guard let self else { return }

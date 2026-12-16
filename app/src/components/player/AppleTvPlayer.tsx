@@ -22,6 +22,7 @@ import { trackKey, usePlaybackSession } from '@/lib/player/usePlaybackSession'
 import { useProgressReporter } from '@/lib/player/useProgressReporter'
 import { segmentAction, useSegments } from '@/lib/player/useSegments'
 import { mayAutoPlay, noteAutoPlay, noteInteraction, useAdjacentEpisodes } from '@/lib/player/useUpNext'
+import { warmUpHls } from '@/lib/player/warmUpHls'
 import { qk } from '@/lib/queryKeys'
 import { playHref, type PlayParams } from '@/lib/routes'
 import { TvPlayer, type PlayerItem, type PlayerMenu } from '../../../modules/tv-player'
@@ -65,10 +66,29 @@ function playerItem(session: Session, item: BaseItem, resolved: ResolvedPlayback
   }
 }
 
+const sourceVideo = (source: ResolvedPlayback['mediaSource']) => source.MediaStreams?.find((m) => m.Type === 'Video')
+
+/**
+ * Jellyfin streams an HDR film with its picture copied and adds a re-encoded SDR H.264 variant. Apple's player starts
+ * on the SDR one and rejects the HDR one in the master playlist, and every switch makes the server stop one job for
+ * the other. So on a TV that shows HDR the player gets the copied variant's own playlist. That playlist carries no
+ * subtitles (they are listed in the master), so with subtitles on the server's whole stream plays as before.
+ */
+function playsHdrVariant(resolved: ResolvedPlayback) {
+  const range = sourceVideo(resolved.mediaSource)?.VideoRangeType ?? 'SDR'
+  return (
+    resolved.playMethod === 'Transcode' &&
+    resolved.subtitleStreamIndex < 0 &&
+    range !== 'SDR' &&
+    range !== 'Unknown' &&
+    !!TvPlayer?.isHdrEligible()
+  )
+}
+
 /** The file on the server for the playback log, without names or paths. */
 function sourceSummary({ mediaSource }: ResolvedPlayback) {
   const streams = mediaSource.MediaStreams ?? []
-  const video = streams.find((m) => m.Type === 'Video')
+  const video = sourceVideo(mediaSource)
   const audio = streams.find((m) => m.Type === 'Audio' && m.IsDefault) ?? streams.find((m) => m.Type === 'Audio')
   const codec = video && [video.Codec, video.CodecTag].filter(Boolean).join('/')
   const bitrate = video?.BitRate ?? mediaSource.Bitrate
@@ -82,9 +102,10 @@ function sourceSummary({ mediaSource }: ResolvedPlayback) {
 
 /**
  * Menus in the transport bar for what the system's own panels cannot do: audio tracks of a server stream (HLS has
- * one audio track), subtitles of a direct played file (they come with the HLS stream) and the quality.
+ * one audio track), subtitles of a direct played file or of the HDR variant alone (otherwise they come with the HLS
+ * stream) and the quality.
  */
-function playerMenus(resolved: ResolvedPlayback, maxBitrate: number): PlayerMenu[] {
+function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant: boolean): PlayerMenu[] {
   const menus: PlayerMenu[] = []
   if (resolved.playMethod !== 'DirectPlay' && resolved.audioStreams.length > 1) {
     menus.push({
@@ -98,7 +119,7 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number): PlayerMenu
       })),
     })
   }
-  if (resolved.playMethod === 'DirectPlay' && resolved.subtitleStreams.length) {
+  if ((resolved.playMethod === 'DirectPlay' || hdrVariant) && resolved.subtitleStreams.length) {
     menus.push({
       id: 'subtitles',
       title: 'Untertitel',
@@ -172,16 +193,33 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   })
 
   // The first stream opens the player, a renegotiated one (audio, subtitles, quality, fallback) replaces it in place.
+  // A server stream is started first, so the player gets the variant the server prefers (warmUpHls).
   const presented = useRef(false)
+  const [opening, setOpening] = useState(true)
   const playSessionId = resolved.playSessionId
   useEffect(() => {
-    if (!TvPlayer) return
+    const player = TvPlayer
+    if (!player) return
     const { item, resolved, negotiation } = latest.current
-    const content = playerItem(session, item, resolved)
-    if (presented.current) TvPlayer.load(content).catch(ignore)
-    else TvPlayer.present(content).catch((e: Error) => negotiation.setError(e.message))
-    presented.current = true
-    TvPlayer.setMenus(playerMenus(resolved, negotiation.maxBitrate)).catch(ignore)
+    const cancel = new AbortController()
+    const open = async () => {
+      const hdrVariant = playsHdrVariant(resolved)
+      let url = resolved.url
+      if (resolved.playMethod === 'Transcode') {
+        const headers = { ...resolved.headers, 'User-Agent': player.userAgent }
+        const preferred = await warmUpHls(resolved.url, headers, cancel.signal)
+        if (hdrVariant && preferred) url = preferred
+      }
+      if (cancel.signal.aborted) return
+      const content = { ...playerItem(session, item, resolved), url }
+      if (presented.current) player.load(content).catch(ignore)
+      else player.present(content).catch((e: Error) => negotiation.setError(e.message))
+      presented.current = true
+      setOpening(false)
+      player.setMenus(playerMenus(resolved, negotiation.maxBitrate, hdrVariant && url !== resolved.url)).catch(ignore)
+    }
+    void open()
+    return () => cancel.abort()
   }, [session, playSessionId])
 
   // Credits are left to the next episode proposal; the other segments get a skip button.
@@ -274,7 +312,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   }, [reporter, paused])
 
   // Under Apple's player; only seen for a moment while it opens or closes.
-  return <View className="flex-1 bg-black" />
+  return opening ? <Loading /> : <View className="flex-1 bg-black" />
 }
 
 function currentChoice(playback: ResolvedPlayback) {

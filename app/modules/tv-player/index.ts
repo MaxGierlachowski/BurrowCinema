@@ -35,6 +35,8 @@ type Events = {
 }
 
 declare class TvPlayerModule extends NativeModule<Events> {
+  /** The User-Agent of the player's requests; a request sent ahead for the player uses it too (warmUpHls). */
+  readonly userAgent: string
   isHdrEligible(): boolean
   present(item: PlayerItem): Promise<void>
   load(item: PlayerItem): Promise<void>
