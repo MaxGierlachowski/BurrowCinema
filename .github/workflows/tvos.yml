@@ -1,0 +1,60 @@
+name: Apple TV
+
+# Builds the Expo app for the tvOS simulator and drives it with the Siri Remote (smoke_tvos.sh) against the mock
+# Jellyfin: Quick Connect login, sidebar and every tab, search, Apple's player with intro skip and Up Next, sign-in
+# after a Caches purge, Top Shelf. Screenshots and logs are kept as an artifact.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [app/**, shared/**, .github/**]
+
+concurrency:
+  group: tvos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    # Xcode 27 with the tvOS 27 simulators (github.com/actions/runner-images, xcode-27 image).
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install ffmpeg
+        run: command -v ffmpeg || brew install ffmpeg
+
+      - name: Prebuild
+        working-directory: app
+        # config-tv (isTV in app.json) turns the iOS project into an Apple TV project.
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+
+      - name: Build for the simulator
+        working-directory: app/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace BurrowCinema.xcworkspace -scheme BurrowCinema -configuration Release \
+            -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath build \
+            ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build | tail -40
+
+      - name: Drive the app in the simulator
+        env:
+          APP: app/ios/build/Build/Products/Release-appletvsimulator/BurrowCinema.app
+        run: bash .github/scripts/smoke_tvos.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-tvos
+          path: smoke-tvos
