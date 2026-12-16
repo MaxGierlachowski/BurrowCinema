@@ -1,0 +1,65 @@
+name: iOS
+
+# Builds the iPhone app on a macOS runner (free for public repositories).
+# Every change to main and every pull request only checks that the app compiles (unsigned).
+# A release tag (001, 002, ...) or a manual start signs the app and uploads it to TestFlight,
+# once these are set under Settings, Secrets and variables, Actions:
+#   variable APPLE_TEAM_ID     Team ID (developer.apple.com, Membership)
+#   secret   ASC_KEY_ID        App Store Connect team key with the Admin role
+#   secret   ASC_ISSUER_ID
+#   secret   ASC_KEY_P8        content of AuthKey_<id>.p8
+# The app record (bundle id app.burrowcinema) has to exist in App Store Connect before the first upload.
+
+on:
+  push:
+    branches: [main]
+    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    tags: ['[0-9]*']
+  pull_request:
+    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    env:
+      # iPhone app, not tvOS (app.config.js)
+      EXPO_TV: '0'
+      EXPO_PUBLIC_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx expo prebuild --platform ios
+
+      - name: Compile check (unsigned)
+        if: env.UPLOAD != 'true'
+        run: ../.github/scripts/ios-build.sh check
+
+      - name: Sign and upload to TestFlight
+        if: env.UPLOAD == 'true'
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: ../.github/scripts/ios-build.sh upload
