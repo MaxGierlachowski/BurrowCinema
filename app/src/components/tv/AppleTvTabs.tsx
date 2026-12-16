@@ -1,5 +1,5 @@
 import { createStandardRouterNavigator, TabRouter, type NavigatorContentProps } from 'expo-router'
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context'
 import { SidebarTabsView } from '../../../modules/apple-tv-tabs'
@@ -8,8 +8,18 @@ type SidebarTabOptions = {
   title?: string
   /** SF Symbol name. */
   systemImage?: string
+  /** The search tab: the system search field and keyboard, the screen shows the results (useSystemSearchText). */
+  search?: boolean
+  searchPrompt?: string
   /** A route of the folder that is not a tab on Apple TV. */
   hidden?: boolean
+}
+
+const SystemSearchText = createContext<string | undefined>(undefined)
+
+/** Text of the tvOS search field on the search tab of the sidebar; undefined elsewhere (the screen draws its own). */
+export function useSystemSearchText() {
+  return useContext(SystemSearchText)
 }
 
 function SidebarTabsContent({ state, descriptors, actions }: NavigatorContentProps<SidebarTabOptions>) {
@@ -22,16 +32,20 @@ function SidebarTabsContent({ state, descriptors, actions }: NavigatorContentPro
   // SwiftUI knows the tabs' safe area (overscan and the sidebar), pages read it with useSafeAreaInsets.
   const windowInsets = useSafeAreaInsets()
   const [insets, setInsets] = useState<EdgeInsets>(windowInsets)
+  const [searchText, setSearchText] = useState('')
   const tabs = routes.map((route) => {
-    const { title = route.name, systemImage = 'circle' } = descriptors[route.key].options
-    return { key: route.name, title, systemImage }
+    const { title = route.name, systemImage = 'circle', search } = descriptors[route.key].options
+    return { key: route.name, title, systemImage, search }
   })
+  const searchRoute = routes.find((route) => descriptors[route.key].options.search)
   return (
     <SidebarTabsView
       style={styles.fill}
       tabs={tabs}
       selectedKey={selected.name}
       onSelect={({ nativeEvent }) => actions.navigate(nativeEvent.key)}
+      searchPrompt={searchRoute && descriptors[searchRoute.key].options.searchPrompt}
+      onSearchText={({ nativeEvent }) => setSearchText(nativeEvent.text)}
       onSafeAreaInsets={({ nativeEvent }) => {
         const { top, left, bottom, right } = nativeEvent
         if (top !== insets.top || left !== insets.left || bottom !== insets.bottom || right !== insets.right) {
@@ -42,7 +56,9 @@ function SidebarTabsContent({ state, descriptors, actions }: NavigatorContentPro
       {routes.map((route) => (
         <View key={route.name} collapsable={false} style={StyleSheet.absoluteFill}>
           <SafeAreaInsetsContext.Provider value={insets}>
-            {visited.has(route.name) && descriptors[route.key].render()}
+            <SystemSearchText.Provider value={route === searchRoute ? searchText : undefined}>
+              {visited.has(route.name) && descriptors[route.key].render()}
+            </SystemSearchText.Provider>
           </SafeAreaInsetsContext.Provider>
         </View>
       ))}
@@ -65,6 +81,13 @@ export const AppleTvTabs = createStandardRouterNavigator(SidebarTabsContent, Tab
   processState: (state) => {
     const focusedKey = state.routes[state.index]?.key
     const routes = state.routeNames.map((name) => state.routes.find((route) => route.name === name) ?? { key: name, name })
-    return { ...state, routes, index: Math.max(0, routes.findIndex((route) => route.key === focusedKey)) }
+    return {
+      ...state,
+      routes,
+      index: Math.max(
+        0,
+        routes.findIndex((route) => route.key === focusedKey),
+      ),
+    }
   },
 })

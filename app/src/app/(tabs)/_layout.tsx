@@ -19,7 +19,10 @@ export default function TabLayout() {
     return (
       <AppleTvTabs>
         <AppleTvTabs.Screen name="index" options={{ title: 'Start', systemImage: 'house' }} />
-        <AppleTvTabs.Screen name="search" options={{ title: 'Suche', systemImage: 'magnifyingglass' }} />
+        <AppleTvTabs.Screen
+          name="search"
+          options={{ title: 'Suche', systemImage: 'magnifyingglass', search: true, searchPrompt: 'Filme und Serien suchen' }}
+        />
         <AppleTvTabs.Screen name="movies" options={{ title: 'Filme', systemImage: 'film' }} />
         <AppleTvTabs.Screen name="series" options={{ title: 'Serien', systemImage: 'tv' }} />
         <AppleTvTabs.Screen name="folders" options={{ title: 'Ordner', systemImage: 'folder' }} />

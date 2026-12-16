@@ -6,13 +6,18 @@ struct TabRecord: Record {
   @Field var title: String = ""
   /// SF Symbol name.
   @Field var systemImage: String = ""
+  /// The search tab: tvOS shows its search field and keyboard above the tab's content.
+  @Field var search: Bool = false
 }
 
 final class SidebarTabsProps: ExpoSwiftUI.ViewProps {
   @Field var tabs: [TabRecord] = []
   @Field var selectedKey: String = ""
+  @Field var searchPrompt: String = ""
   /// The person picked a tab: `{ key }`.
   var onSelect = EventDispatcher()
+  /// The text in the search field: `{ text }`.
+  var onSearchText = EventDispatcher()
   /// The tabs' safe area (TV overscan plus the room of the sidebar): `{ top, left, bottom, right }`.
   var onSafeAreaInsets = EventDispatcher()
 }
@@ -21,17 +26,26 @@ final class SidebarTabsProps: ExpoSwiftUI.ViewProps {
 /// sidebar on the left. React renders one child per tab, in the order of `tabs`; each becomes that tab's content.
 struct SidebarTabsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: SidebarTabsProps
+  @State private var searchText = ""
 
   var body: some View {
     if #available(tvOS 18.0, *) {
       TabView(selection: selection) {
         ForEach(Array(props.tabs.enumerated()), id: \.element.key) { index, tab in
-          Tab(tab.title, systemImage: tab.systemImage, value: tab.key) {
-            content(at: index)
+          Tab(tab.title, systemImage: tab.systemImage, value: tab.key, role: tab.search ? .search : nil) {
+            if tab.search {
+              NavigationStack {
+                content(at: index)
+                  .searchable(text: $searchText, prompt: props.searchPrompt)
+              }
+            } else {
+              content(at: index)
+            }
           }
         }
       }
       .tabViewStyle(.sidebarAdaptable)
+      .onChange(of: searchText) { _, text in props.onSearchText(["text": text]) }
     }
   }
 

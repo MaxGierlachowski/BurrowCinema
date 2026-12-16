@@ -83,6 +83,7 @@ final class RemoteUITests: XCTestCase {
       focus(tab, .down)
       press(.select)
       sleep(3)
+      if tab == "Suche" { search() }
       shot(String(format: "%02d-tab-%@", 5 + index, tab.lowercased()))
       press(.menu)
       sleep(1)
@@ -90,6 +91,15 @@ final class RemoteUITests: XCTestCase {
     focus("Start", .up)
     press(.select)
     sleep(3)
+  }
+
+  /// The system keyboard of the search tab finds Dune in the library.
+  func search() {
+    app.typeText("Dune")
+    sleep(4)
+    shot("05-search-typed")
+    print("SEARCH focused: [\(focused())]")
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dune'")).firstMatch.waitForExistence(timeout: 10), "search result")
   }
 
   /// "Nächste Folgen": S1:F2 in Apple's player, skip the intro, the credits bring up Up Next, F3 starts by itself.
