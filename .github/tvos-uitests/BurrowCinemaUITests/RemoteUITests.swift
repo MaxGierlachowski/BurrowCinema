@@ -4,7 +4,8 @@ import XCTest
 /// Jellyfin (.github/scripts/mock-jellyfin.cjs). smoke_tvos.sh checks the mock's report afterwards.
 /// Screenshots go to the folder in SMOKE_OUT (passed as TEST_RUNNER_SMOKE_OUT to xcodebuild).
 final class RemoteUITests: XCTestCase {
-  let app = XCUIApplication(bundleIdentifier: "app.burrowcinema")
+  // APP_BUNDLE (TEST_RUNNER_APP_BUNDLE) for builds under another bundle id, e.g. a developer's own Apple TV.
+  let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_BUNDLE"] ?? "app.burrowcinema")
   let remote = XCUIRemote.shared
 
   override func setUp() {
