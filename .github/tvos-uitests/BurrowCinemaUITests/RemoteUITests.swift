@@ -90,7 +90,8 @@ final class RemoteUITests: XCTestCase {
   }
 
   /// Run by smoke_tvos.sh after the couch session: with the app icon focused on the home screen, the Top Shelf shows
-  /// Weiterschauen; Select opens the title in the app, Play/Pause plays it.
+  /// Weiterschauen; Select opens the title in the app (also from a closed app, with Menu back to Start), Play/Pause
+  /// plays it.
   func testTopShelf() {
     app.launch()
     XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
@@ -110,10 +111,19 @@ final class RemoteUITests: XCTestCase {
     }
     focusShelf(timeout: 330)
     shot("19-top-shelf")
+    // From the shelf with the app closed: the link starts the app on the title, and Menu goes back to Start instead of
+    // leaving the app.
+    app.terminate()
+    focusShelf(timeout: 20)
     press(.select)
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
     XCTAssertTrue(app.buttons["Von vorne"].waitForExistence(timeout: 20), "Select on the shelf opens the title")
     shot("20-from-top-shelf")
+    press(.menu)
+    sleep(3)
+    shot("20-back-from-top-shelf")
+    XCTAssertEqual(app.state, .runningForeground, "Menu on a title opened from the shelf stays in the app")
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 10), "Menu on a title opened from the shelf goes to Start")
     focusShelf(timeout: 20)
     press(.playPause)
     sleep(8)

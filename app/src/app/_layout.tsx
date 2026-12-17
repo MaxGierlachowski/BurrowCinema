@@ -29,6 +29,10 @@ import { useUpdateCheck } from '@/lib/appUpdate'
 
 SplashScreen.preventAutoHideAsync()
 
+// A link into the app (Apple TV Top Shelf, a notification) opens its screen with the tabs below it, so Back goes to
+// Start instead of leaving the app (Expo Router anchor routes).
+export const unstable_settings = { anchor: '(tabs)' }
+
 // TVs fade: sliding two full screen layers costs more on weak TV GPUs and looks busy at 3 m.
 const PUSH = isTV ? 'fade' : 'slide_from_right'
 // Phones stay upright (the player switches to landscape itself); TVs are never locked.
