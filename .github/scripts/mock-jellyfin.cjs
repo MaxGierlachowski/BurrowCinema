@@ -268,28 +268,44 @@ function appleStream(req, res, p, q) {
   return notFound(res)
 }
 
-function mediaSource(item, directPlay = true, avPlayer = false) {
+// Whiplash is a Blu-ray remux (make-media.sh test.mkv): DTS 5.1 and PGS, which Apple's player only gets converted by the
+// server. The app's second player (AetherEngine, profile "BurrowCinema AetherEngine") plays the file directly.
+const REMUX = 'm5'
+
+function mediaSource(item, directPlay = true, profile = '') {
   const id = item.Id
   const noAudio = id === 'm3'
+  const remux = id === REMUX
+  const engine = /AetherEngine/.test(profile)
   const streams = [{ Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' }]
-  if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: 'Deutsch AAC Stereo', Channels: 2, IsDefault: true })
-  streams.push({
-    // Like an SRT track inside an MKV: Jellyfin calls it subrip and delivers it under that extension.
-    Index: 2, Type: 'Subtitle', Codec: 'subrip', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: false, IsTextSubtitleStream: true,
-    SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.subrip`,
-  })
-  const canDirect = directPlay && id !== 'm2'
-  const apple = !canDirect && avPlayer
+  if (remux) streams.push({ Index: 1, Type: 'Audio', Codec: 'dts', Profile: 'DTS', Language: 'ger', DisplayTitle: 'Deutsch DTS 5.1', Channels: 6, ChannelLayout: '5.1', IsDefault: true })
+  else if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: 'Deutsch AAC Stereo', Channels: 2, IsDefault: true })
+  const canDirect = directPlay && id !== 'm2' && (!remux || engine)
+  if (remux) {
+    // Image subtitles stay in the file for direct play; for a server stream Jellyfin burns them in.
+    streams.push({
+      Index: 2, Type: 'Subtitle', Codec: 'PGSSUB', Language: 'ger', DisplayTitle: 'Deutsch (PGS)', IsExternal: false, IsTextSubtitleStream: false,
+      SupportsExternalStream: false, IsDefault: true, DeliveryMethod: canDirect ? 'Embed' : 'Encode',
+    })
+  } else {
+    streams.push({
+      // Like an SRT track inside an MKV: Jellyfin calls it subrip and delivers it under that extension.
+      Index: 2, Type: 'Subtitle', Codec: 'subrip', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: false, IsTextSubtitleStream: true,
+      SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.subrip`,
+    })
+  }
+  const apple = !canDirect && /AVPlayer/.test(profile) && !remux
+  const reasons = remux ? 'ContainerNotSupported,AudioCodecNotSupported,SubtitleCodecNotSupported' : 'VideoCodecNotSupported'
   return {
-    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.mp4`, Protocol: 'File', IsRemote: false, Container: 'mp4', RunTimeTicks: RUNTIME,
+    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.${remux ? 'mkv' : 'mp4'}`, Protocol: 'File', IsRemote: false, Container: remux ? 'mkv' : 'mp4', RunTimeTicks: RUNTIME,
     Size: 5_000_000, Bitrate: 700_000, ETag: `etag-${id}`, SupportsDirectPlay: canDirect, SupportsDirectStream: canDirect, SupportsTranscoding: true,
     TranscodingUrl: canDirect
       ? undefined
       : apple
         ? `${APPLE_STREAM}?MediaSourceId=ms-${id}&VideoCodec=hevc,h264&AudioCodec=aac&SegmentContainer=mp4&TranscodeReasons=ContainerNotSupported`
-        : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=VideoCodecNotSupported`,
+        : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=${reasons}`,
     TranscodingSubProtocol: canDirect ? undefined : 'hls', TranscodingContainer: canDirect ? undefined : apple ? 'mp4' : 'ts',
-    MediaStreams: streams, DefaultAudioStreamIndex: noAudio ? undefined : 1, DefaultSubtitleStreamIndex: -1, HasSegments: !!segments[id],
+    MediaStreams: streams, DefaultAudioStreamIndex: noAudio ? undefined : 1, DefaultSubtitleStreamIndex: remux ? 2 : -1, HasSegments: !!segments[id],
   }
 }
 
@@ -372,7 +388,9 @@ function sendFile(req, res, file, type) {
 }
 
 function trackStream(req, res, kind) {
-  const entry = { path: req.url.split('?')[0], kind, range: req.headers.range ?? null, status: 0 }
+  // How the request was signed in: the Authorization header, or the token in the URL (ApiKey).
+  const signedIn = { header: !!req.headers.authorization, urlToken: /[?&](api_?key)=/i.test(req.url) }
+  const entry = { path: req.url.split('?')[0], kind, range: req.headers.range ?? null, status: 0, ...signedIn }
   report.streamRequests.push(entry)
   res.on('finish', () => (entry.status = res.statusCode))
 }
@@ -477,10 +495,10 @@ function handle(req, res, body) {
     report.playbackInfo.push({
       ItemId: item.Id, EnableDirectPlay: info.EnableDirectPlay, StartTimeTicks: info.StartTimeTicks, MediaSourceId: info.MediaSourceId,
       AudioStreamIndex: info.AudioStreamIndex, SubtitleStreamIndex: info.SubtitleStreamIndex, MaxStreamingBitrate: info.MaxStreamingBitrate,
-      HasDeviceProfile: !!info.DeviceProfile,
+      HasDeviceProfile: !!info.DeviceProfile, Profile: info.DeviceProfile?.Name,
     })
-    const avPlayer = /AVPlayer/.test(info.DeviceProfile?.Name ?? '')
-    return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false, avPlayer)] })
+    const profile = info.DeviceProfile?.Name ?? ''
+    return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false, profile)] })
   }
   if ((match = /^\/MediaSegments\/([^/]+)$/.exec(p))) {
     const items = (segments[match[1]] ?? []).map(([Type, start, end], i) => ({ Id: `${match[1]}-seg${i}`, ItemId: match[1], Type, StartTicks: start * TICKS, EndTicks: end * TICKS }))
@@ -507,6 +525,7 @@ function handle(req, res, body) {
       res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': 1024 })
       return res.end(crypto.randomBytes(1024))
     }
+    if (match[1] === REMUX) return sendFile(req, res, path.join(MEDIA, 'test.mkv'), 'video/x-matroska')
     return sendFile(req, res, path.join(MEDIA, match[1] === 'm3' ? 'test-noaudio.mp4' : 'test.mp4'), 'video/mp4')
   }
   if (p.startsWith(path.dirname(APPLE_STREAM) + '/')) return appleStream(req, res, p, q)
