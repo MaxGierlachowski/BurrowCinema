@@ -1,7 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 const plist = require('@expo/plist').default
-const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject } = require('expo/config-plugins')
+const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withPodfileProperties, withXcodeProject } = require('expo/config-plugins')
 
 // Apple TV system integration, only for the Apple TV build (EXPO_TV=0 builds the iPhone app):
 // - Top Shelf: a TV app extension (targets/top-shelf) that shows what the app publishes through an App Group
@@ -14,6 +14,22 @@ const SOURCES = path.join(__dirname, '..', 'targets', 'top-shelf')
 const FILES = ['ContentProvider.swift', 'Info.plist', `${TARGET}.entitlements`]
 
 const appGroup = (config) => `group.${config.ios.bundleIdentifier}`
+
+// The tvOS version the app needs, set once in app.json (config-tv's tvosDeploymentTarget, which sets the app target).
+// 26.0 because the player engine's frameworks (modules/tv-player) declare it.
+function deploymentTarget(config) {
+  const tv = config.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === '@react-native-tvos/config-tv')
+  const target = tv?.[1]?.tvosDeploymentTarget
+  if (!target) throw new Error('withAppleTv: set tvosDeploymentTarget for @react-native-tvos/config-tv in app.json')
+  return target
+}
+
+// The Podfile's platform reads ios.deploymentTarget; pods (TvPlayer) may not need more than the app.
+const withPodsDeploymentTarget = (config) =>
+  withPodfileProperties(config, (mod) => {
+    mod.modResults['ios.deploymentTarget'] = deploymentTarget(config)
+    return mod
+  })
 
 const entitlements = (config) => ({
   'com.apple.security.application-groups': [appGroup(config)],
@@ -95,7 +111,7 @@ const withExtensionTarget = (config) =>
       Object.assign(entry.buildSettings, {
         SDKROOT: 'appletvos',
         TARGETED_DEVICE_FAMILY: '3',
-        TVOS_DEPLOYMENT_TARGET: fromApp.TVOS_DEPLOYMENT_TARGET ?? '16.4',
+        TVOS_DEPLOYMENT_TARGET: deploymentTarget(config),
         SWIFT_VERSION: '5.0',
         INFOPLIST_FILE: `${TARGET}/Info.plist`,
         CODE_SIGN_ENTITLEMENTS: `${TARGET}/${TARGET}.entitlements`,
@@ -111,5 +127,5 @@ const withExtensionTarget = (config) =>
 
 module.exports = function withAppleTv(config) {
   if (process.env.EXPO_TV === '0') return config
-  return withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppEntitlements(config))))
+  return withPodsDeploymentTarget(withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppEntitlements(config)))))
 }

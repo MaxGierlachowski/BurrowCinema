@@ -29,24 +29,22 @@ struct SidebarTabsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @State private var searchText = ""
 
   var body: some View {
-    if #available(tvOS 18.0, *) {
-      TabView(selection: selection) {
-        ForEach(Array(props.tabs.enumerated()), id: \.element.key) { index, tab in
-          Tab(tab.title, systemImage: tab.systemImage, value: tab.key, role: tab.search ? .search : nil) {
-            if tab.search {
-              NavigationStack {
-                content(at: index)
-                  .searchable(text: $searchText, prompt: props.searchPrompt)
-              }
-            } else {
+    TabView(selection: selection) {
+      ForEach(Array(props.tabs.enumerated()), id: \.element.key) { index, tab in
+        Tab(tab.title, systemImage: tab.systemImage, value: tab.key, role: tab.search ? .search : nil) {
+          if tab.search {
+            NavigationStack {
               content(at: index)
+                .searchable(text: $searchText, prompt: props.searchPrompt)
             }
+          } else {
+            content(at: index)
           }
         }
       }
-      .tabViewStyle(.sidebarAdaptable)
-      .onChange(of: searchText) { _, text in props.onSearchText(["text": text]) }
     }
+    .tabViewStyle(.sidebarAdaptable)
+    .onChange(of: searchText) { _, text in props.onSearchText(["text": text]) }
   }
 
   private var selection: Binding<String> {
@@ -62,7 +60,6 @@ struct SidebarTabsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     )
   }
 
-  @available(tvOS 18.0, *)
   @ViewBuilder
   private func content(at index: Int) -> some View {
     if let children = props.children, children.indices.contains(index) {

@@ -50,6 +50,7 @@
         "@react-native-tvos/config-tv",
         {
           "isTV": true,
+          "tvosDeploymentTarget": "26.0",
           "androidTVBanner": "./assets/images/tv-banner.png",
           "appleTVImages": {
             "iconLayers": {
@@ -138,6 +139,7 @@
       "@react-native-community/datetimepicker",
       "./plugins/withCrashLog",
       "./plugins/withAppleTv",
+      "./plugins/withPlayerEngine",
       [
         "react-native-google-cast",
         {

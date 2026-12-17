@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
   s.license        = { :type => 'Proprietary' }
   s.author         = 'BurrowCinema'
   s.homepage       = 'https://github.com/MaxGierlachowski/BurrowCinema'
-  s.platforms      = { :tvos => '16.4' }
+  s.platforms      = { :tvos => '26.0' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }
   s.static_framework = true

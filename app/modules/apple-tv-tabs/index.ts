@@ -24,5 +24,5 @@ export type SidebarTabsProps = ViewProps & {
   children: ReactNode
 }
 
-/** The tvOS sidebar (tvOS 18 and later); the module is linked on Apple TV only. */
+/** The tvOS sidebar; the module is linked on Apple TV only. */
 export const SidebarTabsView = requireNativeView<SidebarTabsProps>('AppleTvTabs')

@@ -49,11 +49,8 @@ import { TvArtworkView } from '../../modules/tv-artwork'
  */
 export const isTV = Platform.isTV
 
-/** Apple TV: native tvOS navigation (tab bar) and player instead of the Android TV sidebar and controls. */
+/** Apple TV: native tvOS navigation (sidebar) and player instead of the Android TV sidebar and controls. */
 export const isAppleTV = isTV && Platform.OS === 'ios'
-
-/** tvOS 18 and later navigate with the sidebar on the left; older Apple TVs keep the tab bar at the top. */
-export const hasAppleTvSidebar = isAppleTV && Number.parseInt(String(Platform.Version), 10) >= 18
 
 /** TV layout and focus tokens (dp on the 960 × 540 canvas), see docs/tv-design.md. */
 export const TV = {
