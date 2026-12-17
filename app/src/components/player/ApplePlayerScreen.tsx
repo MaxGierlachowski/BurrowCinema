@@ -17,7 +17,7 @@ import {
   type PlaybackSettings,
   type ResolvedPlayback,
 } from '@shared/playback'
-import { engineDecodesVideo, isPictureSubtitle, PLAYER_NAME, type AppleTvPlayer, type PlayerChoice } from '@shared/playerChoice'
+import { engineDecodesVideo, isPictureSubtitle, PLAYER_NAME, type ApplePlayerKind, type PlayerChoice } from '@shared/playerChoice'
 import type { DeviceCaps } from '@shared/deviceProfile'
 import { ignore } from '@/lib/player/time'
 import { trackKey, usePlaybackSession } from '@/lib/player/usePlaybackSession'
@@ -27,7 +27,7 @@ import { mayAutoPlay, noteAutoPlay, noteInteraction, useAdjacentEpisodes } from 
 import { warmUpHls } from '@/lib/player/warmUpHls'
 import { qk } from '@/lib/queryKeys'
 import { playHref, type PlayParams } from '@/lib/routes'
-import { TvPlayer, type PlayerItem, type PlayerMenu } from '../../../modules/tv-player'
+import { ApplePlayer, type PlayerItem, type PlayerMenu } from '../../../modules/apple-player'
 import { Loading, PlayerMessage } from './PlayerScreen'
 import { episodeCode } from './UpNextCard'
 
@@ -104,7 +104,7 @@ function playsHdrVariant(resolved: ResolvedPlayback) {
     resolved.subtitleStreamIndex < 0 &&
     range !== 'SDR' &&
     range !== 'Unknown' &&
-    !!TvPlayer?.isHdrEligible()
+    !!ApplePlayer?.isHdrEligible()
   )
 }
 
@@ -162,7 +162,7 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
     })
   }
   if (caps && engineDecodesVideo(resolved.mediaSource, caps)) {
-    const players: AppleTvPlayer[] = ['avplayer', 'aether']
+    const players: ApplePlayerKind[] = ['avplayer', 'aether']
     menus.push({
       id: 'player',
       title: 'Player',
@@ -179,8 +179,8 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
   return menus
 }
 
-/** Apple TV: the player route opens Apple's own player (modules/tv-player) and keeps Jellyfin informed. */
-export function AppleTvPlayerScreen({ id, params }: { id: string; params: PlayParams }) {
+/** Apple TV: the player route opens Apple's own player (modules/apple-player) and keeps Jellyfin informed. */
+export function ApplePlayerScreen({ id, params }: { id: string; params: PlayParams }) {
   const session = useSession()
   const item = useQuery({ queryKey: qk.playbackItem(id), queryFn: () => getPlaybackItem(session, id), staleTime: 0 })
   // The resume position must be fresh, so a cached item from before is not used to start.
@@ -217,7 +217,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   const skipSegment = (segment: MediaSegment) => {
     noteInteraction()
     const end = ticksToSeconds(segment.EndTicks)
-    TvPlayer?.seek(end).catch(ignore)
+    ApplePlayer?.seek(end).catch(ignore)
     reporter.seeked(end)
   }
   const segment = useSegments(session, item.Id, secondsToTicks(position), settings.segmentActions, skipSegment)
@@ -234,7 +234,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   const [opening, setOpening] = useState(true)
   const playSessionId = resolved.playSessionId
   useEffect(() => {
-    const player = TvPlayer
+    const player = ApplePlayer
     if (!player) return
     const { item, resolved, negotiation } = latest.current
     const cancel = new AbortController()
@@ -262,10 +262,10 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   // AetherEngine plays the whole file, so a picture subtitle picked in the menu changes inside the player.
   const engineSubtitle = resolved.player === 'aether' ? pictureSubtitle(resolved) : undefined
   useEffect(() => {
-    if (engineSubtitle === undefined || !TvPlayer) return
-    TvPlayer.selectSubtitle(engineSubtitle).catch(ignore)
+    if (engineSubtitle === undefined || !ApplePlayer) return
+    ApplePlayer.selectSubtitle(engineSubtitle).catch(ignore)
     const { resolved, negotiation } = latest.current
-    TvPlayer.setMenus(playerMenus(resolved, negotiation.maxBitrate, false, negotiation.caps)).catch(ignore)
+    ApplePlayer.setMenus(playerMenus(resolved, negotiation.maxBitrate, false, negotiation.caps)).catch(ignore)
   }, [engineSubtitle])
 
   // Credits are left to the next episode proposal; the other segments get a skip button.
@@ -274,7 +274,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   const skipId = skippable?.Id
   const skipTitle = skippable ? (SKIP_TITLE[skippable.Type] ?? 'Überspringen') : undefined
   useEffect(() => {
-    TvPlayer?.setSkip(skipId && skipTitle ? { id: skipId, title: skipTitle } : null).catch(ignore)
+    ApplePlayer?.setSkip(skipId && skipTitle ? { id: skipId, title: skipTitle } : null).catch(ignore)
   }, [skipId, skipTitle])
 
   // The next episode: the system offers it at the start of the credits (or at the end) and may start it itself.
@@ -285,16 +285,16 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   const transitionSeconds = outro ? ticksToSeconds(outro.StartTicks) : undefined
   const autoPlaySeconds = autoPlay && mayAutoPlay() ? settings.autoPlayNextSeconds : undefined
   useEffect(() => {
-    if (!TvPlayer) return
+    if (!ApplePlayer) return
     const upNext = nextTitle ? { title: nextTitle, subtitle: nextLine, artworkUrl: nextArtwork, transitionSeconds, autoPlaySeconds } : null
-    TvPlayer.setUpNext(upNext).catch(ignore)
+    ApplePlayer.setUpNext(upNext).catch(ignore)
   }, [nextTitle, nextLine, nextArtwork, transitionSeconds, autoPlaySeconds])
 
   useEffect(() => {
-    if (!TvPlayer) return
+    if (!ApplePlayer) return
     const loaded = { session: '' }
     const subscriptions = [
-      TvPlayer.addListener('onProgress', (e) => {
+      ApplePlayer.addListener('onProgress', (e) => {
         const { resolved } = latest.current
         if (loaded.session !== resolved.playSessionId) {
           loaded.session = resolved.playSessionId
@@ -303,42 +303,42 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
         setPosition(e.position)
         setPaused(e.paused)
       }),
-      TvPlayer.addListener('onClose', (e) => {
+      ApplePlayer.addListener('onClose', (e) => {
         if (e.position !== undefined) reporter.progress(e.position)
         close()
       }),
-      TvPlayer.addListener('onEnd', () => {
-        if (!latest.current.next) TvPlayer?.dismiss().catch(ignore)
+      ApplePlayer.addListener('onEnd', () => {
+        if (!latest.current.next) ApplePlayer?.dismiss().catch(ignore)
       }),
-      TvPlayer.addListener('onError', (e) => {
+      ApplePlayer.addListener('onError', (e) => {
         const { position, negotiation } = latest.current
         if (negotiation.fallback(secondsToTicks(position))) return
         void reporter.stop(true)
         negotiation.setError(e.message)
-        TvPlayer?.dismiss().catch(ignore)
+        ApplePlayer?.dismiss().catch(ignore)
       }),
-      TvPlayer.addListener('onSkip', () => {
+      ApplePlayer.addListener('onSkip', () => {
         const { segment, skipSegment } = latest.current
         if (segment) skipSegment(segment)
       }),
-      TvPlayer.addListener('onMenu', ({ menu, option }) => {
+      ApplePlayer.addListener('onMenu', ({ menu, option }) => {
         noteInteraction()
         const { item, resolved, position, negotiation } = latest.current
         const ticks = secondsToTicks(position)
         if (menu === 'quality') return negotiation.changeQuality(Number(option), ticks)
-        if (menu === 'player') return negotiation.switchPlayer(option as AppleTvPlayer, ticks)
+        if (menu === 'player') return negotiation.switchPlayer(option as ApplePlayerKind, ticks)
         const change = menu === 'audio' ? { audioStreamIndex: Number(option) } : { subtitleStreamIndex: Number(option) }
         negotiation.changeTracks(change, ticks)
         rememberTracks(trackKey(item), currentChoice({ ...resolved, ...change }))
       }),
       // A track picked in the system's own panel is remembered for the series, like in the other players.
-      TvPlayer.addListener('onTracks', ({ kind, language, off }) => {
+      ApplePlayer.addListener('onTracks', ({ kind, language, off }) => {
         noteInteraction()
         const { item, resolved } = latest.current
         const choice = kind === 'audio' ? { audioLanguage: language } : { subtitleLanguage: off ? null : language }
         rememberTracks(trackKey(item), { ...currentChoice(resolved), ...choice })
       }),
-      TvPlayer.addListener('onNext', () => {
+      ApplePlayer.addListener('onNext', () => {
         const { next } = latest.current
         if (!next) return
         noteAutoPlay()

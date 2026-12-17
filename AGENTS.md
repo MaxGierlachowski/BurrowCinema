@@ -14,7 +14,7 @@ Before work on players, Apple TV, the mock or UI tests: read `docs/agent-lessons
 |---|---|
 | `shared/` | logic for web and app (Jellyfin, playback, device profiles, player choice); no DOM/RN APIs |
 | `app/` | Expo app: Android phone + Android TV (one APK), iPhone (`EXPO_TV=0`), Apple TV (default Apple build) |
-| `app/modules/` | local native modules: `tv-player` (Apple TV player, AetherEngine), `apple-tv-tabs`, `tv-artwork`, `top-shelf`, `mpv-player` (Android) |
+| `app/modules/` | local native modules: `apple-player` (Apple TV player, AetherEngine), `apple-tv-tabs`, `tv-artwork`, `top-shelf`, `mpv-player` (Android) |
 | `app/plugins/` | config plugins: `withAppleTv.js` (Top Shelf, App Group, tvOS floor, `EXPO_TV=1` for the bundle), `withPlayerEngine.js` (embeds AetherEngine's FFmpeg) |
 | `src/`, `server/` | web client; Node server (draws, MCP) |
 | `.github/scripts/` | mock Jellyfin, test media, Android smoke (`smoke.sh`, `drive*.py`), Apple TV smoke (`smoke_tvos.sh`, UI tests in `.github/tvos-uitests`) |

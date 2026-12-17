@@ -15,7 +15,7 @@ import {
   sourceToPlay,
   type ResolvedPlayback,
 } from '@shared/playback'
-import { chooseAppleTvPlayer, PLAYER_NAME, type AppleTvPlayer, type PlayerChoice, type SelectedTracks } from '@shared/playerChoice'
+import { chooseApplePlayer, PLAYER_NAME, type ApplePlayerKind, type PlayerChoice, type SelectedTracks } from '@shared/playerChoice'
 import { takeHandoff } from '@/lib/cast'
 import { getDeviceCaps } from '@/lib/deviceCaps'
 import type { PlayParams } from '@/lib/routes'
@@ -58,7 +58,7 @@ const withoutUndefined = <T extends object>(value: T) =>
 function pickPlayer(source: MediaSourceInfo | undefined, tracks: SelectedTracks, caps: DeviceCaps, setting: PlaybackSettings['player']): PlayerChoice {
   if (!source || (caps.apple && !isAppleTV)) return { player: basePlayer(caps), reason: '' }
   const chosen = { audioStreamIndex: source.DefaultAudioStreamIndex, subtitleStreamIndex: source.DefaultSubtitleStreamIndex, ...withoutUndefined(tracks) }
-  if (isAppleTV) return chooseAppleTvPlayer(source, chosen, caps, setting)
+  if (isAppleTV) return chooseApplePlayer(source, chosen, caps, setting)
   return { player: setting !== 'auto' ? setting : choosePlayer(source, caps, chosen.audioStreamIndex), reason: '' }
 }
 
@@ -221,7 +221,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
 
   /** "Player" in the player (Apple TV): plays on with the other player at the position, for this title only. */
   const switchPlayer = useCallback(
-    (to: AppleTvPlayer, positionTicks: number) => {
+    (to: ApplePlayerKind, positionTicks: number) => {
       if (to === current.current?.player) return
       void renegotiate({ player: to }, positionTicks, { player: to, reason: 'Im Player gewählt' })
     },

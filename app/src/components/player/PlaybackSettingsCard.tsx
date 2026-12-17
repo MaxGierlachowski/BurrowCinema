@@ -39,12 +39,12 @@ const SEGMENTS: Option<MediaSegmentType>[] = [
   { value: 'Preview', label: 'Vorschau' },
   { value: 'Commercial', label: 'Werbung' },
 ]
-const APPLE_TV_PLAYERS: Option<PlaybackSettings['player']>[] = [
+const APPLE_PLAYERS: Option<PlaybackSettings['player']>[] = [
   { value: 'auto', label: 'Automatisch' },
   { value: 'avplayer', label: 'Immer Apple-Player' },
   { value: 'aether', label: 'Immer AetherEngine' },
 ]
-const APPLE_TV_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
+const APPLE_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
   auto:
     'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
   avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
@@ -122,8 +122,8 @@ export function PlaybackSettingsCard() {
         <>
           <Choice
             label="Player"
-            hint={APPLE_TV_PLAYER_HINT[settings.player]}
-            options={APPLE_TV_PLAYERS}
+            hint={APPLE_PLAYER_HINT[settings.player]}
+            options={APPLE_PLAYERS}
             value={settings.player}
             onChange={(player) => update({ player })}
           />

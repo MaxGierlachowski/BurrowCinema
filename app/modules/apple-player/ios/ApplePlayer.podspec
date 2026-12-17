@@ -3,7 +3,7 @@
 # under the same AVPlayerViewController. Its FFmpeg frameworks are dynamic (LGPL); the app embeds them
 # (plugins/withPlayerEngine.js).
 Pod::Spec.new do |s|
-  s.name           = 'TvPlayer'
+  s.name           = 'ApplePlayer'
   s.version        = '1.0.0'
   s.summary        = 'Native tvOS player (AVPlayerViewController) for BurrowCinema'
   s.license        = { :type => 'Proprietary' }
@@ -20,7 +20,7 @@ Pod::Spec.new do |s|
   # Apple TV build says it wants the engine (plugins/withPlayerEngine.js, Podfile.properties.json).
   properties_file = File.join(Pod::Config.instance.installation_root, 'Podfile.properties.json')
   properties = File.exist?(properties_file) ? JSON.parse(File.read(properties_file)) : {}
-  if properties['tvPlayer.aetherEngine'] == 'true'
+  if properties['applePlayer.aetherEngine'] == 'true'
     spm_dependency(s,
       url: 'https://github.com/superuser404notfound/AetherEngine',
       requirement: { kind: 'exactVersion', version: '7.83.1' },

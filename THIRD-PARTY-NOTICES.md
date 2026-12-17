@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Apple TV app plays with AetherEngine (second player, `app/modules/tv-player`), which brings the parts below. The app
+The Apple TV app plays with AetherEngine (second player, `app/modules/apple-player`), which brings the parts below. The app
 shows them with their notices and full license texts under Einstellungen › Open-Source-Lizenzen
 (`app/src/app/licenses.tsx`, data in `app/src/lib/openSourceLicenses.json`).
 

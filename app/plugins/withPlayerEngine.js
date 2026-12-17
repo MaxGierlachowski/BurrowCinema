@@ -1,7 +1,7 @@
 const { withPodfileProperties, withXcodeProject } = require('expo/config-plugins')
 
-// The Apple TV player's second engine (AetherEngine, modules/tv-player) brings FFmpeg as dynamic frameworks (LGPL:
-// they stay replaceable). The TvPlayer pod links the engine statically and CocoaPods does not embed a Swift package's
+// The Apple TV player's second engine (AetherEngine, modules/apple-player) brings FFmpeg as dynamic frameworks (LGPL:
+// they stay replaceable). The ApplePlayer pod links the engine statically and CocoaPods does not embed a Swift package's
 // dynamic frameworks, so the app copies them into BurrowCinema.app/Frameworks itself; without them it crashes at
 // launch. Linking the package into the app target as well would define its symbols twice.
 // The names are the binary targets of FFmpegBuild 4.1, the version AetherEngine 7.83.1 resolves.
@@ -55,11 +55,11 @@ const withEmbeddedEngineFrameworks = (config) =>
     return mod
   })
 
-// The TvPlayer pod declares the engine's Swift package only when asked (see its podspec): the iPhone app reads the
+// The ApplePlayer pod declares the engine's Swift package only when asked (see its podspec): the iPhone app reads the
 // podspec too, without linking the pod.
 const withEngineInPods = (config) =>
   withPodfileProperties(config, (mod) => {
-    mod.modResults['tvPlayer.aetherEngine'] = 'true'
+    mod.modResults['applePlayer.aetherEngine'] = 'true'
     return mod
   })
 

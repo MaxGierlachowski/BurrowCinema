@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
 import { DEFAULT_CAPS, type DeviceCaps } from '@shared/deviceProfile'
 import { probeDecoders } from '@/components/player/VideoSurface'
-import { TvPlayer } from '../../modules/tv-player'
+import { ApplePlayer } from '../../modules/apple-player'
 import { isTV } from '@/lib/tv'
 
 /**
@@ -26,6 +26,6 @@ export async function getDeviceCaps(): Promise<DeviceCaps> {
     maxAudioChannels: isTV ? (Platform.OS === 'ios' ? 8 : 6) : 2,
     ...(Platform.OS === 'ios' && APPLE),
     // Apple TV knows whether the TV shows HDR right now; elsewhere it stays unknown.
-    hdr: TvPlayer?.isHdrEligible(),
+    hdr: ApplePlayer?.isHdrEligible(),
   }
 }

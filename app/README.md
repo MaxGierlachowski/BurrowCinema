@@ -40,7 +40,7 @@ Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.
 **Apple TV.** Der Apple Build ist die Apple TV App (`isTV` in config-tv), `EXPO_TV=0` baut die iPhone App. Sie braucht tvOS 26 (`tvosDeploymentTarget` in app.json; die FFmpeg Frameworks des zweiten Players verlangen es). Auf Apple TV gilt das System statt der eigenen TV Oberfläche (`isAppleTV` aus `@/lib/tv`):
 * Navigation: die tvOS Seitenleiste (`modules/apple-tv-tabs`, SwiftUI `TabView` im Stil `sidebarAdaptable`, als Navigator `components/tv/AppleTvTabs.tsx`). Der Tab Suche nutzt das Suchfeld und die Tastatur von tvOS (`useSystemSearchText`). Den sicheren Bereich (Overscan und Seitenleiste) bekommen die Tabs über `useSafeAreaInsets`.
 * Karten: `FocusFrame artwork` zeichnet das Bild nativ mit dem Fokuseffekt von tvOS (`modules/tv-artwork`), Abzeichen und Fortschritt schweben mit. Play/Pause auf einer Karte spielt sie ab (`onPlayPause`, `@/lib/quickPlay`).
-* Player: Apples eigener Player (`modules/tv-player`, `components/player/AppleTvPlayer.tsx`).
+* Player: Apples eigener Player (`modules/apple-player`, `components/player/ApplePlayerKind.tsx`).
 * Top Shelf: Weiterschauen und Nächste Folgen auf dem Home Bildschirm (`targets/top-shelf`, `modules/top-shelf`, `components/home/useTopShelf.ts`).
 * `plugins/withAppleTv.js` legt die Top Shelf Erweiterung, die App Group und User Management (jeder tvOS Benutzer hat seine eigene Anmeldung) an. Geräte Builds brauchen App Group und User Management im Provisioning der App und von `app.burrowcinema.TopShelf`.
 * Gespeichert wird in NSUserDefaults (`@/lib/platform`): tvOS darf alles andere löschen, wenn der Speicher knapp wird.
