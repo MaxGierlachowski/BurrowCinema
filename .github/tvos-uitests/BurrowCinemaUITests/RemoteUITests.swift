@@ -203,7 +203,11 @@ final class RemoteUITests: XCTestCase {
     focus("Einstellungen", .down)
     press(.select)
     sleep(3)
-    focus("Automatisch", .down)
+    // Focus enters the row on the option nearest to where it comes from (on CI the last one), so go down to the row,
+    // left to its start, then right to the option.
+    let options = ["Automatisch", "Immer Apple-Player", "Immer AetherEngine"]
+    for _ in 0..<12 where !options.contains(focused()) { press(.down) }
+    focus("Automatisch", .left, presses: 3)
     if option != "Automatisch" { focus(option, .right) }
     press(.select)
     sleep(1)
@@ -248,7 +252,10 @@ final class RemoteUITests: XCTestCase {
     app.typeText(ProcessInfo.processInfo.environment["MOCK_URL"] ?? "http://127.0.0.1:8096")
     shot("02-keyboard")
     press(.menu)
-    press(.down)
+    // Menu closes the system keyboard, which has a Weiter of its own; on a slow machine (CI) that takes a moment, and
+    // presses meant for the page landed in the keyboard. So wait for it to close, then go to the page's Weiter.
+    for _ in 0..<10 where app.keyboards.count > 0 { sleep(1) }
+    focus("Weiter", .down)
     press(.select)
     XCTAssertTrue(app.buttons["Fortsetzen"].waitForExistence(timeout: 40), "signed in")
     sleep(6)
