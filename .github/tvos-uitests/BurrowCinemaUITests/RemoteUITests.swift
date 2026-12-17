@@ -32,7 +32,9 @@ final class RemoteUITests: XCTestCase {
 
   /// Label of the focused element (a card's label includes its texts; a sidebar cell carries it on its button).
   func focused() -> String {
-    let element = app.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true"))
+    // firstMatch stops at the focused element; element(matching:) checks the whole tree for a second one, which timed
+    // out on CI's slower simulator.
+    let element = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
     guard element.exists else { return "" }
     if !element.label.isEmpty { return element.label }
     // Apple's player focuses elements without a label of their own (its tabs carry it on a text inside).
@@ -257,7 +259,8 @@ final class RemoteUITests: XCTestCase {
     for _ in 0..<10 where app.keyboards.count > 0 { sleep(1) }
     focus("Weiter", .down)
     press(.select)
-    XCTAssertTrue(app.buttons["Fortsetzen"].waitForExistence(timeout: 40), "signed in")
+    // The sidebar exists only when signed in; its Start entry carries the house symbol.
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 40), "signed in")
     sleep(6)
     shot("03-start")
   }
