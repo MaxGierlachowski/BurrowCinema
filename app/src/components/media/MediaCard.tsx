@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { quickPlay } from '@/lib/quickPlay'
 import { itemHref, personHref } from '@/lib/routes'
-import { Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
+import { CardTitle, Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 /** "S1:F2" for episodes, undefined otherwise. */
@@ -89,13 +89,7 @@ export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress
       {({ focused }) => (
         <>
           <Thumb item={item} focused={focused} />
-          <Text
-            className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
-            style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 6 }}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
+          <CardTitle title={title} focused={focused} />
           <Text className="text-xs text-muted-foreground" numberOfLines={1}>
             {subtitle ?? ' '}
           </Text>

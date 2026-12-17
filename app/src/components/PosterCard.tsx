@@ -10,7 +10,7 @@ import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
 import { quickPlay } from '@/lib/quickPlay'
-import { Focusable, FocusFrame, isTV, TV, tvScale, tvListProps, tvPageScrollProps, useArtworkSlot } from '@/lib/tv'
+import { CardTitle, Focusable, FocusFrame, isTV, TV, tvScale, tvListProps, tvPageScrollProps, useArtworkSlot } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { BurrowMark } from './BurrowMark'
 import { Skeleton } from './ui/skeleton'
@@ -93,13 +93,7 @@ export const PosterCard = memo(function PosterCard({ item, badge, action, prefer
               <Poster src={item.poster} title={item.title} />
               {badge && <View className="absolute bottom-1.5 left-1.5">{badge}</View>}
             </FocusFrame>
-            <Text
-              className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
-              style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 6 }}
-              numberOfLines={1}
-            >
-              {item.title}
-            </Text>
+            <CardTitle title={item.title} focused={focused} />
             <View className="flex-row justify-between">
               <Text className="text-xs text-muted-foreground">{item.year ?? ' '}</Text>
               {!!item.rating && (
