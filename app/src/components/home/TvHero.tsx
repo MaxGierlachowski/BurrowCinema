@@ -17,7 +17,7 @@ import { Text } from '@/components/ui/text'
 import { feature, useFeatured } from '@/lib/featured'
 import { features } from '@/lib/features'
 import { itemHref, playHref } from '@/lib/routes'
-import { TV, useScreenVisible } from '@/lib/tv'
+import { TV, tvScale, useScreenVisible } from '@/lib/tv'
 
 /** The first title to continue, otherwise the newest movie. */
 export function useHeroItem(): BaseItem | undefined {
@@ -76,7 +76,7 @@ function metaLine(item: BaseItem) {
     .join(' · ')
 }
 
-const BUTTONS_H = 64
+const BUTTONS_H = 64 * tvScale
 
 /**
  * Top of the TV start screen: the featured title (the hero item, or the focused card) with title, facts and two

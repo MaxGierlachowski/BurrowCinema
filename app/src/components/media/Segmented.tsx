@@ -9,7 +9,7 @@ type Props<T extends string> = { value: T; onChange: (value: T) => void; options
 /** Segmented control styled like the web TabsList. On TV the focused segment fills cream, a ring would cover its neighbours. */
 export function Segmented<T extends string>({ value, onChange, options, className }: Props<T>) {
   return (
-    <View accessibilityRole="tablist" className={cn('h-11 flex-row rounded-lg bg-muted p-[3px]', className)}>
+    <View accessibilityRole="tablist" className={cn('h-11 flex-row rounded-lg bg-muted p-[0.1875rem]', className)}>
       {options.map((option) => {
         const active = option.value === value
         return (

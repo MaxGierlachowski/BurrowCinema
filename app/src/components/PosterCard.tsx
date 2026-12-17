@@ -10,7 +10,7 @@ import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
 import { quickPlay } from '@/lib/quickPlay'
-import { Focusable, FocusFrame, isTV, TV, tvListProps, tvPageScrollProps, useArtworkSlot } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV, tvScale, tvListProps, tvPageScrollProps, useArtworkSlot } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { BurrowMark } from './BurrowMark'
 import { Skeleton } from './ui/skeleton'
@@ -95,7 +95,7 @@ export const PosterCard = memo(function PosterCard({ item, badge, action, prefer
             </FocusFrame>
             <Text
               className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
-              style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }}
+              style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 6 }}
               numberOfLines={1}
             >
               {item.title}
@@ -120,7 +120,7 @@ export const PosterCard = memo(function PosterCard({ item, badge, action, prefer
 /** Same breakpoints as the web grid: 3 columns on phones, more on tablets. TVs (960 dp wide at 1080p) get smaller posters. */
 export function useGridColumns() {
   const { width } = useWindowDimensions()
-  if (isTV) return Math.max(6, Math.round(width / 160))
+  if (isTV) return Math.max(6, Math.round(width / (160 * tvScale)))
   return width < 600 ? 3 : width < 900 ? 4 : width < 1200 ? 5 : 6
 }
 

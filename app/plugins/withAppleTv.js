@@ -24,6 +24,19 @@ function deploymentTarget(config) {
   return target
 }
 
+// Xcode's bundling step sources ios/.xcode.env (react-native scripts/xcode/with-environment.sh): EXPO_TV=1 tells
+// metro.config.js that this bundle is for Apple TV, which lays out at twice Android TV's size.
+const withAppleTvBundleEnv = (config) =>
+  withDangerousMod(config, [
+    'ios',
+    (mod) => {
+      const file = path.join(mod.modRequest.platformProjectRoot, '.xcode.env')
+      const env = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+      if (!env.includes('export EXPO_TV=1')) fs.writeFileSync(file, `${env.trimEnd()}\nexport EXPO_TV=1\n`)
+      return mod
+    },
+  ])
+
 // The Podfile's platform reads ios.deploymentTarget; pods (TvPlayer) may not need more than the app.
 const withPodsDeploymentTarget = (config) =>
   withPodfileProperties(config, (mod) => {
@@ -127,5 +140,5 @@ const withExtensionTarget = (config) =>
 
 module.exports = function withAppleTv(config) {
   if (process.env.EXPO_TV === '0') return config
-  return withPodsDeploymentTarget(withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppEntitlements(config)))))
+  return withAppleTvBundleEnv(withPodsDeploymentTarget(withExtensionTarget(withExtensionFiles(withAppGroupKey(withAppEntitlements(config))))))
 }

@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { Focusable } from '@/lib/tv'
+import { Focusable, tvScale } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 function Checkbox({ checked }: { checked: boolean }) {
@@ -63,7 +63,7 @@ export function UserPicker({ selected, onToggle }: { selected: Record<string, st
               className="flex-row items-center gap-3 rounded-lg px-2 py-2 active:bg-accent"
             >
               {image ? (
-                <Image source={image} style={{ width: 32, height: 32, borderRadius: 16 }} contentFit="cover" />
+                <Image source={image} style={{ width: 32 * tvScale, height: 32 * tvScale, borderRadius: 16 * tvScale }} contentFit="cover" />
               ) : (
                 <Initials name={user.Name} />
               )}

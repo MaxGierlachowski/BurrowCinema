@@ -44,6 +44,7 @@ Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.
 * Top Shelf: Weiterschauen und Nächste Folgen auf dem Home Bildschirm (`targets/top-shelf`, `modules/top-shelf`, `components/home/useTopShelf.ts`).
 * `plugins/withAppleTv.js` legt die Top Shelf Erweiterung, die App Group und User Management (jeder tvOS Benutzer hat seine eigene Anmeldung) an. Geräte Builds brauchen App Group und User Management im Provisioning der App und von `app.burrowcinema.TopShelf`.
 * Gespeichert wird in NSUserDefaults (`@/lib/platform`): tvOS darf alles andere löschen, wenn der Speicher knapp wird.
+* Größen: Apple TV legt auf 1920 × 1080 Punkten an, Android TV auf 960 × 540 dp. Das Apple TV Bundle rechnet deshalb mit rem 32 statt 16 (`metro.config.js`, `EXPO_TV=1` aus `ios/.xcode.env`), andere Zahlen laufen über `tvScale` aus `@/lib/tv`. Für den Dev Server auf Apple TV: `EXPO_TV=1 npx expo start`.
 
 **Smoke Test.** `.github/workflows/android-smoke.yml` baut eine x86_64 APK und steuert sie auf einem Handy und einem TV Emulator gegen einen Mock Jellyfin (`.github/scripts/`). `.github/scripts/smoke_tvos.sh` steuert die Apple TV App im Simulator mit der Siri Remote (`.github/tvos-uitests`): Anmeldung, Seitenleiste, Suche, Player mit Intro und Up Next, Anmeldung nach geleertem Cache, Top Shelf.
 

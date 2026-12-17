@@ -12,7 +12,7 @@ import { Input, type InputRef } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
-import { TV, useBackHandler } from '@/lib/tv'
+import { TV, tvScale, useBackHandler } from '@/lib/tv'
 
 type Step = 'server' | 'quick' | 'password'
 
@@ -53,7 +53,7 @@ export function TvLogin({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
           <Text className="text-4xl font-bold">{INTRO[step].title}</Text>
           <Text className="text-lg leading-7 text-muted-foreground">{INTRO[step].text}</Text>
         </View>
-        <View style={{ width: 440 }}>
+        <View style={{ width: 440 * tvScale }}>
           {step === 'server' && <ServerStep server={server} onChange={setServer} onNext={() => setStep(signInStep)} />}
           {step === 'quick' && (
             <QuickStep server={server} onSignedIn={onSignedIn} onPassword={() => setStep('password')} onServer={() => setStep('server')} />
@@ -105,7 +105,7 @@ function QuickStep({
   const quick = useQuickConnect(server, onSignedIn)
   return (
     <Card>
-      <QuickConnectCode quick={quick} size={150} />
+      <QuickConnectCode quick={quick} size={150 * tvScale} />
       {!!quick.error && (
         <Button size="lg" preferredFocus onPress={quick.retry}>
           Erneut versuchen

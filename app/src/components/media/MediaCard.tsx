@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { quickPlay } from '@/lib/quickPlay'
 import { itemHref, personHref } from '@/lib/routes'
-import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 /** "S1:F2" for episodes, undefined otherwise. */
@@ -91,7 +91,7 @@ export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress
           <Thumb item={item} focused={focused} />
           <Text
             className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
-            style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }}
+            style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 6 }}
             numberOfLines={1}
           >
             {title}
@@ -124,11 +124,11 @@ export function PersonCard({ id, name, role, image }: PersonProps) {
               />
             </FocusFrame>
           </View>
-          <Text className="text-center text-xs font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }} numberOfLines={2}>
+          <Text className="text-center text-xs font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 6 }} numberOfLines={2}>
             {name}
           </Text>
           {!!role && (
-            <Text className="text-center text-[11px] text-muted-foreground" numberOfLines={1}>
+            <Text className="text-center text-[0.6875rem] text-muted-foreground" numberOfLines={1}>
               {role}
             </Text>
           )}

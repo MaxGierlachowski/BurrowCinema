@@ -48,7 +48,7 @@ import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { qk } from '@/lib/queryKeys'
 import { itemHref, playHref, seasonHref } from '@/lib/routes'
-import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
 
 /** Gap between a card's artwork and its text; on TV it leaves room for the focus ring. */
 const CARD_TEXT = isTV ? TV.focusRoom - 4 : 6
@@ -120,7 +120,7 @@ function Seasons({ series }: { series: BaseItem }) {
     <Row
       title={plural(entries.length, 'Staffel', 'Staffeln')}
       data={entries}
-      itemWidth={isTV ? 124 : 112}
+      itemWidth={isTV ? 124 * tvScale : 112}
       keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
       renderItem={({ season, missing }) =>
         missing ? <MissingSeason series={series} tvdbId={tvdbId!} season={missing} /> : <JellyfinSeason series={series} season={season!} />

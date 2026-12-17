@@ -55,7 +55,7 @@ function Row({ row, children }: { row: DownloadRow; children: ReactNode }) {
       accessibilityLabel={row.title}
       className="flex-row gap-3 rounded-xl p-2"
     >
-      <View className="h-[72px] w-12 overflow-hidden rounded-md bg-muted">
+      <View className="h-18 w-12 overflow-hidden rounded-md bg-muted">
         <Poster src={row.poster} title={row.title} />
       </View>
       <View className="min-w-0 flex-1 justify-center gap-1">

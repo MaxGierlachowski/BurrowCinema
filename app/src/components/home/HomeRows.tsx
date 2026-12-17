@@ -8,7 +8,7 @@ import { Row } from '@/components/media/DetailLayout'
 import { MediaCard } from '@/components/media/MediaCard'
 import { PosterCard } from '@/components/PosterCard'
 import { qk } from '@/lib/queryKeys'
-import { isTV } from '@/lib/tv'
+import { isTV, tvScale } from '@/lib/tv'
 
 /** What useFocusMemory returns: which card gets the TV focus back, and remembering the chosen one. */
 export type FocusMemory = { preferred: (key: string) => boolean; remember: (key: string) => void }
@@ -16,8 +16,8 @@ export type FocusMemory = { preferred: (key: string) => boolean; remember: (key:
 /** TV start screen: a card got the focus (the hero shows it), and where focused rows land. */
 type TvRows = { onFocusItem?: (item: BaseItem) => void; snapOffset?: number }
 
-const WIDE = isTV ? 228 : 240
-const POSTER = isTV ? 124 : 112
+const WIDE = isTV ? 228 * tvScale : 240
+const POSTER = isTV ? 124 * tvScale : 112
 const LIBRARY_TYPES = new Set(['movies', 'tvshows'])
 
 export function useResume(enabled = true) {

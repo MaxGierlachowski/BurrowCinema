@@ -52,22 +52,28 @@ export const isTV = Platform.isTV
 /** Apple TV: native tvOS navigation (sidebar) and player instead of the Android TV sidebar and controls. */
 export const isAppleTV = isTV && Platform.OS === 'ios'
 
-/** TV layout and focus tokens (dp on the 960 × 540 canvas), see docs/tv-design.md. */
+/**
+ * Apple TV lays out on 1920 × 1080 points, Android TV on 960 × 540 dp, so every size is twice as large on Apple TV
+ * (react-native-tvos issue 57). Tailwind sizes double through rem (metro.config.js); other numbers multiply by this.
+ */
+export const tvScale = isAppleTV ? 2 : 1
+
+/** TV layout and focus tokens (dp on the 960 × 540 canvas, times tvScale), see docs/tv-design.md. */
 export const TV = {
   /** Content distance to the screen edges (overscan); backgrounds bleed. */
-  safeX: 48,
-  safeY: 27,
+  safeX: 48 * tvScale,
+  safeY: 27 * tvScale,
   /** Collapsed sidebar rail. */
-  rail: 72,
-  gap: 20,
+  rail: 72 * tvScale,
+  gap: 20 * tvScale,
   /** Room every row and grid keeps around cards for the focus scale and ring. */
-  focusRoom: 16,
-  ring: 3,
-  ringGap: 4,
+  focusRoom: 16 * tvScale,
+  ring: 3 * tvScale,
+  ringGap: 4 * tvScale,
   cardScale: 1.08,
   buttonScale: 1.05,
   /** Where the focused row of a page lands, from the top of the scroll view. */
-  keyline: 40,
+  keyline: 40 * tvScale,
 } as const
 
 const CARD_PARALLAX = { enabled: false } as const
