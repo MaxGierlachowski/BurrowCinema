@@ -464,7 +464,11 @@ function handle(req, res, body) {
     const next = episodes.find((e) => !played.has(e.Id))
     return json(res, { Items: next ? [withData(next)] : [], TotalRecordCount: next ? 1 : 0 })
   }
-  if (p === '/Items/Latest') return json(res, (q.parentid === 'v-shows' ? [series] : [...movies].reverse()).map(withData))
+  if (p === '/Items/Latest') {
+    // Newest first, like Jellyfin.
+    const latest = q.parentid === 'v-shows' ? [series] : [...movies].sort((a, b) => b.DateCreated.localeCompare(a.DateCreated))
+    return json(res, latest.map(withData))
+  }
   if (p === '/Items') return json(res, listItems(q))
   if (p === '/Persons') {
     const people = [{ ...PERSON, Type: 'Person' }].filter((person) => !q.searchterm || person.Name.toLowerCase().includes(q.searchterm.toLowerCase()))
