@@ -179,7 +179,7 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
   return menus
 }
 
-/** Apple TV: the player route opens Apple's own player (modules/apple-player) and keeps Jellyfin informed. */
+/** Apple TV and iPhone: the player route opens Apple's own player (modules/apple-player) and keeps Jellyfin informed. */
 export function ApplePlayerScreen({ id, params }: { id: string; params: PlayParams }) {
   const session = useSession()
   const item = useQuery({ queryKey: qk.playbackItem(id), queryFn: () => getPlaybackItem(session, id), staleTime: 0 })

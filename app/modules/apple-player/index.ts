@@ -64,5 +64,5 @@ declare class ApplePlayerModule extends NativeModule<Events> {
   dismiss(): Promise<void>
 }
 
-/** Apple's own player on Apple TV (AVPlayerViewController); null everywhere else. */
+/** Apple's own player on Apple TV and iPhone (AVPlayerViewController); null on Android. */
 export const ApplePlayer = requireOptionalNativeModule<ApplePlayerModule>('ApplePlayer')

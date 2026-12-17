@@ -48,7 +48,7 @@ const APPLE_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
   auto:
     'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
   avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
-  aether: 'AetherEngine spielt alles, was das Apple TV in Hardware dekodiert. Zum Ausprobieren.',
+  aether: 'AetherEngine spielt alles, was das Gerät in Hardware dekodiert. Zum Ausprobieren.',
 }
 const ENGINE_AUDIO: Option<PlaybackSettings['engineAudio']>[] = [
   { value: 'lossless', label: 'Verlustfrei' },
@@ -118,7 +118,7 @@ export function PlaybackSettingsCard() {
     <Card>
       <CardTitle>Wiedergabe</CardTitle>
       <CardDescription>Gilt nur für dieses Gerät.</CardDescription>
-      {isAppleTV && (
+      {Platform.OS === 'ios' && (
         <>
           <Choice
             label="Player"
@@ -127,7 +127,8 @@ export function PlaybackSettingsCard() {
             value={settings.player}
             onChange={(player) => update({ player })}
           />
-          {settings.player !== 'avplayer' && (
+          {/* The choice is about soundbars and receivers on the TV; the iPhone plays lossless. */}
+          {isAppleTV && settings.player !== 'avplayer' && (
             <Choice
               label="Ton bei DTS und TrueHD"
               hint={ENGINE_AUDIO_HINT[settings.engineAudio]}

@@ -25,7 +25,7 @@ export async function getDeviceCaps(): Promise<DeviceCaps> {
     // Only matters for transcodes: TVs pass 5.1 to the receiver (Apple TV Dolby Digital Plus 7.1), phones get stereo.
     maxAudioChannels: isTV ? (Platform.OS === 'ios' ? 8 : 6) : 2,
     ...(Platform.OS === 'ios' && APPLE),
-    // Apple TV knows whether the TV shows HDR right now; elsewhere it stays unknown.
+    // Apple's player knows whether the screen (the TV, the iPhone's display) shows HDR right now; on Android it stays unknown.
     hdr: ApplePlayer?.isHdrEligible(),
   }
 }

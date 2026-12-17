@@ -2,7 +2,7 @@ import { AVPLAYER_AUDIO, type DeviceCaps, type PlayerKind } from './deviceProfil
 import type { MediaSourceInfo, MediaStream } from './jellyfin'
 
 /**
- * The two players of the Apple TV app, both under Apple's player UI: Apple's own (AVPlayer) and AetherEngine, which
+ * The two players of the Apple TV and iPhone app, both under Apple's player UI: Apple's own (AVPlayer) and AetherEngine, which
  * reads the file on the device and hands AVPlayer what it can play. AetherEngine plays files directly that Apple's
  * player only gets converted by the server: DTS and TrueHD sound, picture subtitles, subtitles over HDR.
  * (Android picks between ExoPlayer and mpv: shared/deviceProfile.ts choosePlayer.)
@@ -21,8 +21,8 @@ const PICTURE_SUBTITLES = new Set(['pgssub', 'pgs', 'hdmv_pgs_subtitle', 'dvdsub
 const codec = (stream?: MediaStream) => stream?.Codec?.toLowerCase() ?? ''
 
 /**
- * AetherEngine hands H.264 and HEVC (AV1 where the Apple TV decodes it) to the hardware decoder. Anything else it
- * decodes in software, too slow on an Apple TV for films, so that stays with the server's conversion.
+ * AetherEngine hands H.264 and HEVC (AV1 where the device decodes it) to the hardware decoder. Anything else it
+ * decodes in software into its own layer, which Apple's player UI cannot show, so that stays with the server's conversion.
  */
 export function engineDecodesVideo(source: MediaSourceInfo, caps: DeviceCaps) {
   const video = codec(source.MediaStreams?.find((m) => m.Type === 'Video'))

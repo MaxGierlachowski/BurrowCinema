@@ -19,7 +19,6 @@ import { chooseApplePlayer, PLAYER_NAME, type ApplePlayerKind, type PlayerChoice
 import { takeHandoff } from '@/lib/cast'
 import { getDeviceCaps } from '@/lib/deviceCaps'
 import type { PlayParams } from '@/lib/routes'
-import { isAppleTV } from '@/lib/tv'
 import { ignore } from './time'
 
 /** Remembered tracks are shared by all episodes of a series. */
@@ -52,13 +51,13 @@ const withoutUndefined = <T extends object>(value: T) =>
   Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>
 
 /**
- * The player for a version: on Apple TV Apple's player or AetherEngine (shared/playerChoice.ts), on other Apple
- * devices AVPlayer, on Android ExoPlayer or mpv (shared/deviceProfile.ts choosePlayer), or the one set in Wiedergabe.
+ * The player for a version: on Apple TV and iPhone Apple's player or AetherEngine (shared/playerChoice.ts), on Android
+ * ExoPlayer or mpv (shared/deviceProfile.ts choosePlayer), or the one set in Wiedergabe.
  */
 function pickPlayer(source: MediaSourceInfo | undefined, tracks: SelectedTracks, caps: DeviceCaps, setting: PlaybackSettings['player']): PlayerChoice {
-  if (!source || (caps.apple && !isAppleTV)) return { player: basePlayer(caps), reason: '' }
+  if (!source) return { player: basePlayer(caps), reason: '' }
   const chosen = { audioStreamIndex: source.DefaultAudioStreamIndex, subtitleStreamIndex: source.DefaultSubtitleStreamIndex, ...withoutUndefined(tracks) }
-  if (isAppleTV) return chooseApplePlayer(source, chosen, caps, setting)
+  if (caps.apple) return chooseApplePlayer(source, chosen, caps, setting)
   return { player: setting !== 'auto' ? setting : choosePlayer(source, caps, chosen.audioStreamIndex), reason: '' }
 }
 
@@ -219,7 +218,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     [renegotiate],
   )
 
-  /** "Player" in the player (Apple TV): plays on with the other player at the position, for this title only. */
+  /** "Player" in Apple's player (Apple TV, iPhone): plays on with the other player at the position, for this title only. */
   const switchPlayer = useCallback(
     (to: ApplePlayerKind, positionTicks: number) => {
       if (to === current.current?.player) return

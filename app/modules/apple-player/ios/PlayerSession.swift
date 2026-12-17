@@ -5,10 +5,17 @@ import UIKit
 
 typealias SendEvent = (_ name: String, _ body: [String: Any?]) -> Void
 
+#if os(tvOS)
+  typealias PlatformChrome = TvChrome
+#else
+  typealias PlatformChrome = PhoneChrome
+#endif
+
 /**
- One playback in Apple's own player: Siri Remote, info panel, subtitles, speeds and Now Playing come from
- AVPlayerViewController. It is presented full screen, which is what lets tvOS switch the TV to the film's
- dynamic range and frame rate. JavaScript reports progress to Jellyfin and decides what plays next.
+ One playback in Apple's own player: remote or touch controls, subtitles, speeds and Now Playing come from
+ AVPlayerViewController. It is presented full screen, which on Apple TV is what lets tvOS switch the TV to the film's
+ dynamic range and frame rate. What the app adds (skip, menus, next episode, chapters, Technik) goes through
+ PlayerChrome. JavaScript reports progress to Jellyfin and decides what plays next.
  Behind the same controller plays either Apple's AVPlayer (a file or the server's stream) or AetherEngine
  (AetherPlayback), which reads files AVPlayer cannot and hands it its own AVPlayer.
  */
@@ -22,7 +29,12 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   nonisolated static let userAgent: String = {
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
     let os = ProcessInfo.processInfo.operatingSystemVersion
-    return "BurrowCinema/\(version) tvOS/\(os.majorVersion).\(os.minorVersion)"
+    #if os(tvOS)
+      let system = "tvOS"
+    #else
+      let system = "iOS"
+    #endif
+    return "BurrowCinema/\(version) \(system)/\(os.majorVersion).\(os.minorVersion)"
   }()
 
   private let controller = AVPlayerViewController()
@@ -36,40 +48,30 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   /// Set while AetherEngine plays.
   private var aether: AetherPlayback?
   private let notice = NoticeView()
+  private var chrome: PlatformChrome!
   /// What actually plays, readable with `log stream` or Console: no addresses, tokens or titles.
   private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BurrowCinema", category: "player")
   private var closed = false
+  /// iPhone: the tracks selected in the item, to tell which one the viewer changed (observeTrackChoice).
+  private var selectionObserver: NSObjectProtocol?
+  private var knownSelection: [AVMediaCharacteristic: AVMediaSelectionOption?]?
 
   /** Still on screen: a new title (the next episode) plays in it instead of opening another player. */
   var isActive: Bool { !closed }
 
   var upNext: UpNextRecord? {
-    didSet { applyUpNext() }
+    get { chrome.upNext }
+    set { chrome.upNext = newValue }
   }
 
   var skip: SkipRecord? {
-    didSet {
-      controller.contextualActions = skip.map { skip in
-        [UIAction(title: skip.title) { [weak self] _ in self?.send("onSkip", ["id": skip.id]) }]
-      } ?? []
-    }
+    get { chrome.skip }
+    set { chrome.skip = newValue }
   }
 
-  var menus: [MenuRecord] = [] {
-    didSet {
-      controller.transportBarCustomMenuItems = menus.map { menu in
-        UIMenu(
-          title: menu.title,
-          image: menu.symbol.flatMap { UIImage(systemName: $0) },
-          options: .singleSelection,
-          children: menu.options.map { option in
-            UIAction(title: option.title, state: option.selected ? .on : .off) { [weak self] _ in
-              self?.send("onMenu", ["menu": menu.id, "option": option.id])
-            }
-          }
-        )
-      }
-    }
+  var menus: [MenuRecord] {
+    get { chrome.menus }
+    set { chrome.menus = newValue }
   }
 
   init(send: @escaping SendEvent) {
@@ -78,9 +80,14 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     controller.player = player
     controller.delegate = self
     controller.modalPresentationStyle = .fullScreen
-    // The header documents no default, Apple's guide says the player applies the criteria itself: set it explicitly.
-    controller.appliesPreferredDisplayCriteriaAutomatically = true
-    controller.customInfoViewControllers = [TechInfoViewController { [weak self] in self?.technicalRows() ?? [] }]
+    let rows = { [weak self] in self?.technicalRows() ?? [] }
+    #if os(tvOS)
+      // The header documents no default, Apple's guide says the player applies the criteria itself: set it explicitly.
+      controller.appliesPreferredDisplayCriteriaAutomatically = true
+      chrome = TvChrome(controller: controller, send: send, technicalRows: rows)
+    #else
+      chrome = PhoneChrome(controller: controller, send: send, technicalRows: rows) { [weak self] in self?.seek(to: $0) }
+    #endif
     timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.reportProgress() }
     }
@@ -111,17 +118,16 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
       aether.stop(leavingPlayback: false)
       self.aether = nil
     }
-    controller.appliesPreferredDisplayCriteriaAutomatically = true
+    #if os(tvOS)
+      controller.appliesPreferredDisplayCriteriaAutomatically = true
+    #endif
     controller.player = player
     let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: Self.userAgent]))
     item.externalMetadata = Metadata.items(for: record)
-    if !record.chapters.isEmpty {
-      item.navigationMarkerGroups = [Metadata.chapters(record.chapters)]
-    }
     observe(item)
     startPending = record.startSeconds > 0
     player.replaceCurrentItem(with: item)
-    applyUpNext()
+    chrome.itemChanged(item, chapters: record.chapters) { $0 }
     player.play()
     Metadata.loadArtwork(record.artworkUrl) { [weak item] artwork in
       guard let item, let artwork else { return }
@@ -130,13 +136,15 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   }
 
   /**
-   AetherEngine owns the TV's display switch: it sets the criteria before its item exists, which HDR needs on tvOS 26.5
-   and later (AetherEngine docs/guide.md, tvOS host setup). Metadata goes through the engine, which keeps it across
-   its reloads.
+   On Apple TV AetherEngine owns the TV's display switch: it sets the criteria before its item exists, which HDR needs
+   on tvOS 26.5 and later (AetherEngine docs/guide.md, tvOS host setup). Metadata goes through the engine, which keeps
+   it across its reloads.
    */
   private func loadInEngine(_ record: PlayerItemRecord, url: URL) {
     player.replaceCurrentItem(with: nil)
-    controller.appliesPreferredDisplayCriteriaAutomatically = false
+    #if os(tvOS)
+      controller.appliesPreferredDisplayCriteriaAutomatically = false
+    #endif
     let aether: AetherPlayback
     do {
       aether = try self.aether ?? AetherPlayback(controller: controller)
@@ -148,6 +156,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     aether.onItem = { [weak self] item in self?.engineItem(item) }
     aether.onProgress = { [weak self] position, duration, paused, buffering in
       guard let self, !self.closed else { return }
+      self.chrome.progress(position: position, duration: duration)
       self.send("onProgress", ["position": position, "duration": duration, "paused": paused, "buffering": buffering])
     }
     aether.onEnd = { [weak self] in self?.send("onEnd", [:]) }
@@ -160,16 +169,14 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     }
   }
 
-  /// Each item of the engine (it makes a new one on a reload) gets the chapters and Up Next; the first one also the
-  /// text subtitle to start with.
+  /// Each item of the engine (it makes a new one on a reload) gets the chapters and the next episode; the first one
+  /// also the text subtitle to start with.
   private func engineItem(_ item: AVPlayerItem) {
     guard let aether else { return }
-    if !record.chapters.isEmpty {
-      // Chapters are times in the film; the engine's item can run on its own timeline (AetherEngine presentationAxisMap).
-      let map = aether.engine.presentationAxisMap
-      item.navigationMarkerGroups = [Metadata.chapters(record.chapters) { map.itemSeconds(forSourceSeconds: $0) ?? $0 }]
-    }
-    applyUpNext()
+    // Chapters are times in the film; the engine's item can run on its own timeline (AetherEngine presentationAxisMap).
+    let map = aether.engine.presentationAxisMap
+    chrome.itemChanged(item, chapters: record.chapters) { map.itemSeconds(forSourceSeconds: $0) ?? $0 }
+    observeTrackChoice(item)
     observations = [
       item.observe(\.status) { [weak self] item, _ in
         MainActor.assumeIsolated {
@@ -201,6 +208,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   // MARK: Item state
 
   private func observe(_ item: AVPlayerItem) {
+    observeTrackChoice(item)
     observations = [
       item.observe(\.status) { [weak self] item, _ in
         MainActor.assumeIsolated { self?.statusChanged(item) }
@@ -234,18 +242,26 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     }
   }
 
+  /// The TV's display switch for the log line (Apple TV only; the iPhone's display has no modes to switch).
+  private var displaySwitch: String {
+    #if os(tvOS)
+      let display = controller.view.window?.avDisplayManager
+      return "matchContent=\(display?.isDisplayCriteriaMatchingEnabled ?? false) criteria=\(display?.preferredDisplayCriteria != nil) "
+        + "switching=\(display?.isDisplayModeSwitchInProgress ?? false)"
+    #else
+      return ""
+    #endif
+  }
+
   /** One line per stream: how Jellyfin delivers it, the player, the video format and whether tvOS may switch the TV's mode. */
   private func logPlayback(_ item: AVPlayerItem) {
     let video = VideoFacts(item)
-    let display = controller.view.window?.avDisplayManager
     let engine = aether?.summary ?? "engine=avplayer"
     log.info("""
       source=\(self.record.source ?? "?", privacy: .public) → play \(self.record.playMethod ?? "?", privacy: .public) reasons=\(self.record.transcodeReasons.joined(separator: ","), privacy: .public) \
       \(engine, privacy: .public) why=\(self.record.playerReason ?? "-", privacy: .public) \
       video=\(video.codec, privacy: .public) \(video.range, privacy: .public) \(video.size, privacy: .public) \
-      fps=\(video.frameRate) hdrEligible=\(AVPlayer.eligibleForHDRPlayback) \
-      matchContent=\(display?.isDisplayCriteriaMatchingEnabled ?? false) criteria=\(display?.preferredDisplayCriteria != nil) \
-      switching=\(display?.isDisplayModeSwitchInProgress ?? false)
+      fps=\(video.frameRate) hdrEligible=\(AVPlayer.eligibleForHDRPlayback) \(self.displaySwitch, privacy: .public)
       """)
   }
 
@@ -256,9 +272,14 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     rows.append(("Server", Self.delivery(record)))
     guard let item = controller.player?.currentItem else { return rows }
     let video = VideoFacts(item)
-    let display = controller.view.window?.avDisplayManager
-    let switched = display?.preferredDisplayCriteria != nil && display?.isDisplayCriteriaMatchingEnabled == true
-    rows.append(("Am Fernseher", "\(video.codec) \(video.range) \(video.size), \(Int(video.frameRate.rounded())) fps · Bildmodus \(switched ? "angepasst" : "unverändert")"))
+    let picture = "\(video.codec) \(video.range) \(video.size), \(Int(video.frameRate.rounded())) fps"
+    #if os(tvOS)
+      let display = controller.view.window?.avDisplayManager
+      let switched = display?.preferredDisplayCriteria != nil && display?.isDisplayCriteriaMatchingEnabled == true
+      rows.append(("Am Fernseher", "\(picture) · Bildmodus \(switched ? "angepasst" : "unverändert")"))
+    #else
+      rows.append(("Am Display", picture))
+    #endif
     let route = AVAudioSession.sharedInstance()
     let output = route.currentRoute.outputs.first?.portName ?? "–"
     let sound = aether.map { "\($0.engine.activeAudioDecoder ?? "–") · \(Self.audioDelivery($0.engine.audioDelivery))" } ?? Self.audioFormat(item)
@@ -316,7 +337,53 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
       {
         item.select(option, in: group)
       }
+      knownSelection = await Self.selection(of: item)
     }
+  }
+
+  /**
+   iOS has no delegate call for a track picked in the player's menu (AVPlayerViewController.h, didSelectMediaSelectionOption
+   is tvOS only), so the item's selection notification tells it. Only changes after the start selection (selectTracks)
+   count, so the tracks the app chose itself are not remembered as the viewer's.
+   */
+  private func observeTrackChoice(_ item: AVPlayerItem) {
+    #if os(iOS)
+      selectionObserver.map(NotificationCenter.default.removeObserver)
+      knownSelection = nil
+      selectionObserver = NotificationCenter.default.addObserver(
+        forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: item, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated { self?.selectionChanged(item) }
+      }
+    #endif
+  }
+
+  private func selectionChanged(_ item: AVPlayerItem) {
+    Task { @MainActor in
+      guard let known = knownSelection else { return }
+      let current = await Self.selection(of: item)
+      knownSelection = current
+      for (characteristic, option) in current where known[characteristic] != option {
+        tracksPicked(audio: characteristic == .audible, option: option)
+      }
+    }
+  }
+
+  private static func selection(of item: AVPlayerItem) async -> [AVMediaCharacteristic: AVMediaSelectionOption?] {
+    var selection: [AVMediaCharacteristic: AVMediaSelectionOption?] = [:]
+    for characteristic in [AVMediaCharacteristic.audible, .legible] {
+      guard let group = try? await item.asset.loadMediaSelectionGroup(for: characteristic) else { continue }
+      selection[characteristic] = item.currentMediaSelection.selectedMediaOption(in: group)
+    }
+    return selection
+  }
+
+  /// A track the viewer picked in the system's menu: a text subtitle replaces a picture subtitle, and JavaScript
+  /// remembers the choice for the series.
+  private func tracksPicked(audio: Bool, option: AVMediaSelectionOption?) {
+    let language = option?.extendedLanguageTag ?? option?.locale?.language.languageCode?.identifier
+    if !audio, option != nil { aether?.textSubtitleSelected() }
+    send("onTracks", ["kind": audio ? "audio" : "subtitle", "language": language, "off": option == nil])
   }
 
   private static func option(in group: AVMediaSelectionGroup, language: String) -> AVMediaSelectionOption? {
@@ -326,31 +393,13 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   private func reportProgress() {
     guard let item = player.currentItem, !closed else { return }
     let duration = item.duration.seconds
+    chrome.progress(position: player.currentTime().seconds, duration: duration.isFinite ? duration : nil)
     send("onProgress", [
       "position": player.currentTime().seconds,
       "duration": duration.isFinite ? duration : nil,
       "paused": player.timeControlStatus == .paused,
       "buffering": player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
     ])
-  }
-
-  private func applyUpNext() {
-    guard let item = controller.player?.currentItem else { return }
-    guard let upNext else {
-      item.nextContentProposal = nil
-      return
-    }
-    let time = upNext.transitionSeconds.map { CMTime(seconds: $0, preferredTimescale: 600) } ?? .indefinite
-    let propose = { (image: UIImage?) in
-      let proposal = AVContentProposal(contentTimeForTransition: time, title: upNext.title, previewImage: image)
-      // NaN: no automatic start, the proposal waits for the user.
-      proposal.automaticAcceptanceInterval = upNext.autoPlaySeconds ?? .nan
-      item.nextContentProposal = proposal
-    }
-    propose(nil)
-    Metadata.loadImage(upNext.artworkUrl) { image in
-      if image != nil, item.nextContentProposal?.title == upNext.title { propose(image) }
-    }
   }
 
   private func close() {
@@ -362,6 +411,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     player.pause()
     if let timeObserver { player.removeTimeObserver(timeObserver) }
     notifications.forEach(NotificationCenter.default.removeObserver)
+    selectionObserver.map(NotificationCenter.default.removeObserver)
     observations = []
     player.replaceCurrentItem(with: nil)
     send("onClose", ["position": position.isFinite ? position : nil])
@@ -369,33 +419,42 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
 
   // MARK: AVPlayerViewControllerDelegate
 
-  nonisolated func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
-    MainActor.assumeIsolated { close() }
-  }
-
-  nonisolated func playerViewController(
-    _ playerViewController: AVPlayerViewController,
-    didSelect mediaSelectionOption: AVMediaSelectionOption?,
-    in mediaSelectionGroup: AVMediaSelectionGroup
-  ) {
-    let audio = mediaSelectionGroup.options.contains { $0.mediaType == .audio }
-    let language = mediaSelectionOption?.extendedLanguageTag ?? mediaSelectionOption?.locale?.language.languageCode?.identifier
-    MainActor.assumeIsolated {
-      if !audio, mediaSelectionOption != nil { aether?.textSubtitleSelected() }
-      send("onTracks", ["kind": audio ? "audio" : "subtitle", "language": language, "off": mediaSelectionOption == nil])
+  #if os(tvOS)
+    nonisolated func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
+      MainActor.assumeIsolated { close() }
     }
-  }
 
-  nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, shouldPresent proposal: AVContentProposal) -> Bool {
-    MainActor.assumeIsolated {
-      controller.contentProposalViewController = UpNextViewController(subtitle: upNext?.subtitle, autoPlaySeconds: upNext?.autoPlaySeconds)
+    nonisolated func playerViewController(
+      _ playerViewController: AVPlayerViewController,
+      didSelect mediaSelectionOption: AVMediaSelectionOption?,
+      in mediaSelectionGroup: AVMediaSelectionGroup
+    ) {
+      let audio = mediaSelectionGroup.options.contains { $0.mediaType == .audio }
+      MainActor.assumeIsolated { tracksPicked(audio: audio, option: mediaSelectionOption) }
     }
-    return true
-  }
 
-  nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, didAccept proposal: AVContentProposal) {
-    MainActor.assumeIsolated { send("onNext", [:]) }
-  }
+    nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, shouldPresent proposal: AVContentProposal) -> Bool {
+      MainActor.assumeIsolated { chrome.presentProposal() }
+      return true
+    }
+
+    nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, didAccept proposal: AVContentProposal) {
+      MainActor.assumeIsolated { send("onNext", [:]) }
+    }
+  #else
+    /// The player's close button ends full screen; a cancelled swipe keeps it.
+    nonisolated func playerViewController(
+      _ playerViewController: AVPlayerViewController,
+      willEndFullScreenPresentationWithAnimationCoordinator coordinator: UIViewControllerTransitionCoordinator
+    ) {
+      MainActor.assumeIsolated {
+        coordinator.animate(alongsideTransition: nil) { [weak self] context in
+          guard !context.isCancelled else { return }
+          MainActor.assumeIsolated { self?.close() }
+        }
+      }
+    }
+  #endif
 }
 
 /// The video as it reaches the player: codec (sample entry), dynamic range from the format description, size, rate.
