@@ -273,9 +273,12 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
     segment && segment.Type !== 'Outro' && segmentAction(segment, settings.segmentActions) === 'button' ? segment : undefined
   const skipId = skippable?.Id
   const skipTitle = skippable ? (SKIP_TITLE[skippable.Type] ?? 'Überspringen') : undefined
+  // Sent once the player is open: before that there is no player to take it (a server stream opens after warmUpHls),
+  // and a new title in the open player starts without the previous one's.
   useEffect(() => {
+    if (opening) return
     ApplePlayer?.setSkip(skipId && skipTitle ? { id: skipId, title: skipTitle } : null).catch(ignore)
-  }, [skipId, skipTitle])
+  }, [opening, skipId, skipTitle])
 
   // The next episode: the system offers it at the start of the credits (or at the end) and may start it itself.
   const outro = segments.find((s) => s.Type === 'Outro')
@@ -285,10 +288,10 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   const transitionSeconds = outro ? ticksToSeconds(outro.StartTicks) : undefined
   const autoPlaySeconds = autoPlay && mayAutoPlay() ? settings.autoPlayNextSeconds : undefined
   useEffect(() => {
-    if (!ApplePlayer) return
+    if (!ApplePlayer || opening) return
     const upNext = nextTitle ? { title: nextTitle, subtitle: nextLine, artworkUrl: nextArtwork, transitionSeconds, autoPlaySeconds } : null
     ApplePlayer.setUpNext(upNext).catch(ignore)
-  }, [nextTitle, nextLine, nextArtwork, transitionSeconds, autoPlaySeconds])
+  }, [opening, nextTitle, nextLine, nextArtwork, transitionSeconds, autoPlaySeconds])
 
   useEffect(() => {
     if (!ApplePlayer) return
