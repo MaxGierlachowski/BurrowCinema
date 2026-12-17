@@ -331,7 +331,10 @@ final class RemoteUITests: XCTestCase {
     sleep(4)
     shot("05-search-typed")
     print("SEARCH focused: [\(focused())]")
-    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dune'")).firstMatch.waitForExistence(timeout: 10), "search result")
+    let dune = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dune'")).firstMatch
+    XCTAssertTrue(dune.waitForExistence(timeout: 10), "search result")
+    // The cards of the result rows have the size of the Start page's posters (124 dp times the Apple TV scale of 2).
+    XCTAssertGreaterThanOrEqual(dune.frame.width, 240, "search result card at the Apple TV size")
   }
 
   /// "Nächste Folgen": the episode page, back, then Play/Pause on the card plays S1:F2 in Apple's player; skip the

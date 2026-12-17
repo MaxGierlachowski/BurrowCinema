@@ -66,6 +66,10 @@ export const TV = {
   /** Collapsed sidebar rail. */
   rail: 72 * tvScale,
   gap: 20 * tvScale,
+  /** Card widths in rows: 2:3 poster, 16:9 landscape (continue watching, episodes), round person. */
+  poster: 124 * tvScale,
+  wide: 228 * tvScale,
+  person: 80 * tvScale,
   /** Room every row and grid keeps around cards for the focus scale and ring. */
   focusRoom: 16 * tvScale,
   ring: 3 * tvScale,
