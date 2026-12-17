@@ -52,6 +52,10 @@ public final class TvPlayerModule: Module {
       MainActor.assumeIsolated { self.session?.upNext = upNext }
     }.runOnQueue(.main)
 
+    AsyncFunction("selectSubtitle") { (streamIndex: Int) in
+      MainActor.assumeIsolated { self.session?.selectPictureSubtitle(streamIndex) }
+    }.runOnQueue(.main)
+
     AsyncFunction("seek") { (seconds: Double) in
       MainActor.assumeIsolated { self.session?.seek(to: seconds) }
     }.runOnQueue(.main)

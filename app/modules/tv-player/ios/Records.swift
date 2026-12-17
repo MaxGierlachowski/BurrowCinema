@@ -20,6 +20,29 @@ struct PlayerItemRecord: Record {
   @Field var transcodeReasons: [String] = []
   /// The file on the server, e.g. "mkv hevc/hev1 HDR10 62 Mbit/s, truehd".
   @Field var source: String? = nil
+  /// "aether": AetherEngine plays the file under the same player UI (AetherPlayback); otherwise Apple's player.
+  @Field var player: String = "avplayer"
+  /// Why this player, for the playback log and the info panel.
+  @Field var playerReason: String? = nil
+  /// AetherEngine: sent with every request to the server (Authorization; the URL carries no token).
+  @Field var headers: [String: String] = [:]
+  /// AetherEngine: the container's stream indexes to start with; a picture subtitle, -1 for none.
+  @Field var audioStreamIndex: Int? = nil
+  @Field var subtitleStreamIndex: Int = -1
+  /// AetherEngine: subtitle files next to the film; they join the system's subtitle menu.
+  @Field var subtitleFiles: [SubtitleFileRecord] = []
+  /// AetherEngine: DTS and TrueHD as FLAC (true) or Dolby Digital Plus 5.1.
+  @Field var losslessAudio: Bool = true
+  /// Shown for a few seconds once it plays, e.g. after a fallback to Apple's player.
+  @Field var notice: String? = nil
+
+  var playsInEngine: Bool { player == "aether" }
+}
+
+struct SubtitleFileRecord: Record {
+  @Field var url: URL? = nil
+  @Field var label: String = ""
+  @Field var language: String? = nil
 }
 
 struct ChapterRecord: Record {

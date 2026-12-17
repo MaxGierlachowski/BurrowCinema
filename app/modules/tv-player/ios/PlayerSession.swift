@@ -8,6 +8,8 @@ typealias SendEvent = (_ name: String, _ body: [String: Any?]) -> Void
  One playback in Apple's own player: Siri Remote, info panel, subtitles, speeds and Now Playing come from
  AVPlayerViewController. It is presented full screen, which is what lets tvOS switch the TV to the film's
  dynamic range and frame rate. JavaScript reports progress to Jellyfin and decides what plays next.
+ Behind the same controller plays either Apple's AVPlayer (a file or the server's stream) or AetherEngine
+ (AetherPlayback), which reads files AVPlayer cannot and hands it its own AVPlayer.
  */
 @MainActor
 final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
@@ -30,6 +32,9 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   private var notifications: [NSObjectProtocol] = []
   private var record = PlayerItemRecord()
   private var startPending = false
+  /// Set while AetherEngine plays.
+  private var aether: AetherPlayback?
+  private let notice = NoticeView()
   /// What actually plays, readable with `log stream` or Console: no addresses, tokens or titles.
   private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BurrowCinema", category: "player")
   private var closed = false
@@ -84,13 +89,28 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     presenter.present(controller, animated: true)
   }
 
-  /** Plays another stream in the same player: a new audio track or version, or the next episode. */
+  /** Plays another stream in the same player: a new audio track or version, the other player, the next episode. */
   func load(_ record: PlayerItemRecord) {
     guard let url = record.url else {
       send("onError", ["message": "Keine Adresse zum Abspielen"])
       return
     }
     self.record = record
+    if record.playsInEngine {
+      loadInEngine(record, url: url)
+    } else {
+      loadInApplePlayer(record, url: url)
+    }
+    notice.show(record.notice, in: controller.contentOverlayView)
+  }
+
+  private func loadInApplePlayer(_ record: PlayerItemRecord, url: URL) {
+    if let aether {
+      aether.stop(leavingPlayback: false)
+      self.aether = nil
+    }
+    controller.appliesPreferredDisplayCriteriaAutomatically = true
+    controller.player = player
     let item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: Self.userAgent]))
     item.externalMetadata = Metadata.items(for: record)
     if !record.chapters.isEmpty {
@@ -107,8 +127,69 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     }
   }
 
+  /**
+   AetherEngine owns the TV's display switch: it sets the criteria before its item exists, which HDR needs on tvOS 26.5
+   and later (AetherEngine docs/guide.md, tvOS host setup). Metadata goes through the engine, which keeps it across
+   its reloads.
+   */
+  private func loadInEngine(_ record: PlayerItemRecord, url: URL) {
+    player.replaceCurrentItem(with: nil)
+    controller.appliesPreferredDisplayCriteriaAutomatically = false
+    let aether: AetherPlayback
+    do {
+      aether = try self.aether ?? AetherPlayback(controller: controller)
+    } catch {
+      send("onError", ["message": error.localizedDescription])
+      return
+    }
+    self.aether = aether
+    aether.onItem = { [weak self] item in self?.engineItem(item) }
+    aether.onProgress = { [weak self] position, duration, paused, buffering in
+      guard let self, !self.closed else { return }
+      self.send("onProgress", ["position": position, "duration": duration, "paused": paused, "buffering": buffering])
+    }
+    aether.onEnd = { [weak self] in self?.send("onEnd", [:]) }
+    aether.onError = { [weak self] message in self?.send("onError", ["message": message]) }
+    let metadata = Metadata.items(for: record)
+    aether.load(record, url: url, metadata: metadata)
+    Metadata.loadArtwork(record.artworkUrl) { [weak aether] artwork in
+      guard let aether, let artwork else { return }
+      aether.setMetadata(metadata + [artwork])
+    }
+  }
+
+  /// Each item of the engine (it makes a new one on a reload) gets the chapters and Up Next; the first one also the
+  /// text subtitle to start with.
+  private func engineItem(_ item: AVPlayerItem) {
+    guard let aether else { return }
+    if !record.chapters.isEmpty {
+      // Chapters are times in the film; the engine's item can run on its own timeline (AetherEngine presentationAxisMap).
+      let map = aether.engine.presentationAxisMap
+      item.navigationMarkerGroups = [Metadata.chapters(record.chapters) { map.itemSeconds(forSourceSeconds: $0) ?? $0 }]
+    }
+    applyUpNext()
+    observations = [
+      item.observe(\.status) { [weak self] item, _ in
+        MainActor.assumeIsolated {
+          guard let self, item.status == .readyToPlay else { return }
+          self.logPlayback(item)
+          self.selectTracks(item, audio: false)
+        }
+      }
+    ]
+  }
+
   func seek(to seconds: Double) {
+    if let aether {
+      aether.seek(to: seconds)
+      return
+    }
     player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+  }
+
+  /// AetherEngine: the picture subtitle with this stream index, -1 for none.
+  func selectPictureSubtitle(_ streamIndex: Int) {
+    aether?.selectPictureSubtitle(streamIndex)
   }
 
   func dismiss() {
@@ -143,7 +224,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
         startPending = false
         seek(to: record.startSeconds)
       }
-      selectTracks(item)
+      selectTracks(item, audio: true)
     case .failed:
       send("onError", ["message": item.error?.localizedDescription ?? "Wiedergabe fehlgeschlagen"])
     default:
@@ -164,8 +245,10 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     default: "SDR"
     }
     let display = controller.view.window?.avDisplayManager
+    let engine = aether?.summary ?? "engine=avplayer"
     log.info("""
       source=\(self.record.source ?? "?", privacy: .public) → play \(self.record.playMethod ?? "?", privacy: .public) reasons=\(self.record.transcodeReasons.joined(separator: ","), privacy: .public) \
+      \(engine, privacy: .public) why=\(self.record.playerReason ?? "-", privacy: .public) \
       video=\(codec, privacy: .public) \(range, privacy: .public) \(Int(item.presentationSize.width))x\(Int(item.presentationSize.height)) \
       fps=\(video?.nominalFrameRate ?? 0) hdrEligible=\(AVPlayer.eligibleForHDRPlayback) \
       matchContent=\(display?.isDisplayCriteriaMatchingEnabled ?? false) criteria=\(display?.preferredDisplayCriteria != nil) \
@@ -177,14 +260,18 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     String(bytes: [24, 16, 8, 0].map { UInt8((code >> $0) & 0xFF) }, encoding: .ascii) ?? "?"
   }
 
-  /** Starts with the tracks remembered for the series; afterwards the info panel is in charge. */
-  private func selectTracks(_ item: AVPlayerItem) {
+  /**
+   Starts with the tracks remembered for the series; afterwards the info panel is in charge. AetherEngine gets its
+   audio track with the load, and a picture subtitle leaves the system's subtitles off.
+   */
+  private func selectTracks(_ item: AVPlayerItem, audio: Bool) {
     let record = record
+    let pictureSubtitle = record.playsInEngine && record.subtitleStreamIndex >= 0
     Task { @MainActor in
       if let language = record.subtitleLanguage, let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) {
-        item.select(language.isEmpty ? nil : Self.option(in: group, language: language), in: group)
+        item.select(language.isEmpty || pictureSubtitle ? nil : Self.option(in: group, language: language), in: group)
       }
-      if let language = record.audioLanguage, let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+      if audio, let language = record.audioLanguage, let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
         let option = Self.option(in: group, language: language)
       {
         item.select(option, in: group)
@@ -208,7 +295,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   }
 
   private func applyUpNext() {
-    guard let item = player.currentItem else { return }
+    guard let item = controller.player?.currentItem else { return }
     guard let upNext else {
       item.nextContentProposal = nil
       return
@@ -229,7 +316,9 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   private func close() {
     guard !closed else { return }
     closed = true
-    let position = player.currentTime().seconds
+    let position = aether?.position ?? player.currentTime().seconds
+    aether?.stop(leavingPlayback: true)
+    aether = nil
     player.pause()
     if let timeObserver { player.removeTimeObserver(timeObserver) }
     notifications.forEach(NotificationCenter.default.removeObserver)
@@ -252,6 +341,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     let audio = mediaSelectionGroup.options.contains { $0.mediaType == .audio }
     let language = mediaSelectionOption?.extendedLanguageTag ?? mediaSelectionOption?.locale?.language.languageCode?.identifier
     MainActor.assumeIsolated {
+      if !audio, mediaSelectionOption != nil { aether?.textSubtitleSelected() }
       send("onTracks", ["kind": audio ? "audio" : "subtitle", "language": language, "off": mediaSelectionOption == nil])
     }
   }

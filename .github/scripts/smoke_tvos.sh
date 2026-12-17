@@ -2,7 +2,9 @@
 # Apple TV smoke test in the tvOS simulator: starts the mock Jellyfin with generated media, installs the app fresh
 # and runs the Siri Remote UI test (.github/tvos-uitests): Quick Connect login, every tab, an episode in Apple's
 # player with intro skip, Up Next and the next episode; then empties the app's Caches as tvOS may and checks the app is
-# still signed in; then a server stream whose preferred variant starts slowly; then the Top Shelf on the home screen opens and plays a title. Then checks the mock's report. Screenshots, the test result
+# still signed in; then a server stream whose preferred variant starts slowly; then the Top Shelf on the home screen opens and plays a title;
+# then AetherEngine: a Blu-ray remux (the simulator has no hardware decoder, so Apple's player takes over), the Player
+# menu and the setting. Then checks the mock's report. Screenshots, the test result
 # and the app log land in smoke-tvos/. Exits non zero when a check fails.
 #   APP=path/to/BurrowCinema.app bash .github/scripts/smoke_tvos.sh
 set -u
@@ -64,6 +66,12 @@ uitest testServerStream uitest-stream || fail "server stream test failed"
 echo "===== Top Shelf ====="
 uitest testTopShelf uitest-topshelf || fail "Top Shelf failed"
 
+# After the Top Shelf: a half watched Whiplash would come first in Weiterschauen there.
+echo "===== AetherEngine (Blu-ray remux, Player menu, setting) ====="
+uitest testSecondPlayer uitest-second-player || fail "AetherEngine test failed"
+uitest testPlayerSwitch uitest-player-switch || fail "Player menu test failed"
+uitest testAlwaysApplePlayer uitest-always-apple || fail "Immer Apple-Player test failed"
+
 curl -sf "$MOCK/__report" > "$OUT/report.json" || fail "no mock report"
 python3 - "$OUT/report.json" << 'EOF' || fail "report checks failed"
 import json, sys
@@ -73,6 +81,10 @@ def of(item, *lists):
     return [e for name in lists for e in r.get(name, []) if e.get('ItemId') == item]
 # Progress comes every 10 s: without the skip the first report is around 10 s, with it past the intro's end (20 s).
 first = (of('e2', 'progress') or [{}])[0].get('PositionTicks') or 0
+# AetherEngine: start positions of the PlaybackInfo requests made for it, per title.
+aether = lambda item: [p.get('StartTimeTicks') or 0 for p in r['playbackInfo'] if p['ItemId'] == item and p.get('Profile') == 'BurrowCinema AetherEngine']
+drive = of('m3', 'playing')
+remux_file = [e for e in r['streamRequests'] if e['path'].startswith('/Videos/m5/stream')]
 checks = {
     'Quick Connect login': r.get('quickConnectLogins', 0) >= 1,
     'e2 negotiated with a device profile': any(p['ItemId'] == 'e2' and p['HasDeviceProfile'] for p in r['playbackInfo']),
@@ -84,6 +96,12 @@ checks = {
     'Arrival played from the Top Shelf': bool(of('m1', 'playing')),
     'Her: the stream the server prefers, not its fallback': r['hlsVariants']['copy'] > 0 and r['hlsVariants']['fallback'] == 0,
     'Her: the player took over the warmed-up job, the server started it once': r['hlsCopyJobs'] == 1,
+    'Whiplash: Automatisch asks for AetherEngine': aether('m5')[:1] == [0],
+    'Whiplash: AetherEngine reads the file by header, no token in its address': bool(remux_file) and all(e['header'] and not e['urlToken'] for e in remux_file),
+    'Whiplash: AetherEngine gave up (no hardware decoder), Apple\'s player plays on': [e.get('PlayMethod') for e in of('m5', 'playing')][:1] == ['Transcode'],
+    'Drive: Player menu asks AetherEngine to play on from the position': any(t >= 10 * SECOND for t in aether('m3')),
+    'Drive: Apple\'s player plays on from that position': len(drive) >= 2 and (drive[-1].get('PositionTicks') or 0) >= 10 * SECOND,
+    'Whiplash: Immer Apple-Player does not ask for AetherEngine': len(aether('m5')) == 1 and r['playbackInfo'][-1].get('Profile') == 'BurrowCinema AVPlayer',
 }
 for name, ok in checks.items():
     print(f"{'ok  ' if ok else 'FAIL'} {name}")

@@ -21,12 +21,13 @@ enum Metadata {
     return items
   }
 
-  /// Chapter markers for the scrubbing bar; a marker without duration lasts until the next one.
-  static func chapters(_ chapters: [ChapterRecord]) -> AVNavigationMarkersGroup {
+  /// Chapter markers for the scrubbing bar; a marker without duration lasts until the next one. `time` maps a time
+  /// in the film onto the item's timeline (AetherEngine's items can run on their own).
+  static func chapters(_ chapters: [ChapterRecord], time: (Double) -> Double = { $0 }) -> AVNavigationMarkersGroup {
     let markers = chapters.map { chapter in
       AVTimedMetadataGroup(
         items: [item(.commonIdentifierTitle, chapter.title as NSString)],
-        timeRange: CMTimeRange(start: CMTime(seconds: chapter.startSeconds, preferredTimescale: 600), duration: .zero)
+        timeRange: CMTimeRange(start: CMTime(seconds: time(chapter.startSeconds), preferredTimescale: 600), duration: .zero)
       )
     }
     return AVNavigationMarkersGroup(title: nil, timedNavigationMarkers: markers)

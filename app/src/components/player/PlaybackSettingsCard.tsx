@@ -11,7 +11,7 @@ import {
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { Focusable, isTV } from '@/lib/tv'
+import { Focusable, isAppleTV, isTV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Option<T> = { value: T; label: string }
@@ -34,6 +34,25 @@ const SEGMENTS: Option<MediaSegmentType>[] = [
   { value: 'Preview', label: 'Vorschau' },
   { value: 'Commercial', label: 'Werbung' },
 ]
+const PLAYERS: Option<PlaybackSettings['player']>[] = [
+  { value: 'auto', label: 'Automatisch' },
+  { value: 'avplayer', label: 'Immer Apple-Player' },
+  { value: 'aether', label: 'Immer AetherEngine' },
+]
+const PLAYER_HINT: Record<PlaybackSettings['player'], string> = {
+  auto:
+    'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
+  avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
+  aether: 'AetherEngine spielt alles, was das Apple TV in Hardware dekodiert. Zum Ausprobieren.',
+}
+const ENGINE_AUDIO: Option<PlaybackSettings['engineAudio']>[] = [
+  { value: 'lossless', label: 'Verlustfrei' },
+  { value: 'compatible', label: 'Kompatibel' },
+]
+const ENGINE_AUDIO_HINT: Record<PlaybackSettings['engineAudio'], string> = {
+  lossless: 'Als FLAC in voller Qualität. Braucht einen AV Receiver oder eine Soundbar an eARC. Kommt nur Stereo an, Kompatibel wählen.',
+  compatible: 'Als Dolby Digital Plus 5.1. Für Soundbars an ARC und Fernseher ohne eARC.',
+}
 const SUBTITLE_SIZES: Option<PlaybackSettings['subtitleSize']>[] = [
   { value: 'small', label: 'Klein' },
   { value: 'medium', label: 'Mittel' },
@@ -94,6 +113,26 @@ export function PlaybackSettingsCard() {
     <Card>
       <CardTitle>Wiedergabe</CardTitle>
       <CardDescription>Gilt nur für dieses Gerät.</CardDescription>
+      {isAppleTV && (
+        <>
+          <Choice
+            label="Player"
+            hint={PLAYER_HINT[settings.player]}
+            options={PLAYERS}
+            value={settings.player}
+            onChange={(player) => update({ player })}
+          />
+          {settings.player !== 'avplayer' && (
+            <Choice
+              label="Ton bei DTS und TrueHD"
+              hint={ENGINE_AUDIO_HINT[settings.engineAudio]}
+              options={ENGINE_AUDIO}
+              value={settings.engineAudio}
+              onChange={(engineAudio) => update({ engineAudio })}
+            />
+          )}
+        </>
+      )}
       <Choice
         label="Maximale Bitrate"
         options={BITRATE_OPTIONS}

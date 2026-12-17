@@ -17,6 +17,8 @@ import {
   type PlaybackSettings,
   type ResolvedPlayback,
 } from '@shared/playback'
+import { engineDecodesVideo, isPictureSubtitle, PLAYER_NAME, type AppleTvPlayer, type PlayerChoice } from '@shared/playerChoice'
+import type { DeviceCaps } from '@shared/deviceProfile'
 import { ignore } from '@/lib/player/time'
 import { trackKey, usePlaybackSession } from '@/lib/player/usePlaybackSession'
 import { useProgressReporter } from '@/lib/player/useProgressReporter'
@@ -40,8 +42,13 @@ const SKIP_TITLE: Record<string, string> = {
 
 const episodeLine = (item: BaseItem) => [episodeCode(item), item.Name].filter(Boolean).join(' · ')
 
-/** What the info panel shows, the chapters and the tracks to start with. */
-function playerItem(session: Session, item: BaseItem, resolved: ResolvedPlayback): PlayerItem {
+/** What the info panel shows, the chapters and the tracks to start with; for AetherEngine also how to fetch the file. */
+function playerItem(
+  session: Session,
+  item: BaseItem,
+  resolved: ResolvedPlayback,
+  engine: { choice?: PlayerChoice; settings: PlaybackSettings; notice?: string },
+): PlayerItem {
   const isEpisode = item.Type === 'Episode'
   const language = (index: number | undefined, streams: ResolvedPlayback['audioStreams']) =>
     streams.find((m) => m.Index === index)?.Language
@@ -63,7 +70,23 @@ function playerItem(session: Session, item: BaseItem, resolved: ResolvedPlayback
     playMethod: resolved.playMethod,
     transcodeReasons: resolved.transcodeReasons,
     source: sourceSummary(resolved),
+    player: resolved.target === 'aether' ? 'aether' : 'avplayer',
+    playerReason: engine.choice?.reason,
+    notice: engine.notice,
+    ...(resolved.target === 'aether' && {
+      headers: resolved.headers,
+      audioStreamIndex: resolved.audioStreamIndex,
+      subtitleStreamIndex: pictureSubtitle(resolved),
+      subtitleFiles: resolved.externalSubtitles.map((track) => ({ url: track.uri, label: track.label, language: track.language })),
+      losslessAudio: engine.settings.engineAudio === 'lossless',
+    }),
   }
+}
+
+/** The selected subtitle when it is a picture (AetherEngine: the app draws it), else -1. */
+function pictureSubtitle(resolved: ResolvedPlayback) {
+  const stream = resolved.subtitleStreams.find((m) => m.Index === resolved.subtitleStreamIndex)
+  return stream && isPictureSubtitle(stream) ? stream.Index : -1
 }
 
 const sourceVideo = (source: ResolvedPlayback['mediaSource']) => source.MediaStreams?.find((m) => m.Type === 'Video')
@@ -103,9 +126,10 @@ function sourceSummary({ mediaSource }: ResolvedPlayback) {
 /**
  * Menus in the transport bar for what the system's own panels cannot do: audio tracks of a server stream (HLS has
  * one audio track), subtitles of a direct played file or of the HDR variant alone (otherwise they come with the HLS
- * stream) and the quality.
+ * stream; with AetherEngine only the picture subtitles, its text subtitles are in the system's menu), the player
+ * when AetherEngine can play the title, and the quality.
  */
-function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant: boolean): PlayerMenu[] {
+function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant: boolean, caps?: DeviceCaps): PlayerMenu[] {
   const menus: PlayerMenu[] = []
   if (resolved.playMethod !== 'DirectPlay' && resolved.audioStreams.length > 1) {
     menus.push({
@@ -119,19 +143,30 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
       })),
     })
   }
-  if ((resolved.playMethod === 'DirectPlay' || hdrVariant) && resolved.subtitleStreams.length) {
+  const engine = resolved.target === 'aether'
+  const subtitles = engine ? resolved.subtitleStreams.filter(isPictureSubtitle) : resolved.subtitleStreams
+  if ((resolved.playMethod === 'DirectPlay' || hdrVariant) && subtitles.length) {
     menus.push({
       id: 'subtitles',
-      title: 'Untertitel',
+      title: engine ? 'Bilduntertitel' : 'Untertitel',
       symbol: 'captions.bubble',
       options: [
-        { id: '-1', title: 'Aus', selected: resolved.subtitleStreamIndex < 0 },
-        ...resolved.subtitleStreams.map((m) => ({
+        { id: '-1', title: 'Aus', selected: engine ? pictureSubtitle(resolved) < 0 : resolved.subtitleStreamIndex < 0 },
+        ...subtitles.map((m) => ({
           id: String(m.Index),
           title: streamLabel(m),
           selected: m.Index === resolved.subtitleStreamIndex,
         })),
       ],
+    })
+  }
+  if (caps && engineDecodesVideo(resolved.mediaSource, caps)) {
+    const players: AppleTvPlayer[] = ['avplayer', 'aether']
+    menus.push({
+      id: 'player',
+      title: 'Player',
+      symbol: 'play.rectangle.on.rectangle',
+      options: players.map((player) => ({ id: player, title: PLAYER_NAME[player], selected: (resolved.target === 'aether') === (player === 'aether') })),
     })
   }
   menus.push({
@@ -211,16 +246,26 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
         if (hdrVariant && preferred) url = preferred
       }
       if (cancel.signal.aborted) return
-      const content = { ...playerItem(session, item, resolved), url }
+      const engine = { choice: negotiation.player, settings, notice: negotiation.takeNotice() }
+      const content = { ...playerItem(session, item, resolved, engine), url }
       if (presented.current) player.load(content).catch(ignore)
       else player.present(content).catch((e: Error) => negotiation.setError(e.message))
       presented.current = true
       setOpening(false)
-      player.setMenus(playerMenus(resolved, negotiation.maxBitrate, hdrVariant && url !== resolved.url)).catch(ignore)
+      player.setMenus(playerMenus(resolved, negotiation.maxBitrate, hdrVariant && url !== resolved.url, negotiation.caps)).catch(ignore)
     }
     void open()
     return () => cancel.abort()
-  }, [session, playSessionId])
+  }, [session, playSessionId, settings])
+
+  // AetherEngine plays the whole file, so a picture subtitle picked in the menu changes inside the player.
+  const engineSubtitle = resolved.target === 'aether' ? pictureSubtitle(resolved) : undefined
+  useEffect(() => {
+    if (engineSubtitle === undefined || !TvPlayer) return
+    TvPlayer.selectSubtitle(engineSubtitle).catch(ignore)
+    const { resolved, negotiation } = latest.current
+    TvPlayer.setMenus(playerMenus(resolved, negotiation.maxBitrate, false, negotiation.caps)).catch(ignore)
+  }, [engineSubtitle])
 
   // Credits are left to the next episode proposal; the other segments get a skip button.
   const skippable =
@@ -280,6 +325,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
         const { item, resolved, position, negotiation } = latest.current
         const ticks = secondsToTicks(position)
         if (menu === 'quality') return negotiation.changeQuality(Number(option), ticks)
+        if (menu === 'player') return negotiation.switchPlayer(option as AppleTvPlayer, ticks)
         const change = menu === 'audio' ? { audioStreamIndex: Number(option) } : { subtitleStreamIndex: Number(option) }
         negotiation.changeTracks(change, ticks)
         rememberTracks(trackKey(item), currentChoice({ ...resolved, ...change }))

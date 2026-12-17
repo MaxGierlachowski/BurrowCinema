@@ -34,7 +34,10 @@ final class RemoteUITests: XCTestCase {
   func focused() -> String {
     let element = app.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true"))
     guard element.exists else { return "" }
-    return element.label.isEmpty ? element.buttons.firstMatch.label : element.label
+    if !element.label.isEmpty { return element.label }
+    // Apple's player focuses elements without a label of their own.
+    let button = element.buttons.firstMatch
+    return button.exists ? button.label : element.identifier
   }
 
   /// Presses the direction until the focused element shows the text, like the Android TV driver.
@@ -113,6 +116,87 @@ final class RemoteUITests: XCTestCase {
     shot("21-played-from-top-shelf")
     press(.menu)
     sleep(3)
+  }
+
+  /// Run by smoke_tvos.sh: "Whiplash" is a Blu-ray remux (MKV with DTS 5.1 and PGS, mock-jellyfin.cjs) that Apple's
+  /// player only gets converted by the server, so on Automatisch the app asks for AetherEngine. AetherEngine needs the
+  /// hardware video decoder to play under Apple's player UI, and the simulator has none: it gives up, and Apple's
+  /// player plays on with the server's stream and a notice. AetherEngine's own playback is tested on an Apple TV.
+  func testSecondPlayer() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(4)
+    focus("Whiplash", .down)
+    press(.playPause)
+    sleep(3)
+    shot("22-second-player-fallback")
+    sleep(13)
+    press(.menu)
+    sleep(3)
+  }
+
+  /// Run by smoke_tvos.sh: "Player" in the transport bar plays Drive on in AetherEngine from where it is (which in the
+  /// simulator hands back to Apple's player, see testSecondPlayer).
+  func testPlayerSwitch() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(4)
+    focus("Whiplash", .down)
+    focus("Drive", .right)
+    press(.playPause)
+    sleep(15)
+    pick("AetherEngine", inMenu: "Player")
+    sleep(8)
+    shot("24-player-switched")
+    press(.menu)
+    sleep(3)
+  }
+
+  /// Run by smoke_tvos.sh after testSecondPlayer: with "Immer Apple-Player" in the settings Whiplash comes from the
+  /// server, as without AetherEngine. Puts the setting back to Automatisch.
+  func testAlwaysApplePlayer() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(4)
+    choosePlayer("Immer Apple-Player")
+    focus("Start", .up)
+    press(.select)
+    sleep(3)
+    focus("Whiplash", .down)
+    press(.playPause)
+    sleep(12)
+    shot("26-always-apple-player")
+    press(.menu)
+    sleep(3)
+    choosePlayer("Automatisch")
+  }
+
+  /// The first row of Wiedergabe in the settings (Apple TV only): Automatisch, Immer Apple-Player, Immer AetherEngine.
+  func choosePlayer(_ option: String) {
+    focus("Start", .left)
+    focus("Einstellungen", .down)
+    press(.select)
+    sleep(3)
+    focus("Automatisch", .down)
+    if option != "Automatisch" { focus(option, .right) }
+    press(.select)
+    sleep(1)
+    shot("25-player-\(option == "Automatisch" ? "auto" : "apple")")
+    press(.menu)
+    sleep(1)
+  }
+
+  /// Select shows the transport bar, Up goes to its menus (ours first, then Apple's); picks the option of one.
+  func pick(_ option: String, inMenu menu: String) {
+    press(.select)
+    sleep(1)
+    press(.up)
+    focus(menu, .right, presses: 6)
+    press(.select)
+    sleep(1)
+    focus(option, .down, presses: 4)
+    shot("23-menu-\(menu.lowercased())")
+    press(.select)
   }
 
   /// Server address with the system keyboard, then Quick Connect (the mock approves the code).

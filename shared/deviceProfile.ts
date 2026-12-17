@@ -157,6 +157,25 @@ function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfi
   }
 }
 
+/**
+ * Profile for AetherEngine, the Apple TV app's second player (shared/playerChoice.ts): it reads the file itself, so
+ * every common container, sound and subtitle plays directly; the video must go to the hardware decoder. Subtitle
+ * files next to the film stay files (the engine loads them), everything else comes inside the film.
+ */
+export function buildAetherProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfile {
+  return {
+    Name: 'BurrowCinema AetherEngine',
+    MaxStaticBitrate: maxBitrate,
+    MaxStreamingBitrate: maxBitrate,
+    DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv,mp4,m4v,mov,ts,webm', VideoCodec: list('h264', 'hevc', caps.av1 && 'av1') }],
+    TranscodingProfiles: [],
+    SubtitleProfiles: [
+      ...TEXT_SUBTITLES.map((Format) => ({ Format, Method: 'External' })),
+      ...[...TEXT_SUBTITLES, ...OTHER_TEXT_SUBTITLES, ...IMAGE_SUBTITLES].map((Format) => ({ Format, Method: 'Embed' })),
+    ],
+  }
+}
+
 export function buildDeviceProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfile {
   const dolby = caps.ac3 && 'ac3,eac3'
   const subtitles = caps.sidecarSubtitles

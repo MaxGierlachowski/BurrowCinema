@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DeviceCaps, Player } from '@shared/deviceProfile'
-import { JellyfinError, type BaseItem, type Session } from '@shared/jellyfin'
+import { JellyfinError, type BaseItem, type MediaSourceInfo, type Session } from '@shared/jellyfin'
 import {
   applyTrackChoice,
   needsRenegotiation,
@@ -15,15 +15,20 @@ import {
   sourceToPlay,
   type ResolvedPlayback,
 } from '@shared/playback'
+import { choosePlayer, PLAYER_NAME, type AppleTvPlayer, type PlayerChoice } from '@shared/playerChoice'
 import { takeHandoff } from '@/lib/cast'
 import { getDeviceCaps } from '@/lib/deviceCaps'
 import type { PlayParams } from '@/lib/routes'
+import { isAppleTV } from '@/lib/tv'
 import { ignore } from './time'
 
 /** Remembered tracks are shared by all episodes of a series. */
 export const trackKey = (item: BaseItem) => item.SeriesId ?? item.Id
 
 export type TrackChange = { audioStreamIndex?: number; subtitleStreamIndex?: number }
+
+const withoutUndefined = <T extends object>(value: T) =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>
 
 // Our own errors are German; anything else (fetch's "Network request failed", broken JSON) is a connection problem.
 export const errorText = (error: unknown) =>
@@ -51,11 +56,36 @@ function audioNeedsServer(current: ResolvedPlayback, caps: DeviceCaps, streamInd
 }
 
 /**
+ * AetherEngine plays only the file itself. When the server offers it only converted (too high a bitrate for the
+ * quality setting, a remote file), Apple's player takes the server's stream as before.
+ */
+async function startOnPlayer(session: Session, request: PlaybackRequest, choice: PlayerChoice) {
+  const resolved = await startPlayback(session, request)
+  if (request.target !== 'aether' || resolved.playMethod === 'DirectPlay') return { request, resolved, choice }
+  const apple = { ...request, target: undefined }
+  return { request: apple, resolved: await startPlayback(session, apple), choice: { player: 'avplayer', reason: 'Server spielt die Datei nicht direkt' } as const }
+}
+
+const targetFor = (player: AppleTvPlayer) => (player === 'aether' ? 'aether' : undefined)
+
+/** Default tracks of a version when nothing was picked or remembered. */
+const defaultTracks = (source: MediaSourceInfo | undefined) => ({
+  audioStreamIndex: source?.DefaultAudioStreamIndex,
+  subtitleStreamIndex: source?.DefaultSubtitleStreamIndex,
+})
+
+/**
  * Negotiates the stream (PlaybackInfo) and renegotiates at the current position when a track or the quality
  * needs it. A failing direct play gets exactly one retry as transcode before the error is shown.
+ * On Apple TV it first picks the player (shared/playerChoice.ts); a failing AetherEngine gets one retry in Apple's
+ * player at the same position.
  */
 export function usePlaybackSession(session: Session, item: BaseItem | undefined, params: PlayParams, settings: PlaybackSettings) {
   const [playback, setPlayback] = useState<ResolvedPlayback>()
+  const [player, setPlayer] = useState<PlayerChoice>()
+  const [caps, setCaps] = useState<DeviceCaps>()
+  const currentPlayer = useRef<PlayerChoice>({ player: 'avplayer', reason: '' })
+  const notice = useRef<string | undefined>(undefined)
   const [error, setError] = useState<string>()
   const current = useRef<ResolvedPlayback | undefined>(undefined)
   const lastRequest = useRef<PlaybackRequest | undefined>(undefined)
@@ -83,19 +113,29 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
       const startTicks = handed !== undefined ? secondsToTicks(handed) : resumeTicks
       const source = await sourceToPlay(session, item, params.mediaSourceId, { startTicks, maxBitrate: settings.maxBitrate, caps })
       const remembered = source ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
+      const audioStreamIndex = params.audio ?? remembered.audioStreamIndex
+      const subtitleStreamIndex = params.sub ?? remembered.subtitleStreamIndex
+      const choice: PlayerChoice =
+        isAppleTV && source
+          ? choosePlayer(source, { ...defaultTracks(source), ...withoutUndefined({ audioStreamIndex, subtitleStreamIndex }) }, caps, settings.player)
+          : { player: 'avplayer', reason: '' }
       const request: PlaybackRequest = {
         itemId: item.Id,
         mediaSourceId: source?.Id,
         startTicks,
-        audioStreamIndex: params.audio ?? remembered.audioStreamIndex,
-        subtitleStreamIndex: params.sub ?? remembered.subtitleStreamIndex,
+        audioStreamIndex,
+        subtitleStreamIndex,
         maxBitrate: settings.maxBitrate,
         caps,
+        target: targetFor(choice.player),
       }
-      const resolved = await startPlayback(session, request)
+      const started = await startOnPlayer(session, request, choice)
       if (cancelled) return
-      lastRequest.current = request
-      setPlayback(resolved)
+      lastRequest.current = started.request
+      currentPlayer.current = started.choice
+      setCaps(caps)
+      setPlayer(started.choice)
+      setPlayback(started.resolved)
     })().catch((e) => !cancelled && setError(errorText(e)))
     return () => {
       cancelled = true
@@ -110,7 +150,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
   )
 
   const renegotiate = useCallback(
-    async (change: Partial<PlaybackRequest>, positionTicks: number) => {
+    async (change: Partial<PlaybackRequest>, positionTicks: number, choice?: PlayerChoice) => {
       const old = current.current
       const base = lastRequest.current
       if (!old || !base) return
@@ -124,12 +164,14 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
         startTicks: positionTicks,
       }
       try {
-        const resolved = await startPlayback(session, request)
+        const started = await startOnPlayer(session, request, choice ?? currentPlayer.current)
         if (run !== generation.current) return
         if (old.playMethod === 'Transcode') stopTranscode(session, old.playSessionId).catch(ignore)
-        lastRequest.current = request
-        current.current = resolved
-        setPlayback(resolved)
+        lastRequest.current = started.request
+        current.current = started.resolved
+        currentPlayer.current = started.choice
+        setPlayer(started.choice)
+        setPlayback(started.resolved)
       } catch (e) {
         if (run === generation.current) setError(errorText(e))
       }
@@ -159,13 +201,28 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     [renegotiate],
   )
 
-  /** Called on a player error. Returns true when a transcode retry was started. */
+  /**
+   * Called on a player error. Returns true when a retry was started: AetherEngine's stream goes to Apple's player,
+   * a direct play to the server's conversion.
+   */
   const fallback = useCallback(
     (positionTicks: number) => {
       if (fellBack.current || current.current?.playMethod !== 'DirectPlay') return false
       fellBack.current = true
-      void renegotiate({ enableDirectPlay: false }, positionTicks)
+      if (current.current.target === 'aether') {
+        notice.current = `${PLAYER_NAME.aether} konnte nicht abspielen, weiter mit dem ${PLAYER_NAME.avplayer}`
+        void renegotiate({ target: undefined }, positionTicks, { player: 'avplayer', reason: `Fehler in ${PLAYER_NAME.aether}` })
+      } else void renegotiate({ enableDirectPlay: false }, positionTicks)
       return true
+    },
+    [renegotiate],
+  )
+
+  /** "Player" in the player: plays on with the other player at the position, for this title only. */
+  const switchPlayer = useCallback(
+    (to: AppleTvPlayer, positionTicks: number) => {
+      if (to === (current.current?.target === 'aether' ? 'aether' : 'avplayer')) return
+      void renegotiate({ target: targetFor(to) }, positionTicks, { player: to, reason: 'Im Player gewählt' })
     },
     [renegotiate],
   )
@@ -177,5 +234,12 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     setAttempt((n) => n + 1)
   }, [])
 
-  return { playback, error, setError, changeTracks, changeQuality, fallback, retry, maxBitrate }
+  /** A message for the viewer about the last change (the fallback), handed out once. */
+  const takeNotice = useCallback(() => {
+    const text = notice.current
+    notice.current = undefined
+    return text
+  }, [])
+
+  return { playback, player, caps, takeNotice, error, setError, changeTracks, changeQuality, fallback, switchPlayer, retry, maxBitrate }
 }

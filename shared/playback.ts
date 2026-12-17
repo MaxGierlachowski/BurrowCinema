@@ -1,4 +1,4 @@
-import { buildCastProfile, buildDeviceProfile, type DeviceCaps } from './deviceProfile'
+import { buildAetherProfile, buildCastProfile, buildDeviceProfile, type DeviceCaps } from './deviceProfile'
 import {
   authHeader,
   deviceId,
@@ -11,6 +11,7 @@ import {
   type TrickplayInfo,
 } from './jellyfin'
 import { query } from './platform'
+import type { PlayerSetting } from './playerChoice'
 import { load, save } from './storage'
 
 export const TICKS_PER_SECOND = 10_000_000
@@ -30,9 +31,21 @@ export type PlaybackRequest = {
   maxBitrate: number
   caps: DeviceCaps
   enableDirectPlay?: boolean
-  /** 'cast': the stream is for a Chromecast, negotiated with its profile instead of this device's. */
-  target?: 'device' | 'cast'
+  /**
+   * Who plays the stream, negotiated with its profile: this device's player, a Chromecast, or on Apple TV the second
+   * player AetherEngine (shared/playerChoice.ts).
+   */
+  target?: PlaybackTarget
 }
+
+export type PlaybackTarget = 'device' | 'cast' | 'aether'
+
+const profileFor = (req: PlaybackRequest) =>
+  req.target === 'cast'
+    ? buildCastProfile(req.maxBitrate)
+    : req.target === 'aether'
+      ? buildAetherProfile(req.caps, req.maxBitrate)
+      : buildDeviceProfile(req.caps, req.maxBitrate)
 
 export type PlaybackInfoResponse = { PlaySessionId: string; MediaSources: MediaSourceInfo[]; ErrorCode?: string }
 
@@ -47,6 +60,8 @@ export type SubtitleTrack = {
 }
 
 export type ResolvedPlayback = {
+  /** Who it was negotiated for (PlaybackRequest.target). */
+  target: PlaybackTarget
   url: string
   headers: Record<string, string>
   playMethod: PlayMethod
@@ -78,7 +93,7 @@ export class PlaybackError extends Error {
 export function getPlaybackInfo(s: Session, req: PlaybackRequest) {
   const body = {
     UserId: s.userId,
-    DeviceProfile: req.target === 'cast' ? buildCastProfile(req.maxBitrate) : buildDeviceProfile(req.caps, req.maxBitrate),
+    DeviceProfile: profileFor(req),
     MaxStreamingBitrate: req.maxBitrate,
     StartTimeTicks: req.startTicks ?? 0,
     AudioStreamIndex: req.audioStreamIndex,
@@ -95,9 +110,12 @@ export function getPlaybackInfo(s: Session, req: PlaybackRequest) {
   return request<PlaybackInfoResponse>(s, path, { method: 'POST', body: JSON.stringify(body) })
 }
 
-/** Sidecar files and HLS segments do not reliably get the player's headers, so the token also goes into the URL. */
-function withApiKey(s: Session, url: string) {
-  if (/[?&](ApiKey|api_key)=/i.test(url)) return url
+/**
+ * Sidecar files and HLS segments do not reliably get the player's headers, so the token also goes into the URL.
+ * AetherEngine sends the Authorization header with every request to the server, so its URLs carry no token.
+ */
+function withApiKey(s: Session, url: string, target?: PlaybackTarget) {
+  if (target === 'aether' || /[?&](ApiKey|api_key)=/i.test(url)) return url
   return `${url}${url.includes('?') ? '&' : '?'}ApiKey=${encodeURIComponent(s.token)}`
 }
 
@@ -110,7 +128,7 @@ const SUBTITLE_TYPES: Record<string, SubtitleTrack['mimeType']> = {
   ttml: 'application/ttml+xml',
 }
 
-function externalSubtitle(s: Session, stream: MediaStream): SubtitleTrack | undefined {
+function externalSubtitle(s: Session, stream: MediaStream, target?: PlaybackTarget): SubtitleTrack | undefined {
   // Subtitles hosted elsewhere are skipped: the player sends the Jellyfin auth header with every request of the source.
   if (stream.DeliveryMethod !== 'External' || !stream.DeliveryUrl || stream.IsExternalUrl) return undefined
   const extension = stream.DeliveryUrl.split('?')[0].split('.').pop()?.toLowerCase() ?? ''
@@ -121,7 +139,7 @@ function externalSubtitle(s: Session, stream: MediaStream): SubtitleTrack | unde
     title: `jf-${stream.Index}`,
     label: streamLabel(stream),
     language: stream.Language,
-    uri: withApiKey(s, s.server + stream.DeliveryUrl),
+    uri: withApiKey(s, s.server + stream.DeliveryUrl, target),
     mimeType,
   }
 }
@@ -150,12 +168,12 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
       tag: source.ETag,
       playSessionId: info.PlaySessionId,
       deviceId: deviceId(),
-      ApiKey: s.token,
+      ApiKey: req.target === 'aether' ? undefined : s.token,
     })
     url = `${s.server}/Videos/${req.itemId}/stream?${params}`
     playMethod = 'DirectPlay'
   } else if (source.TranscodingUrl) {
-    url = withApiKey(s, s.server + source.TranscodingUrl)
+    url = withApiKey(s, s.server + source.TranscodingUrl, req.target)
     playMethod = 'Transcode'
     reasons = transcodeReasons(source.TranscodingUrl)
   } else {
@@ -165,6 +183,7 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
   const streams = source.MediaStreams ?? []
   const subtitleStreams = streams.filter((m) => m.Type === 'Subtitle')
   return {
+    target: req.target ?? 'device',
     url,
     // The Jellyfin token only goes to our own server; remote sources and external subtitles must never see it.
     headers: url.startsWith(s.server) ? { Authorization: authHeader(s.token), ...source.RequiredHttpHeaders } : { ...source.RequiredHttpHeaders },
@@ -173,7 +192,7 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
     mediaSource: source,
     audioStreams: streams.filter((m) => m.Type === 'Audio'),
     subtitleStreams,
-    externalSubtitles: subtitleStreams.map((m) => externalSubtitle(s, m)).filter((t) => t !== undefined),
+    externalSubtitles: subtitleStreams.map((m) => externalSubtitle(s, m, req.target)).filter((t) => t !== undefined),
     audioStreamIndex: req.audioStreamIndex ?? source.DefaultAudioStreamIndex,
     subtitleStreamIndex: req.subtitleStreamIndex ?? source.DefaultSubtitleStreamIndex ?? -1,
     transcodeReasons: reasons,
@@ -401,6 +420,13 @@ export type PlaybackSettings = {
   autoPlayNextSeconds: number
   skipSeconds: number
   subtitleSize: 'small' | 'medium' | 'large' | 'xlarge'
+  /** Apple TV: which player plays (shared/playerChoice.ts). */
+  player: PlayerSetting
+  /**
+   * Apple TV, AetherEngine: DTS and TrueHD go to the TV as FLAC (lossless, needs a receiver or eARC that takes
+   * multichannel PCM) or as Dolby Digital Plus 5.1 (also soundbars on ARC).
+   */
+  engineAudio: 'lossless' | 'compatible'
 }
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
@@ -412,6 +438,8 @@ export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   autoPlayNextSeconds: 10,
   skipSeconds: 10,
   subtitleSize: 'medium',
+  player: 'auto',
+  engineAudio: 'lossless',
 }
 
 export const BITRATE_OPTIONS: { value: number; label: string }[] = [
