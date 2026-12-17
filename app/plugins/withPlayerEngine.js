@@ -1,4 +1,4 @@
-const { withXcodeProject } = require('expo/config-plugins')
+const { withPodfileProperties, withXcodeProject } = require('expo/config-plugins')
 
 // The Apple TV player's second engine (AetherEngine, modules/tv-player) brings FFmpeg as dynamic frameworks (LGPL:
 // they stay replaceable). The TvPlayer pod links the engine statically and CocoaPods does not embed a Swift package's
@@ -55,7 +55,15 @@ const withEmbeddedEngineFrameworks = (config) =>
     return mod
   })
 
+// The TvPlayer pod declares the engine's Swift package only when asked (see its podspec): the iPhone app reads the
+// podspec too, without linking the pod.
+const withEngineInPods = (config) =>
+  withPodfileProperties(config, (mod) => {
+    mod.modResults['tvPlayer.aetherEngine'] = 'true'
+    return mod
+  })
+
 module.exports = function withPlayerEngine(config) {
   if (process.env.EXPO_TV === '0') return config
-  return withEmbeddedEngineFrameworks(config)
+  return withEngineInPods(withEmbeddedEngineFrameworks(config))
 }
