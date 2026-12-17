@@ -1,7 +1,7 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
 import re, subprocess, time
-from drive import (PKG, SECOND, alive, check, crash_report, finish, find, hide_keyboard, key, label, nodes, report, reports, sh, shot, step, texts,
-                   update_prompt, wait_for, wait_report)
+from drive import (PKG, SECOND, alive, check, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
+                   shot, step, texts, update_prompt, wait_for, wait_report)
 
 SIDEBAR = {'Start', 'Suche', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
 
@@ -191,6 +191,22 @@ def resume_arrival():
     return True
 
 
+def mpv_player():
+    """Whiplash (XviD AVI) opened by link: plays directly in mpv, the TV's low memory settings included."""
+    step('Whiplash in mpv')
+    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'burrowcinema://player/m5', PKG)
+    for_mpv = lambda r: any(p['ItemId'] == 'm5' and p.get('Profile') == 'BurrowCinema mpv' for p in r.get('playbackInfo', []))
+    check('m5: PlaybackInfo with the mpv profile', wait_report(for_mpv, 20))
+    check('m5: plays in mpv', wait_report(lambda r: max_position(r, 'm5') >= 5 * SECOND, 30), str(max_position(report(), 'm5')))
+    shot('tour-mpv-player')
+    for _ in range(4):
+        key('KEYCODE_BACK', pause=1)
+        if wait_report(lambda r: reports(r, 'm5', ('stopped',)), 4):
+            break
+    check('m5: stopped after back', reports(report(), 'm5', ('stopped',)))
+    check('app alive after mpv', alive() and in_front())
+
+
 def back_home():
     step('back to home')
     key('KEYCODE_BACK', pause=3)
@@ -329,6 +345,7 @@ if __name__ == '__main__':
         if resume_arrival():
             back_home()
         series_detail()
+        mpv_player()
         tour()
         performance()
         crash_report('android.intent.category.LEANBACK_LAUNCHER')

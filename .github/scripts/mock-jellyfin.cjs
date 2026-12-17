@@ -20,6 +20,8 @@ movies[0].Genres = movies[1].Genres = ['Drama', 'Science Fiction']
 movies[0].ProviderIds = { Tmdb: '438631' }
 movies[0].Trickplay = { 'ms-m0': { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 6, Interval: 10000 } } }
 movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }]
+// Tenet: a Blu-ray remux (mediaSource below), the oldest film, so it is last in every row and moves no other card.
+movies.push({ ...movies[5], Id: 'm6', Name: 'Tenet', ProductionYear: 2020, CommunityRating: 7.3, DateCreated: '2026-10-31T12:00:00Z' })
 
 const series = { Id: 's0', Name: 'Severance', Type: 'Series', ImageTags: { Primary: 'p', Logo: 'l' }, ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
 const season = { Id: 's0-1', Name: 'Staffel 1', Type: 'Season', IndexNumber: 1, SeriesId: 's0', SeriesName: 'Severance', ChildCount: 3 }
@@ -268,18 +270,25 @@ function appleStream(req, res, p, q) {
   return notFound(res)
 }
 
-// Whiplash is a Blu-ray remux (make-media.sh test.mkv): DTS 5.1 and PGS, which Apple's player only gets converted by the
-// server. The app's second player (AetherEngine, profile "BurrowCinema AetherEngine") plays the file directly.
-const REMUX = 'm5'
+// Tenet is a Blu-ray remux (make-media.sh test.mkv): DTS 5.1 and PGS, which Apple's player only gets converted by the
+// server. The Apple TV app's second player (AetherEngine, profile "BurrowCinema AetherEngine") plays the file directly.
+const REMUX = 'm6'
 
 function mediaSource(item, directPlay = true, profile = '') {
   const id = item.Id
   const noAudio = id === 'm3'
+  // Whiplash: an old XviD AVI that ExoPlayer cannot read, so the app plays it with mpv.
+  const avi = id === 'm5'
   const remux = id === REMUX
   const engine = /AetherEngine/.test(profile)
-  const streams = [{ Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' }]
+  const streams = [
+    avi
+      ? { Index: 0, Type: 'Video', Codec: 'mpeg4', Width: 640, Height: 360, DisplayTitle: '360p MPEG4', RealFrameRate: 25 }
+      : { Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' },
+  ]
+  const audioCodec = avi ? 'mp3' : 'aac'
   if (remux) streams.push({ Index: 1, Type: 'Audio', Codec: 'dts', Profile: 'DTS', Language: 'ger', DisplayTitle: 'Deutsch DTS 5.1', Channels: 6, ChannelLayout: '5.1', IsDefault: true })
-  else if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: 'Deutsch AAC Stereo', Channels: 2, IsDefault: true })
+  else if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: audioCodec, Language: 'ger', DisplayTitle: `Deutsch ${audioCodec.toUpperCase()} Stereo`, Channels: 2, IsDefault: true })
   const canDirect = directPlay && id !== 'm2' && (!remux || engine)
   if (remux) {
     // Image subtitles stay in the file for direct play; for a server stream Jellyfin burns them in.
@@ -296,8 +305,9 @@ function mediaSource(item, directPlay = true, profile = '') {
   }
   const apple = !canDirect && /AVPlayer/.test(profile) && !remux
   const reasons = remux ? 'ContainerNotSupported,AudioCodecNotSupported,SubtitleCodecNotSupported' : 'VideoCodecNotSupported'
+  const container = avi ? 'avi' : remux ? 'mkv' : 'mp4'
   return {
-    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.${remux ? 'mkv' : 'mp4'}`, Protocol: 'File', IsRemote: false, Container: remux ? 'mkv' : 'mp4', RunTimeTicks: RUNTIME,
+    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.${container}`, Protocol: 'File', IsRemote: false, Container: container, RunTimeTicks: RUNTIME,
     Size: 5_000_000, Bitrate: 700_000, ETag: `etag-${id}`, SupportsDirectPlay: canDirect, SupportsDirectStream: canDirect, SupportsTranscoding: true,
     TranscodingUrl: canDirect
       ? undefined
@@ -526,6 +536,7 @@ function handle(req, res, body) {
       return res.end(crypto.randomBytes(1024))
     }
     if (match[1] === REMUX) return sendFile(req, res, path.join(MEDIA, 'test.mkv'), 'video/x-matroska')
+    if (match[1] === 'm5') return sendFile(req, res, path.join(MEDIA, 'test.avi'), 'video/x-msvideo')
     return sendFile(req, res, path.join(MEDIA, match[1] === 'm3' ? 'test-noaudio.mp4' : 'test.mp4'), 'video/mp4')
   }
   if (p.startsWith(path.dirname(APPLE_STREAM) + '/')) return appleStream(req, res, p, q)

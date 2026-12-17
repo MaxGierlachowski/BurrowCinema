@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 import {
   BITRATE_OPTIONS,
   getPlaybackSettings,
@@ -11,7 +11,7 @@ import {
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { Focusable, isAppleTV, isTV } from '@/lib/tv'
+import { Focusable, isAppleTV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Option<T> = { value: T; label: string }
@@ -21,6 +21,11 @@ const seconds = (values: number[], zero?: string): Option<number>[] =>
 const ON_OFF: Option<boolean>[] = [
   { value: true, label: 'An' },
   { value: false, label: 'Aus' },
+]
+const PLAYERS: Option<PlaybackSettings['player']>[] = [
+  { value: 'auto', label: 'Automatisch' },
+  { value: 'exo', label: 'ExoPlayer' },
+  { value: 'mpv', label: 'mpv' },
 ]
 const SEGMENT_ACTIONS: Option<SegmentAction>[] = [
   { value: 'off', label: 'Aus' },
@@ -34,12 +39,12 @@ const SEGMENTS: Option<MediaSegmentType>[] = [
   { value: 'Preview', label: 'Vorschau' },
   { value: 'Commercial', label: 'Werbung' },
 ]
-const PLAYERS: Option<PlaybackSettings['player']>[] = [
+const APPLE_TV_PLAYERS: Option<PlaybackSettings['player']>[] = [
   { value: 'auto', label: 'Automatisch' },
   { value: 'avplayer', label: 'Immer Apple-Player' },
   { value: 'aether', label: 'Immer AetherEngine' },
 ]
-const PLAYER_HINT: Record<PlaybackSettings['player'], string> = {
+const APPLE_TV_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
   auto:
     'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
   avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
@@ -117,8 +122,8 @@ export function PlaybackSettingsCard() {
         <>
           <Choice
             label="Player"
-            hint={PLAYER_HINT[settings.player]}
-            options={PLAYERS}
+            hint={APPLE_TV_PLAYER_HINT[settings.player]}
+            options={APPLE_TV_PLAYERS}
             value={settings.player}
             onChange={(player) => update({ player })}
           />
@@ -139,13 +144,13 @@ export function PlaybackSettingsCard() {
         value={settings.maxBitrate}
         onChange={(maxBitrate) => update({ maxBitrate })}
       />
-      {!isTV && (
+      {Platform.OS === 'android' && (
         <Choice
-          label="Dolby Digital direkt abspielen"
-          hint="Nur einschalten, wenn das Handy AC 3 wiedergeben kann. Sonst wandelt der Server den Ton um."
-          options={ON_OFF}
-          value={settings.allowAc3OnPhone}
-          onChange={(allowAc3OnPhone) => update({ allowAc3OnPhone })}
+          label="Player"
+          hint="Automatisch nimmt ExoPlayer und für Formate, die das Gerät nicht selbst kann, mpv. So muss der Server fast nie umwandeln."
+          options={PLAYERS}
+          value={settings.player}
+          onChange={(player) => update({ player })}
         />
       )}
       <Choice

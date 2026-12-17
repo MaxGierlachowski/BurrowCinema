@@ -464,6 +464,19 @@ def fallback():
     to_tabs()
 
 
+def mpv_player():
+    """Whiplash: an XviD AVI, negotiated for mpv and played directly, without a transcode."""
+    if play('m5', 'Whiplash') is None:
+        return
+    for_mpv = lambda r: any(p['ItemId'] == 'm5' and p.get('Profile') == 'BurrowCinema mpv' for p in r.get('playbackInfo', []))
+    check('m5: PlaybackInfo with the mpv profile', wait_report(for_mpv, 20))
+    check('m5: plays in mpv', wait_report(lambda r: max_position(r, 'm5') >= 5 * SECOND, 30), str(max_position(report(), 'm5')))
+    check('m5: direct play, no transcode', all(e['PlayMethod'] == 'DirectPlay' for e in reports(report(), 'm5', ('playing',))))
+    shot('mpv-player')
+    close_player('m5')
+    to_tabs()
+
+
 def up_next():
     """Severance: season page, episode 2, seek to 85 %, Up Next starts episode 3."""
     # Through search: on the library tab the first Severance is the episode card in Nächste Folgen.
@@ -698,8 +711,12 @@ def delete_file(name, key, file_id):
     button = find_scrolling('Dateien', 3)
     if not check('detail offers Dateien', button is not None, str(texts()[:20])):
         return
-    tap(button)
-    if not check(f'files sheet lists {name}', wait_for(name, 10), str(texts()[:20])):
+    # The status above the buttons can change right after the grab and move Dateien; tap again if the sheet did not open.
+    for _ in range(2):
+        tap(find_scrolling('Dateien', 3))
+        if wait_for(name, 10):
+            break
+    if not check(f'files sheet lists {name}', wait_for(name, 2), str(texts()[:20])):
         return key_back()
     tap_text(name)
     time.sleep(0.5)
@@ -831,6 +848,9 @@ def crash_report(category='android.intent.category.LAUNCHER'):
     if shown:
         shot('crash-report')
     check('native crash shows a report on the next start', shown, ' | '.join(texts()[:4]))
+    check('report offers Weiter zur App', bool(find('Weiter zur App')))
+    key('KEYCODE_BACK')
+    check('back leaves the report for the app', wait_for('Weiterschauen', 30))
     sh('am', 'force-stop', PKG)
     sh('monkey', '-p', PKG, '-c', category, '1')
     check('normal start after the report', wait_for('Weiterschauen', 30))
@@ -845,6 +865,7 @@ if __name__ == '__main__':
     to_tabs()
     transcode()
     fallback()
+    mpv_player()
     up_next()
     to_tabs()
     arr_status()

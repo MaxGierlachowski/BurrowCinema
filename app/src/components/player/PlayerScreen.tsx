@@ -16,6 +16,7 @@ import {
   SEGMENT_LABEL,
   secondsToTicks,
   streamLabel,
+  subtitleTrackPosition,
   ticksToSeconds,
   trickplayFor,
   trickplayTile,
@@ -44,6 +45,7 @@ import { TrackPanel, type PanelOption } from './TrackPanel'
 import { SeekIndicator, TvControls, usePlayerKeys } from './TvControls'
 import type { PanelButton, PanelId } from './types'
 import { UpNextCard, episodeCode } from './UpNextCard'
+import { MpvSurface } from './MpvSurface'
 import { VideoSurface, type ResizeMode, type VideoSurfaceHandle } from './VideoSurface'
 
 const HIDE_AFTER_MS = isTV ? 5000 : 4000
@@ -239,7 +241,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
   useEffect(() => setBuffering(true), [resolved.playSessionId])
 
   // Leaving the app without picture in picture pauses (and reports the pause).
-  const pipAllowed = !isTV && !paused
+  const pipAllowed = !isTV && !paused && resolved.player === 'exo'
   const pipRef = useRef(pipAllowed)
   useEffect(() => {
     pipRef.current = pipAllowed
@@ -420,46 +422,73 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
     resolved.playMethod !== 'Transcode' && resolved.audioStreamIndex !== undefined
       ? audioTrackPosition(resolved.mediaSource, resolved.audioStreamIndex)
       : undefined
-  const externalTitle = resolved.externalSubtitles.find((t) => t.streamIndex === resolved.subtitleStreamIndex)?.title
+  const external = resolved.externalSubtitles.find((t) => t.streamIndex === resolved.subtitleStreamIndex)
+  const selectedSubtitle = resolved.subtitleStreams.find((m) => m.Index === resolved.subtitleStreamIndex)
+  // Image subtitles (and for mpv every format) stay in the file; the player picks them by position.
+  const embeddedSubtitle =
+    resolved.playMethod !== 'Transcode' && selectedSubtitle?.DeliveryMethod === 'Embed'
+      ? subtitleTrackPosition(resolved.mediaSource, selectedSubtitle.Index)
+      : undefined
+  const surfaceEvents = {
+    onLoad: (e: { duration: number; currentTime: number }) => {
+      if (e.duration > 0) setDuration(e.duration)
+      const start = ticksToSeconds(resolved.startTicks)
+      // HLS may ignore startPosition (absolute or relative timeline), so check once and seek.
+      if (Math.abs(e.currentTime - start) > 5) surface.current?.seek(start)
+      setPosition(start)
+      setBuffering(false)
+      reporter.loaded(start)
+    },
+    onProgress: (seconds: number) => {
+      setPosition(seconds)
+      setHandoff(item.Id, seconds)
+      reporter.progress(seconds)
+    },
+    onBuffering: setBuffering,
+    onEnd: () => (upNext.next ? upNext.ended() : close()),
+    onError,
+  }
   const Controls = isTV ? TvControls : PhoneControls
   const insets = useSafeAreaInsets()
   const content = panel && panelContent(panel)
 
   return (
     <View className="flex-1 bg-black">
-      <VideoSurface
-        ref={surface}
-        uri={resolved.url}
-        headers={resolved.headers}
-        isHls={resolved.playMethod === 'Transcode'}
-        startSeconds={ticksToSeconds(resolved.startTicks)}
-        textTracks={resolved.externalSubtitles}
-        selectedSubtitleTitle={externalTitle}
-        audioTrackPosition={audioPosition}
-        paused={paused}
-        rate={rate}
-        resizeMode={resizeMode}
-        subtitleSize={settings.subtitleSize}
-        pip={pipAllowed}
-        onLoad={(e) => {
-          if (e.duration > 0) setDuration(e.duration)
-          const start = ticksToSeconds(resolved.startTicks)
-          // HLS may ignore startPosition (absolute or relative timeline), so check once and seek.
-          if (Math.abs(e.currentTime - start) > 5) surface.current?.seek(start)
-          setPosition(start)
-          setBuffering(false)
-          reporter.loaded(start)
-        }}
-        onProgress={(seconds) => {
-          setPosition(seconds)
-          setHandoff(item.Id, seconds)
-          reporter.progress(seconds)
-        }}
-        onBuffering={setBuffering}
-        onEnd={() => (upNext.next ? upNext.ended() : close())}
-        onError={onError}
-        onPipChange={setPipActive}
-      />
+      {resolved.player === 'mpv' ? (
+        <MpvSurface
+          key={resolved.playSessionId}
+          ref={surface}
+          uri={resolved.url}
+          startSeconds={ticksToSeconds(resolved.startTicks)}
+          audioTrackPosition={audioPosition}
+          embeddedSubtitlePosition={embeddedSubtitle}
+          subtitleUrl={external?.uri}
+          paused={paused}
+          rate={rate}
+          resizeMode={resizeMode}
+          subtitleSize={settings.subtitleSize}
+          {...surfaceEvents}
+        />
+      ) : (
+        <VideoSurface
+          ref={surface}
+          uri={resolved.url}
+          headers={resolved.headers}
+          isHls={resolved.playMethod === 'Transcode'}
+          startSeconds={ticksToSeconds(resolved.startTicks)}
+          textTracks={resolved.externalSubtitles}
+          selectedSubtitleTitle={external?.mimeType ? external.title : undefined}
+          embeddedSubtitlePosition={embeddedSubtitle}
+          audioTrackPosition={audioPosition}
+          paused={paused}
+          rate={rate}
+          resizeMode={resizeMode}
+          subtitleSize={settings.subtitleSize}
+          pip={pipAllowed}
+          onPipChange={setPipActive}
+          {...surfaceEvents}
+        />
+      )}
 
       {!isTV && (
         <Pressable
@@ -517,7 +546,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
           onPanel={openPanel}
           onClose={close}
           onScrub={setScrubbing}
-          onPip={() => surface.current?.enterPip()}
+          onPip={resolved.player === 'exo' ? () => surface.current?.enterPip() : undefined}
           onPrevious={playPrevious}
           onNext={playNext}
           onSeekBarFocus={setSeekBarFocused}

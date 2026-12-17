@@ -70,10 +70,10 @@ function playerItem(
     playMethod: resolved.playMethod,
     transcodeReasons: resolved.transcodeReasons,
     source: sourceSummary(resolved),
-    player: resolved.target === 'aether' ? 'aether' : 'avplayer',
+    player: resolved.player === 'aether' ? 'aether' : 'avplayer',
     playerReason: engine.choice?.reason,
     notice: engine.notice,
-    ...(resolved.target === 'aether' && {
+    ...(resolved.player === 'aether' && {
       headers: resolved.headers,
       audioStreamIndex: resolved.audioStreamIndex,
       subtitleStreamIndex: pictureSubtitle(resolved),
@@ -144,7 +144,7 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
       })),
     })
   }
-  const engine = resolved.target === 'aether'
+  const engine = resolved.player === 'aether'
   const subtitles = engine ? resolved.subtitleStreams.filter(isPictureSubtitle) : resolved.subtitleStreams
   if ((resolved.playMethod === 'DirectPlay' || hdrVariant) && subtitles.length) {
     menus.push({
@@ -167,7 +167,7 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
       id: 'player',
       title: 'Player',
       symbol: 'play.rectangle.on.rectangle',
-      options: players.map((player) => ({ id: player, title: PLAYER_NAME[player], selected: (resolved.target === 'aether') === (player === 'aether') })),
+      options: players.map((player) => ({ id: player, title: PLAYER_NAME[player], selected: (resolved.player === 'aether') === (player === 'aether') })),
     })
   }
   menus.push({
@@ -260,7 +260,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   }, [session, playSessionId, settings])
 
   // AetherEngine plays the whole file, so a picture subtitle picked in the menu changes inside the player.
-  const engineSubtitle = resolved.target === 'aether' ? pictureSubtitle(resolved) : undefined
+  const engineSubtitle = resolved.player === 'aether' ? pictureSubtitle(resolved) : undefined
   useEffect(() => {
     if (engineSubtitle === undefined || !TvPlayer) return
     TvPlayer.selectSubtitle(engineSubtitle).catch(ignore)

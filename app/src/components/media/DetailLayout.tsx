@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { isTV, TV, tvListProps, tvPageScrollProps, tvScrollProps } from '@/lib/tv'
+import { isTV, TV, tvListProps, tvPageScrollProps, tvScrollProps, useScreenVisible } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -76,7 +76,7 @@ function Title({ title, logo }: { title: string; logo?: string }) {
   return <Text className={cn('leading-tight font-bold tracking-tight', isTV ? 'text-4xl' : 'text-2xl')}>{title}</Text>
 }
 
-/** The backdrop glides from a slight zoom into place when a title opens. */
+/** The backdrop glides from a slight zoom into place when a title opens (phones). */
 function SettleIn({ children, style }: { children: ReactNode; style?: object }) {
   const zoom = useSharedValue(1.08)
   useEffect(() => {
@@ -110,21 +110,21 @@ function TvDetailLayout(props: Props) {
   const { title, kicker, backdrop, logo, meta, genres, overview, badges, status, actions, children } = props
   const { height } = useWindowDimensions()
   const ready = useDeferredMount()
+  const visible = useScreenVisible()
   const top = Math.round(height * 0.2)
 
   return (
     <View className="flex-1 bg-background">
-      {backdrop && (
-        <SettleIn style={{ position: 'absolute', inset: 0 }}>
-          <Image
-            source={backdrop}
-            contentFit="cover"
-            contentPosition="top right"
-            priority="high"
-            transition={300}
-            style={{ width: '100%', height: '100%' }}
-          />
-        </SettleIn>
+      {/* No zoom on TV: scaling a full screen image costs weak TV GPUs every frame of the page transition. */}
+      {backdrop && visible && (
+        <Image
+          source={backdrop}
+          contentFit="cover"
+          contentPosition="top right"
+          priority="high"
+          transition={300}
+          style={{ position: 'absolute', inset: 0 }}
+        />
       )}
       <LinearGradient
         colors={[`${colors.background}f2`, `${colors.background}b3`, `${colors.background}00`]}

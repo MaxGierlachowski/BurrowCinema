@@ -86,6 +86,7 @@ export type MediaStream = {
   BitRate?: number
   Channels?: number
   ChannelLayout?: string
+  BitDepth?: number
   VideoRange?: string
   VideoRangeType?: string
   RealFrameRate?: number

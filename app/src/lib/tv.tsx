@@ -86,10 +86,10 @@ export const tvScrollProps = isTV
   : {}
 
 /**
- * Vertical pages: snapping like tvScrollProps, and where nothing marks a keyline the native focus scroll keeps a
- * 72 dp margin to the edge (Android uses the fading edge as that margin), with a soft fade at the bottom.
+ * Vertical pages: snapping like tvScrollProps. No fading edge: on Android 10 it copies the screen behind it
+ * (Skia saveBehind, glCopyTexSubImage2D), and that copy crashes the Mali driver of Sony Bravia TVs.
  */
-export const tvPageScrollProps = isTV ? ({ ...tvScrollProps, fadingEdgeLength: { start: 0, end: 72 } } as const) : {}
+export const tvPageScrollProps = tvScrollProps
 
 /**
  * Lists on TV keep about two screens of cards mounted instead of the default ten in each direction, and render
@@ -429,6 +429,24 @@ export function FocusGuide({
       {children}
     </FocusGuideView>
   )
+}
+
+/**
+ * TV: turns false a moment after another screen covered this one (after its transition), so the big images of
+ * screens further down the stack free their memory. True again as soon as the screen is shown. Always true on phones.
+ */
+export function useScreenVisible() {
+  const focused = useIsFocused()
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    if (focused || !isTV) return
+    const timer = setTimeout(() => setHidden(true), 600)
+    return () => {
+      clearTimeout(timer)
+      setHidden(false)
+    }
+  }, [focused])
+  return focused || !hidden
 }
 
 const lastChosen = new Map<string, string>()

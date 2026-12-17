@@ -1,6 +1,6 @@
 /**
- * The only file that imports the video library. Everything else talks to this small, library free interface,
- * so switching to expo-video means replacing this file (and setting caps.sidecarSubtitles = false).
+ * ExoPlayer (react-native-video with the FFmpeg audio decoders). The only file that imports the video library;
+ * MpvSurface offers the same interface for mpv.
  */
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { Platform, StyleSheet } from 'react-native'
@@ -28,6 +28,8 @@ type Props = {
   textTracks: SubtitleTrack[]
   /** 'jf-<Index>' of the sidecar subtitle to show, undefined = off. */
   selectedSubtitleTitle?: string
+  /** Position among the file's own subtitle tracks (PGS and other image subtitles), used without a sidecar title. */
+  embeddedSubtitlePosition?: number
   /** Position among the container's audio tracks (audioTrackPosition), undefined = player default. */
   audioTrackPosition?: number
   paused: boolean
@@ -46,7 +48,7 @@ type Props = {
   ref?: Ref<VideoSurfaceHandle>
 }
 
-const MIME_TYPES: Record<SubtitleTrack['mimeType'], TextTrackType> = {
+const MIME_TYPES: Record<NonNullable<SubtitleTrack['mimeType']>, TextTrackType> = {
   'application/x-subrip': TextTrackType.SUBRIP,
   'text/vtt': TextTrackType.VTT,
   'application/ttml+xml': TextTrackType.TTML,
@@ -76,19 +78,22 @@ export function VideoSurface(props: Props) {
       headers,
       type: isHls ? 'm3u8' : undefined,
       startPosition: Math.round(startSeconds * 1000),
-      textTracks: textTracks.map((t) => ({
-        title: t.title,
-        language: (t.language ?? 'und') as ISO639_1,
-        type: MIME_TYPES[t.mimeType],
-        uri: t.uri,
-      })),
+      textTracks: textTracks.flatMap((t) =>
+        t.mimeType ? [{ title: t.title, language: (t.language ?? 'und') as ISO639_1, type: MIME_TYPES[t.mimeType], uri: t.uri }] : [],
+      ),
+      // TVs have little RAM: a shorter buffer than ExoPlayer's default (up to 50 s) keeps 4K remuxes from running out of memory.
+      bufferConfig: isTV
+        ? { minBufferMs: 15_000, maxBufferMs: 30_000, bufferForPlaybackMs: 2500, bufferForPlaybackAfterRebufferMs: 5000, cacheSizeMB: 0 }
+        : undefined,
     }),
     [uri, headers, isHls, startSeconds, textTracks],
   )
-  const textTrack = useMemo(
-    () => (selectedSubtitleTitle ? { type: SelectedTrackType.TITLE, value: selectedSubtitleTitle } : { type: SelectedTrackType.DISABLED }),
-    [selectedSubtitleTitle],
-  )
+  const { embeddedSubtitlePosition } = props
+  const textTrack = useMemo(() => {
+    if (selectedSubtitleTitle) return { type: SelectedTrackType.TITLE, value: selectedSubtitleTitle }
+    if (embeddedSubtitlePosition !== undefined && embeddedSubtitlePosition >= 0) return { type: SelectedTrackType.INDEX, value: embeddedSubtitlePosition }
+    return { type: SelectedTrackType.DISABLED }
+  }, [selectedSubtitleTitle, embeddedSubtitlePosition])
   const audioTrack = useMemo(() => {
     if (audioTrackPosition === undefined || audioTrackPosition < 0) return undefined
     return { type: SelectedTrackType.INDEX, value: audioTrackPosition }
@@ -127,16 +132,27 @@ export function VideoSurface(props: Props) {
   )
 }
 
-/** HEVC and AV1 decoder support for the device profile (Android only). */
+const MIMES: Record<string, string> = {
+  hevc: 'video/hevc',
+  vp9: 'video/x-vnd.on2.vp9',
+  vp8: 'video/x-vnd.on2.vp8',
+  mpeg2video: 'video/mpeg2',
+  mpeg4: 'video/mp4v-es',
+  vc1: 'video/wvc1',
+}
+
+/** Jellyfin names of the video codecs this device decodes at 1080p (Android only). H.264 always works. */
 export async function probeDecoders() {
-  if (Platform.OS !== 'android') return { hevc: true, av1: false }
-  const [hevc, av1] = await Promise.all([
-    VideoDecoderProperties.isHEVCSupported(),
-    VideoDecoderProperties.isCodecSupported('video/av01', 1920, 1080),
-  ])
+  if (Platform.OS !== 'android') return ['h264', 'hevc']
+  const found = await Promise.all(
+    Object.entries(MIMES).map(async ([codec, mime]) =>
+      (await VideoDecoderProperties.isCodecSupported(mime, 1920, 1080)) !== 'unsupported' ? codec : undefined,
+    ),
+  )
   // react-native-video 6.19.3 swaps the answers on Android 10+ (VideoDecoderInfoModule: hardware -> 'software' and
   // software -> 'hardware'); below Android 10 every decoder it finds is 'software'. So a hardware AV1 decoder reads
   // 'software' on Android 10+, and the software decoder every device ships must not count.
+  const av1 = await VideoDecoderProperties.isCodecSupported('video/av01', 1920, 1080)
   const av1Hardware = typeof Platform.Version === 'number' && Platform.Version >= 29 && av1 === 'software'
-  return { hevc: hevc !== 'unsupported', av1: av1Hardware }
+  return ['h264', ...found.filter((c) => c !== undefined), ...(av1Hardware ? ['av1'] : [])]
 }

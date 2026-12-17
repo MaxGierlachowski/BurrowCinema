@@ -9,31 +9,38 @@ import { isAppleTV, isTV } from '@/lib/tv'
 
 /**
  * System navigation: Material 3 tab bar on Android, native tab bar on iOS, the tvOS sidebar on Apple TV; an own
- * sidebar on Android TV. Android allows five tabs, so the settings open from the gear
- * in the library; Apple TV has Filme, Serien and Einstellungen as tabs, like the Apple TV app. The Downloads tab
- * counts what Radarr and Sonarr load right now (tvOS has no badges in the sidebar).
+ * sidebar on Android TV. Android allows five tabs, so the settings open from the gear in the library; Apple TV has
+ * Filme, Serien and Einstellungen as tabs, like the Apple TV app. The Downloads tab counts what Radarr and Sonarr load
+ * right now (tvOS has no badges in the sidebar).
  */
 export default function TabLayout() {
-  const active = useActiveDownloadCount()
   useTopShelf()
-  if (isAppleTV) {
-    return (
-      <AppleTvTabs>
-        <AppleTvTabs.Screen name="index" options={{ title: 'Start', systemImage: 'house' }} />
-        <AppleTvTabs.Screen
-          name="search"
-          options={{ title: 'Suche', systemImage: 'magnifyingglass', search: true, searchPrompt: 'Filme und Serien suchen' }}
-        />
-        <AppleTvTabs.Screen name="movies" options={{ title: 'Filme', systemImage: 'film' }} />
-        <AppleTvTabs.Screen name="series" options={{ title: 'Serien', systemImage: 'tv' }} />
-        <AppleTvTabs.Screen name="folders" options={{ title: 'Ordner', systemImage: 'folder' }} />
-        <AppleTvTabs.Screen name="downloads" options={{ title: 'Downloads', systemImage: 'arrow.down.circle' }} />
-        <AppleTvTabs.Screen name="preferences" options={{ title: 'Einstellungen', systemImage: 'gearshape' }} />
-        <AppleTvTabs.Screen name="draws" options={{ hidden: true }} />
-      </AppleTvTabs>
-    )
-  }
+  if (isAppleTV) return <AppleTvSidebar />
   if (isTV && features.tvShell) return <TvTabs />
+  return <PhoneTabs />
+}
+
+function AppleTvSidebar() {
+  return (
+    <AppleTvTabs>
+      <AppleTvTabs.Screen name="index" options={{ title: 'Start', systemImage: 'house' }} />
+      <AppleTvTabs.Screen
+        name="search"
+        options={{ title: 'Suche', systemImage: 'magnifyingglass', search: true, searchPrompt: 'Filme und Serien suchen' }}
+      />
+      <AppleTvTabs.Screen name="movies" options={{ title: 'Filme', systemImage: 'film' }} />
+      <AppleTvTabs.Screen name="series" options={{ title: 'Serien', systemImage: 'tv' }} />
+      <AppleTvTabs.Screen name="folders" options={{ title: 'Ordner', systemImage: 'folder' }} />
+      <AppleTvTabs.Screen name="downloads" options={{ title: 'Downloads', systemImage: 'arrow.down.circle' }} />
+      <AppleTvTabs.Screen name="preferences" options={{ title: 'Einstellungen', systemImage: 'gearshape' }} />
+      <AppleTvTabs.Screen name="draws" options={{ hidden: true }} />
+    </AppleTvTabs>
+  )
+}
+
+/** The badge polls Radarr and Sonarr, so only the phone tabs, which show it, ask for it. */
+function PhoneTabs() {
+  const active = useActiveDownloadCount()
   return (
     <NativeTabs
       backgroundColor={colors.card}

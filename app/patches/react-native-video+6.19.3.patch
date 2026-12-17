@@ -1,3 +1,16 @@
+diff --git a/node_modules/react-native-video/android/build.gradle b/node_modules/react-native-video/android/build.gradle
+index 748b799..ac63918 100644
+--- a/node_modules/react-native-video/android/build.gradle
++++ b/node_modules/react-native-video/android/build.gradle
+@@ -238,6 +238,8 @@ dependencies {
+         implementation(project(":media-lib-exoplayer"))
+     } else {
+         implementation "androidx.media3:media3-exoplayer:$media3_version"
++        // BurrowCinema: FFmpeg audio decoders (DTS, TrueHD, AC 3, ALAC ...), built by Jellyfin for this Media3 version
++        implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1"
+     }
+ 
+     if (ExoplayerDependencies["useExoplayerSmoothStreaming"]) {
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
 index 75e2307..6103049 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
@@ -23,9 +36,18 @@ index 75e2307..6103049 100644
  
              // Apply custom styling
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index 623d90c..8d8c237 100644
+index 623d90c..b6da489 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 +++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
+@@ -821,7 +821,7 @@ public class ReactExoplayerView extends FrameLayout implements
+ 
+         DefaultRenderersFactory renderersFactory =
+                 new DefaultRenderersFactory(getContext())
+-                        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
++                        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON) // BurrowCinema: FFmpeg decodes what the device cannot
+                         .setEnableDecoderFallback(true)
+                         .forceEnableMediaCodecAsynchronousQueueing();
+ 
 @@ -1224,6 +1224,15 @@ public class ReactExoplayerView extends FrameLayout implements
                  mediaSourceFactory
          );
@@ -42,3 +64,25 @@ index 623d90c..8d8c237 100644
          mediaItemBuilder.setStreamKeys(streamKeys);
  
          @Nullable
+@@ -2235,6 +2244,8 @@ public class ReactExoplayerView extends FrameLayout implements
+                 if (textRendererIndex != C.INDEX_UNSET) {
+                     TrackGroupArray groups = info.getTrackGroups(textRendererIndex);
+                     boolean trackFound = false;
++                    // BurrowCinema patch: "index" counts all text tracks (embedded first, then sideloaded), not tracks inside a group.
++                    int textPosition = 0;
+                     
+                     for (int groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+                         TrackGroup group = groups.get(groupIndex);
+@@ -2248,10 +2259,11 @@ public class ReactExoplayerView extends FrameLayout implements
+                                 isMatch = true;
+                             } else if ("index".equals(type)) {
+                                 int targetIndex = ReactBridgeUtils.safeParseInt(value, -1);
+-                                if (targetIndex == trackIndex) {
++                                if (targetIndex == textPosition) {
+                                     isMatch = true;
+                                 }
+                             }
++                            textPosition++;
+                             
+                             if (isMatch) {
+                                 TrackSelectionOverride override = new TrackSelectionOverride(group, 

@@ -11,7 +11,7 @@ ff() { ffmpeg -hide_banner -loglevel error -y "$@"; }
 # Colourful artwork, so the screenshots show posters and backdrops like a real library.
 mkdir -p img
 seed=0
-for id in m0 m1 m2 m3 m4 m5 s0 s0-1 e1 e2 e3; do
+for id in m0 m1 m2 m3 m4 m5 m6 s0 s0-1 e1 e2 e3; do
   seed=$((seed + 7))
   case $id in e*) primary=640x360 ;; *) primary=400x600 ;; esac
   [ -s "img/$id-Primary.jpg" ] || ff -f lavfi -i "gradients=s=$primary:n=3:seed=$seed:speed=0" -frames:v 1 -q:v 4 "img/$id-Primary.jpg"
@@ -20,13 +20,15 @@ done
 # A title logo with transparency, larger than shown, like the ones Jellyfin serves for real series.
 [ -s img/s0-Logo.png ] || ff -f lavfi -i "color=c=black@0:s=800x240,format=rgba,drawbox=x=20:y=60:w=760:h=120:color=0xF5E6C8@1:t=fill" -frames:v 1 img/s0-Logo.png
 
-[ -s test.mp4 ] && [ -s test.mkv ] && [ -s hls/index.m3u8 ] && [ -s hls-fmp4/index.m3u8 ] && exit 0
+[ -s test.mp4 ] && [ -s test.mkv ] && [ -s hls/index.m3u8 ] && [ -s hls-fmp4/index.m3u8 ] && [ -s test.avi ] && exit 0
 
 video=(-f lavfi -i "testsrc2=size=640x360:rate=25:duration=60")
 h264=(-c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 50 -keyint_min 50 -sc_threshold 0 -b:v 600k)
 
 ff "${video[@]}" -f lavfi -i "sine=frequency=440:duration=60" "${h264[@]}" -c:a aac -b:a 96k -ac 2 -movflags +faststart test.mp4
 ff "${video[@]}" "${h264[@]}" -an -movflags +faststart test-noaudio.mp4
+# XviD style AVI (MPEG 4 Part 2 with MP3): only mpv plays it on the device.
+ff "${video[@]}" -f lavfi -i "sine=frequency=440:duration=60" -c:v mpeg4 -vtag XVID -q:v 5 -c:a libmp3lame -b:a 96k -ac 2 test.avi
 ff -i test.mp4 -c copy -f hls -hls_time 4 -hls_playlist_type vod -hls_segment_filename hls/seg%d.ts hls/index.m3u8
 # Like a Blu-ray remux: DTS 5.1 and PGS (make-pgs.py; ffmpeg has no PGS encoder) in Matroska.
 python3 "$SCRIPTS/make-pgs.py" test.sup 640 360

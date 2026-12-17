@@ -120,7 +120,7 @@ final class RemoteUITests: XCTestCase {
     sleep(3)
   }
 
-  /// Run by smoke_tvos.sh: "Whiplash" is a Blu-ray remux (MKV with DTS 5.1 and PGS, mock-jellyfin.cjs) that Apple's
+  /// Run by smoke_tvos.sh: "Tenet" is a Blu-ray remux (MKV with DTS 5.1 and PGS, mock-jellyfin.cjs) that Apple's
   /// player only gets converted by the server, so on Automatisch the app asks for AetherEngine. AetherEngine needs the
   /// hardware video decoder to play under Apple's player UI, and the simulator has none: it gives up, and Apple's
   /// player plays on with the server's stream and a notice. AetherEngine's own playback is tested on an Apple TV.
@@ -129,6 +129,7 @@ final class RemoteUITests: XCTestCase {
     XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
     sleep(4)
     focus("Whiplash", .down)
+    focus("Tenet", .right)
     press(.playPause)
     sleep(3)
     shot("22-second-player-fallback")
@@ -155,7 +156,7 @@ final class RemoteUITests: XCTestCase {
     sleep(3)
   }
 
-  /// Run by smoke_tvos.sh after testSecondPlayer: with "Immer Apple-Player" in the settings Whiplash comes from the
+  /// Run by smoke_tvos.sh after testSecondPlayer: with "Immer Apple-Player" in the settings Tenet comes from the
   /// server, as without AetherEngine. Puts the setting back to Automatisch.
   func testAlwaysApplePlayer() {
     app.launch()
@@ -166,6 +167,7 @@ final class RemoteUITests: XCTestCase {
     press(.select)
     sleep(3)
     focus("Whiplash", .down)
+    focus("Tenet", .right)
     press(.playPause)
     sleep(12)
     shot("26-always-apple-player")
