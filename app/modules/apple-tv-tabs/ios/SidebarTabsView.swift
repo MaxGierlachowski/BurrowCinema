@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import React
 import SwiftUI
 
 struct TabRecord: Record {
@@ -36,6 +37,7 @@ struct SidebarTabsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
             NavigationStack {
               content(at: index)
                 .searchable(text: $searchText, prompt: props.searchPrompt)
+                .background(SelectPressesReachNativeViews())
             }
           } else {
             content(at: index)
@@ -72,6 +74,29 @@ struct SidebarTabsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
           .onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in
             props.onSafeAreaInsets(["top": insets.top, "left": insets.leading, "bottom": insets.bottom, "right": insets.trailing])
           }
+      }
+    }
+  }
+}
+
+/// react-native-tvos puts Select recognizers on the React root view (RCTTVRemoteSelectHandler) to report Select to JS.
+/// They cancel the Select presses of every view below them, and the keys of the search tab's system keyboard take Select
+/// as plain presses: the remote typed nothing. So the React Select recognizers above the search tab report without
+/// cancelling; React's own pressables have recognizers of their own and are not affected.
+private struct SelectPressesReachNativeViews: UIViewRepresentable {
+  func makeUIView(context: Context) -> AncestorsView { AncestorsView() }
+  func updateUIView(_ uiView: AncestorsView, context: Context) {}
+
+  final class AncestorsView: UIView {
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      guard window != nil else { return }
+      var ancestor = superview
+      while let view = ancestor {
+        for case let recognizer as RCTTVRemoteSelectGestureRecognizer in view.gestureRecognizers ?? [] {
+          recognizer.cancelsTouchesInView = false
+        }
+        ancestor = view.superview
       }
     }
   }
