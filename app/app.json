@@ -33,7 +33,8 @@
         "CFBundleDevelopmentRegion": "de",
         "CFBundleLocalizations": [
           "de"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "plugins": [
