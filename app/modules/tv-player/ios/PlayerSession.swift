@@ -1,4 +1,5 @@
 import AVKit
+import AetherEngine
 import OSLog
 import UIKit
 
@@ -79,6 +80,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     controller.modalPresentationStyle = .fullScreen
     // The header documents no default, Apple's guide says the player applies the criteria itself: set it explicitly.
     controller.appliesPreferredDisplayCriteriaAutomatically = true
+    controller.customInfoViewControllers = [TechInfoViewController { [weak self] in self?.technicalRows() ?? [] }]
     timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.reportProgress() }
     }
@@ -232,31 +234,69 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     }
   }
 
-  /** One line per stream: how Jellyfin delivers it, the video format and whether tvOS may switch the TV's mode. */
+  /** One line per stream: how Jellyfin delivers it, the player, the video format and whether tvOS may switch the TV's mode. */
   private func logPlayback(_ item: AVPlayerItem) {
-    let video = item.tracks.compactMap(\.assetTrack).first { $0.mediaType == .video }
-    let format = (video?.formatDescriptions as? [CMFormatDescription])?.first
-    let codec = format.map { fourCC(CMFormatDescriptionGetMediaSubType($0)) } ?? "?"
-    let transfer = format.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String }
-    let range = switch (codec, transfer) {
-    case ("dvh1", _), ("dvhe", _): "Dolby Vision"
-    case (_, String(kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ)): "HDR10"
-    case (_, String(kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG)): "HLG"
-    default: "SDR"
-    }
+    let video = VideoFacts(item)
     let display = controller.view.window?.avDisplayManager
     let engine = aether?.summary ?? "engine=avplayer"
     log.info("""
       source=\(self.record.source ?? "?", privacy: .public) → play \(self.record.playMethod ?? "?", privacy: .public) reasons=\(self.record.transcodeReasons.joined(separator: ","), privacy: .public) \
       \(engine, privacy: .public) why=\(self.record.playerReason ?? "-", privacy: .public) \
-      video=\(codec, privacy: .public) \(range, privacy: .public) \(Int(item.presentationSize.width))x\(Int(item.presentationSize.height)) \
-      fps=\(video?.nominalFrameRate ?? 0) hdrEligible=\(AVPlayer.eligibleForHDRPlayback) \
+      video=\(video.codec, privacy: .public) \(video.range, privacy: .public) \(video.size, privacy: .public) \
+      fps=\(video.frameRate) hdrEligible=\(AVPlayer.eligibleForHDRPlayback) \
       matchContent=\(display?.isDisplayCriteriaMatchingEnabled ?? false) criteria=\(display?.preferredDisplayCriteria != nil) \
       switching=\(display?.isDisplayModeSwitchInProgress ?? false)
       """)
   }
 
-  private func fourCC(_ code: FourCharCode) -> String {
+  /** The "Technik" tab: the facts of the log line in words, live. */
+  private func technicalRows() -> [(String, String)] {
+    var rows = [("Player", [record.playsInEngine ? "AetherEngine" : "Apple-Player", record.playerReason].compactMap { $0 }.joined(separator: " · "))]
+    rows.append(("Datei", record.source ?? "–"))
+    rows.append(("Server", Self.delivery(record)))
+    guard let item = controller.player?.currentItem else { return rows }
+    let video = VideoFacts(item)
+    let display = controller.view.window?.avDisplayManager
+    let switched = display?.preferredDisplayCriteria != nil && display?.isDisplayCriteriaMatchingEnabled == true
+    rows.append(("Am Fernseher", "\(video.codec) \(video.range) \(video.size), \(Int(video.frameRate.rounded())) fps · Bildmodus \(switched ? "angepasst" : "unverändert")"))
+    let route = AVAudioSession.sharedInstance()
+    let output = route.currentRoute.outputs.first?.portName ?? "–"
+    let sound = aether.map { "\($0.engine.activeAudioDecoder ?? "–") · \(Self.audioDelivery($0.engine.audioDelivery))" } ?? Self.audioFormat(item)
+    rows.append(("Ton", "\(sound) → \(output), \(route.maximumOutputNumberOfChannels) Kanäle"))
+    if let event = item.accessLog()?.events.last {
+      let mbit = { (bits: Double) in bits > 0 ? String(format: "%.1f Mbit/s", bits / 1_000_000) : "–" }
+      rows.append(("Laufend", "\(mbit(event.indicatedBitrate)) angesagt, \(mbit(event.observedBitrate)) gemessen · \(event.numberOfDroppedVideoFrames) Bilder verloren, \(event.numberOfStalls) Hänger"))
+    }
+    if let aether { rows.append(("Decoder", "Video \(aether.engine.activeVideoDecoder ?? "–")")) }
+    return rows
+  }
+
+  private static func delivery(_ record: PlayerItemRecord) -> String {
+    if record.playMethod == "DirectPlay" { return "Datei direkt, unverändert" }
+    let reasons = record.transcodeReasons
+    if !reasons.isEmpty, reasons.allSatisfy({ $0 == "ContainerNotSupported" }) { return "packt die Datei um (Remux)" }
+    return reasons.isEmpty ? "wandelt um" : "wandelt um: \(reasons.joined(separator: ", "))"
+  }
+
+  private static func audioDelivery(_ delivery: AudioDelivery) -> String {
+    switch delivery {
+    case .streamCopy: "unverändert"
+    case .bridged: "umgewandelt (FLAC oder Dolby Digital Plus)"
+    case .decoded: "dekodiert"
+    case .noAudioInSource: "kein Ton in der Datei"
+    case .droppedNoPipeline: "ohne Ton (nicht dekodierbar)"
+    default: "von AVPlayer"
+    }
+  }
+
+  private static func audioFormat(_ item: AVPlayerItem) -> String {
+    let audio = item.tracks.compactMap(\.assetTrack).first { $0.mediaType == .audio }
+    guard let format = (audio?.formatDescriptions as? [CMFormatDescription])?.first else { return "–" }
+    let channels = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee.mChannelsPerFrame ?? 0
+    return "\(fourCC(CMFormatDescriptionGetMediaSubType(format))) \(channels) Kanäle"
+  }
+
+  fileprivate static func fourCC(_ code: FourCharCode) -> String {
     String(bytes: [24, 16, 8, 0].map { UInt8((code >> $0) & 0xFF) }, encoding: .ascii) ?? "?"
   }
 
@@ -355,5 +395,29 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
 
   nonisolated func playerViewController(_ playerViewController: AVPlayerViewController, didAccept proposal: AVContentProposal) {
     MainActor.assumeIsolated { send("onNext", [:]) }
+  }
+}
+
+/// The video as it reaches the player: codec (sample entry), dynamic range from the format description, size, rate.
+private struct VideoFacts {
+  let codec: String
+  let range: String
+  let size: String
+  let frameRate: Float
+
+  @MainActor
+  init(_ item: AVPlayerItem) {
+    let video = item.tracks.compactMap(\.assetTrack).first { $0.mediaType == .video }
+    let format = (video?.formatDescriptions as? [CMFormatDescription])?.first
+    codec = format.map { PlayerSession.fourCC(CMFormatDescriptionGetMediaSubType($0)) } ?? "?"
+    let transfer = format.flatMap { CMFormatDescriptionGetExtension($0, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String }
+    range = switch (codec, transfer) {
+    case ("dvh1", _), ("dvhe", _): "Dolby Vision"
+    case (_, String(kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ)): "HDR10"
+    case (_, String(kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG)): "HLG"
+    default: "SDR"
+    }
+    size = "\(Int(item.presentationSize.width))x\(Int(item.presentationSize.height))"
+    frameRate = video?.nominalFrameRate ?? 0
   }
 }

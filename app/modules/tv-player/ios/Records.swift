@@ -18,7 +18,7 @@ struct PlayerItemRecord: Record {
   /// How Jellyfin delivers it (DirectPlay, Remux, Transcode) and why it converts, for the playback log.
   @Field var playMethod: String? = nil
   @Field var transcodeReasons: [String] = []
-  /// The file on the server, e.g. "mkv hevc/hev1 HDR10 62 Mbit/s, truehd".
+  /// The file on the server, e.g. "mkv hevc/hev1 3840x1604 HDR10 62 Mbit/s, truehd 7.1".
   @Field var source: String? = nil
   /// "aether": AetherEngine plays the file under the same player UI (AetherPlayback); otherwise Apple's player.
   @Field var player: String = "avplayer"

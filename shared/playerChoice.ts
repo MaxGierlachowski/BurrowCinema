@@ -65,5 +65,7 @@ export function choosePlayer(source: MediaSourceInfo, tracks: SelectedTracks, ca
   if (!engineDecodesVideo(source, caps)) return { player: 'avplayer', reason: 'Video nur über den Server' }
   if (setting === 'aether') return { player: 'aether', reason: 'Einstellung Immer AetherEngine' }
   const conversion = serverConversion(source, tracks, caps)
-  return conversion ? { player: 'aether', reason: `${conversion} ohne Umwandlung` } : { player: 'avplayer', reason: 'Apple-Player spielt es' }
+  return conversion
+    ? { player: 'aether', reason: `Automatisch: ${conversion} bräuchte sonst den Server` }
+    : { player: 'avplayer', reason: 'Automatisch: nichts für den Server umzuwandeln' }
 }

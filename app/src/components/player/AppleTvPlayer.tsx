@@ -108,16 +108,17 @@ function playsHdrVariant(resolved: ResolvedPlayback) {
   )
 }
 
-/** The file on the server for the playback log, without names or paths. */
+/** The file on the server for the playback log and the info panel's Technik tab, without names or paths. */
 function sourceSummary({ mediaSource }: ResolvedPlayback) {
   const streams = mediaSource.MediaStreams ?? []
   const video = sourceVideo(mediaSource)
   const audio = streams.find((m) => m.Type === 'Audio' && m.IsDefault) ?? streams.find((m) => m.Type === 'Audio')
   const codec = video && [video.Codec, video.CodecTag].filter(Boolean).join('/')
+  const size = video?.Width && video.Height ? `${video.Width}x${video.Height}` : undefined
   const bitrate = video?.BitRate ?? mediaSource.Bitrate
   return [
-    [mediaSource.Container, codec, video?.VideoRangeType, bitrate && `${Math.round(bitrate / 1_000_000)} Mbit/s`].filter(Boolean).join(' '),
-    audio?.Codec,
+    [mediaSource.Container, codec, size, video?.VideoRangeType, bitrate && `${Math.round(bitrate / 1_000_000)} Mbit/s`].filter(Boolean).join(' '),
+    audio && [audio.Codec, audio.ChannelLayout ?? (audio.Channels && `${audio.Channels} ch`)].filter(Boolean).join(' '),
   ]
     .filter(Boolean)
     .join(', ')

@@ -1,4 +1,5 @@
-import { Bug, CircleCheck, KeyRound, LogOut } from 'lucide-react-native'
+import { router } from 'expo-router'
+import { Bug, CircleCheck, KeyRound, LogOut, Scale } from 'lucide-react-native'
 import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner-native'
@@ -23,7 +24,7 @@ import { Text } from '@/components/ui/text'
 import { diagnosticsAvailable, sendDiagnostics } from '@/lib/diagnostics'
 import { features } from '@/lib/features'
 import { cancelAllReminders } from '@/lib/notifications'
-import { isTV, tvPageScrollProps } from '@/lib/tv'
+import { isAppleTV, isTV, tvPageScrollProps } from '@/lib/tv'
 
 function ConnectedTitle({ children, connected }: { children: string; connected: boolean }) {
   return (
@@ -103,6 +104,19 @@ function DiagnosticsCard() {
   )
 }
 
+/** Apple TV: the player brings open source parts (AetherEngine, FFmpeg) whose licenses must be shown. */
+function LicensesCard() {
+  return (
+    <Card>
+      <CardTitle>Open-Source-Lizenzen</CardTitle>
+      <CardDescription>Der Player nutzt AetherEngine und FFmpeg. Ihre Lizenzen und Hinweise.</CardDescription>
+      <Button variant="secondary" size="lg" icon={Scale} onPress={() => router.push('/licenses')}>
+        Lizenzen anzeigen
+      </Button>
+    </Card>
+  )
+}
+
 function JellyfinCard() {
   const session = useSession()
   const { signOut } = useAuth()
@@ -164,6 +178,7 @@ export default function Settings() {
               {!isTV && <NotificationsCard />}
               {selfUpdates && <UpdateCard />}
               {diagnosticsAvailable && <DiagnosticsCard />}
+              {isAppleTV && <LicensesCard />}
               <Text className="px-1 text-xs text-muted-foreground">
                 API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.
               </Text>

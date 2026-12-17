@@ -4,7 +4,7 @@
 # player with intro skip, Up Next and the next episode; then empties the app's Caches as tvOS may and checks the app is
 # still signed in; then a server stream whose preferred variant starts slowly; then the Top Shelf on the home screen opens and plays a title;
 # then AetherEngine: a Blu-ray remux (the simulator has no hardware decoder, so Apple's player takes over), the Player
-# menu and the setting. Then checks the mock's report. Screenshots, the test result
+# menu, the setting and the licenses page. Then checks the mock's report. Screenshots, the test result
 # and the app log land in smoke-tvos/. Exits non zero when a check fails.
 #   APP=path/to/BurrowCinema.app bash .github/scripts/smoke_tvos.sh
 set -u
@@ -71,6 +71,7 @@ echo "===== AetherEngine (Blu-ray remux, Player menu, setting) ====="
 uitest testSecondPlayer uitest-second-player || fail "AetherEngine test failed"
 uitest testPlayerSwitch uitest-player-switch || fail "Player menu test failed"
 uitest testAlwaysApplePlayer uitest-always-apple || fail "Immer Apple-Player test failed"
+uitest testLicenses uitest-licenses || fail "licenses test failed"
 
 curl -sf "$MOCK/__report" > "$OUT/report.json" || fail "no mock report"
 python3 - "$OUT/report.json" << 'EOF' || fail "report checks failed"

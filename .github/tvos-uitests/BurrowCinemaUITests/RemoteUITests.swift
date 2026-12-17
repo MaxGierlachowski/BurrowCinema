@@ -35,9 +35,11 @@ final class RemoteUITests: XCTestCase {
     let element = app.descendants(matching: .any).element(matching: NSPredicate(format: "hasFocus == true"))
     guard element.exists else { return "" }
     if !element.label.isEmpty { return element.label }
-    // Apple's player focuses elements without a label of their own.
+    // Apple's player focuses elements without a label of their own (its tabs carry it on a text inside).
     let button = element.buttons.firstMatch
-    return button.exists ? button.label : element.identifier
+    if button.exists { return button.label }
+    let text = element.staticTexts.firstMatch
+    return text.exists ? text.label : element.identifier
   }
 
   /// Presses the direction until the focused element shows the text, like the Android TV driver.
@@ -144,7 +146,8 @@ final class RemoteUITests: XCTestCase {
     focus("Whiplash", .down)
     focus("Drive", .right)
     press(.playPause)
-    sleep(15)
+    sleep(12)
+    technikTab()
     pick("AetherEngine", inMenu: "Player")
     sleep(8)
     shot("24-player-switched")
@@ -171,6 +174,27 @@ final class RemoteUITests: XCTestCase {
     choosePlayer("Automatisch")
   }
 
+  /// Run by smoke_tvos.sh: Einstellungen › Open-Source-Lizenzen lists AetherEngine and FFmpeg with their texts, which
+  /// the remote scrolls through paragraph by paragraph.
+  func testLicenses() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(4)
+    focus("Start", .left)
+    focus("Einstellungen", .down)
+    press(.select)
+    sleep(3)
+    focus("Lizenzen anzeigen", .down, presses: 40)
+    press(.select)
+    sleep(3)
+    XCTAssertTrue(app.staticTexts["AetherEngine 7.83.1"].waitForExistence(timeout: 10), "AetherEngine listed")
+    shot("27-licenses")
+    press(.down, times: 12)
+    shot("28-license-text")
+    press(.menu)
+    sleep(2)
+  }
+
   /// The first row of Wiedergabe in the settings (Apple TV only): Automatisch, Immer Apple-Player, Immer AetherEngine.
   func choosePlayer(_ option: String) {
     focus("Start", .left)
@@ -184,6 +208,19 @@ final class RemoteUITests: XCTestCase {
     shot("25-player-\(option == "Automatisch" ? "auto" : "apple")")
     press(.menu)
     sleep(1)
+  }
+
+  /// Down opens the info panel on its first tab, Info; next to it "Technik" names the player and why.
+  func technikTab() {
+    press(.down)
+    sleep(1)
+    focus("Technik", .right, presses: 3)
+    sleep(2)
+    shot("23-technik")
+    let player = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Apple-Player'")).firstMatch
+    XCTAssertTrue(player.exists, "Technik names the player")
+    press(.menu)
+    sleep(2)
   }
 
   /// Select shows the transport bar, Up goes to its menus (ours first, then Apple's); picks the option of one.

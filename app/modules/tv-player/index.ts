@@ -17,7 +17,7 @@ export type PlayerItem = {
   /** How Jellyfin delivers it and why it converts, for the playback log. */
   playMethod?: string
   transcodeReasons?: string[]
-  /** The file on the server, e.g. "mkv hevc/hev1 HDR10 62 Mbit/s, truehd". */
+  /** The file on the server, e.g. "mkv hevc/hev1 3840x1604 HDR10 62 Mbit/s, truehd 7.1". */
   source?: string
   /** 'aether': AetherEngine reads the file and plays it under the same player UI (shared/playerChoice.ts). */
   player?: 'avplayer' | 'aether'
