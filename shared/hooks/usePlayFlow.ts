@@ -65,6 +65,14 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
 
   const item = useJellyfinItem(target, fast)
 
+  // The box compares times (Jellyfin slower than 2 min after the import); a clock keeps render pure.
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!request) return
+    const timer = setInterval(() => setNow(Date.now()), 5_000)
+    return () => clearInterval(timer)
+  }, [request])
+
   // The player opens once, as soon as Jellyfin has the title, while this page is open.
   const started = useRef(false)
   const latestReady = useRef(onReady)
@@ -158,7 +166,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
       lowerProfileName: lower?.name,
       fileAddedAt: status.fileAddedAt,
       inJellyfin: !!request && !!item,
-      now: Date.now(),
+      now,
     })
 
   /** Runs the box's action; "pickVersion" and "otherVersion" are the page's (release list). */
