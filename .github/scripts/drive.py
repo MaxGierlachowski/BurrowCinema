@@ -551,8 +551,10 @@ def arr_status():
     tap(node)
     time.sleep(5)
     step('detail Interstellar')
+    # The status box fades in once Radarr answered; wait for it instead of reading the screen once.
+    shown = wait_for('Lädt 42 %', 10)
     found = texts()
-    check('detail card shows the download', 'Lädt 42 %' in found, str(found[:20]))
+    check('detail card shows the download', shown, str(found[:20]))
     check('detail card shows time and size', any(t.startswith('noch 5 Min.') for t in found))
     queue = [p for p in report().get('radarrRequests', []) if p.endswith('/queue/details')]
     check('Radarr queue polled', len(queue) >= 2, str(len(queue)))
