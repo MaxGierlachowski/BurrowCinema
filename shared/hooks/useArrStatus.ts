@@ -4,6 +4,8 @@ import { getArrSettings, getSonarrSeasons, type ArrKind } from '../arr'
 import { arrStatus, getArrActivity, getArrEntry, justGrabbed, seasonStatus, type ArrActivity } from '../arrStatus'
 
 const ACTIVE_MS = 5_000
+/** While Abspielen waits for a title: every step is seconds apart. */
+const FAST_MS = 2_000
 const IDLE_MS = 30_000
 
 const SEARCHES = new Set(['MoviesSearch', 'SeriesSearch', 'SeasonSearch', 'MissingEpisodeSearch'])
@@ -12,20 +14,20 @@ const isBusy = (kind: ArrKind, a?: ArrActivity) =>
   !!a && (a.queue.length > 0 || a.commands.some((c) => SEARCHES.has(c.name)) || justGrabbed(kind, a))
 
 /** Queue and commands of one instance, shared by every title on screen. Polls every 5 s while something runs. */
-export function useArrActivity(kind: ArrKind, enabled = true) {
+export function useArrActivity(kind: ArrKind, enabled = true, fast = false) {
   return useQuery({
     queryKey: ['arr-activity', kind],
     queryFn: () => getArrActivity(kind),
     enabled: enabled && !!getArrSettings()[kind],
     staleTime: ACTIVE_MS / 2,
-    refetchInterval: (query) => (isBusy(kind, query.state.data) ? ACTIVE_MS : IDLE_MS),
+    refetchInterval: (query) => (fast ? FAST_MS : isBusy(kind, query.state.data) ? ACTIVE_MS : IDLE_MS),
   })
 }
 
 /** Live status of a Radarr movie (TMDB id) or Sonarr series (TVDB id). Undefined while loading or not set up. */
-export function useArrStatus(kind: ArrKind, externalId: string, enabled = true) {
+export function useArrStatus(kind: ArrKind, externalId: string, enabled = true, fast = false) {
   const configured = enabled && !!getArrSettings()[kind]
-  const activity = useArrActivity(kind, configured)
+  const activity = useArrActivity(kind, configured, fast)
   // While something runs the entry is reloaded more often too, so a finished file shows up quickly.
   const busy = isBusy(kind, activity.data)
   const entry = useQuery({
@@ -33,7 +35,7 @@ export function useArrStatus(kind: ArrKind, externalId: string, enabled = true) 
     queryFn: () => getArrEntry(kind, externalId),
     enabled: configured,
     staleTime: ACTIVE_MS,
-    refetchInterval: busy ? ACTIVE_MS * 2 : IDLE_MS,
+    refetchInterval: fast ? FAST_MS : busy ? ACTIVE_MS * 2 : IDLE_MS,
   })
 
   // When its download leaves the queue (imported or removed), the file count has changed: reload the entry now,
