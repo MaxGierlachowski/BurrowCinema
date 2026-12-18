@@ -250,6 +250,8 @@ export function queueStatus(kind: ArrKind, records: QueueRecord[], delivery?: De
       progress,
       release: main.title,
       active: true,
+      // The client of the queue entry decides, not the title's tags: a download stays a download.
+      onDemand,
       queueIds,
     }
   }

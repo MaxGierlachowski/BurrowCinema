@@ -597,16 +597,19 @@ def play_on_demand():
 
 
 def change_profile():
-    """Interstellar is already in Radarr, so the detail offers a profile switch instead of a second request."""
-    button = find_scrolling('Profil ändern', 3)
-    if not check('detail offers Profil ändern for a movie already in Radarr', button is not None):
+    """Interstellar is in Radarr but not in Jellyfin: Andere Wahl switches its profile (the list opens on Ändern)."""
+    button = find_scrolling('Andere Wahl', 3)
+    if not check('detail offers Andere Wahl for a movie already in Radarr', button is not None):
         return
     tap(button)
-    if not check('profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
+    if not check('Andere Wahl shows the chosen profile', wait_for('Ändern', 8)):
+        return
+    tap_text('Ändern')
+    if not check('profile list lists HD-1080p', wait_for('HD-1080p', 8)):
         return
     tap_text('HD-1080p')
     time.sleep(0.5)
-    tap_text('Profil ändern und suchen')
+    tap_text('Abspielen', last=True)
     check('Radarr got the new profile', wait_report(lambda r: 2 in r.get('radarrProfiles', []), 8))
     check('Radarr searches again', any(c.get('name') == 'MoviesSearch' for c in report().get('radarrCommands', [])))
 
