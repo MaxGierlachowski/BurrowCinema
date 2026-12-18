@@ -2,6 +2,7 @@ import { Check, Copy, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { Page, PageHeader } from '@/components/AppShell'
 import { PasswordDialog } from '@/components/PasswordDialog'
+import { PlayDefaultsCard } from '@/components/PlayDefaultsCard'
 import { ARR_HINT, ArrForm, ConnectedIcon } from '@/components/ArrConnect'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/DrawServerSetup'
 import { Button } from '@/components/ui/button'
@@ -100,6 +101,7 @@ export default function Settings() {
         </Card>
         <ArrCard kind="radarr" />
         <ArrCard kind="sonarr" />
+        <PlayDefaultsCard />
         <DrawServerCard />
         <McpCard />
         <p className="px-1 text-xs text-muted-foreground">
