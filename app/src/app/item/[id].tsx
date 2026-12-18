@@ -48,7 +48,7 @@ import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { qk } from '@/lib/queryKeys'
 import { itemHref, playHref, seasonHref } from '@/lib/routes'
-import { Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
 
 /** Gap between a card's artwork and its text; on TV it leaves room for the focus ring. */
 const CARD_TEXT = isTV ? TV.focusRoom - 4 : 6
@@ -120,7 +120,7 @@ function Seasons({ series }: { series: BaseItem }) {
     <Row
       title={plural(entries.length, 'Staffel', 'Staffeln')}
       data={entries}
-      itemWidth={isTV ? 124 * tvScale : 112}
+      itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
       renderItem={({ season, missing }) =>
         missing ? <MissingSeason series={series} tvdbId={tvdbId!} season={missing} /> : <JellyfinSeason series={series} season={season!} />
@@ -162,7 +162,7 @@ function Cast({ item }: { item: BaseItem }) {
     <Row
       title="Besetzung"
       data={actors}
-      itemWidth={80}
+      itemWidth={isTV ? TV.person : 80}
       keyExtractor={(person) => person.Id + person.Role}
       renderItem={(person) => <PersonCard id={person.Id} name={person.Name} role={person.Role} image={personImageUrl(session, person)} />}
     />
@@ -177,7 +177,7 @@ function Similar({ item }: { item: BaseItem }) {
     <Row
       title="Ähnliche Titel"
       data={data}
-      itemWidth={112}
+      itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(similar) => similar.Id}
       renderItem={(similar) => <PosterCard item={fromJellyfin(session, similar)} />}
     />

@@ -40,8 +40,9 @@ import Animated, {
 } from 'react-native-reanimated'
 import { withUniwind } from 'uniwind'
 import { colors } from '@shared/theme'
+import { Text } from '@/components/ui/text'
 import { cn } from '@/lib/utils'
-import { TvArtworkView } from '../../modules/tv-artwork'
+import { TvArtworkView, TvMarqueeLabelView } from '../../modules/tv-artwork'
 
 /**
  * Android: one APK for phone and TV, decided at runtime from the UI mode (also true on Fire TV).
@@ -66,6 +67,10 @@ export const TV = {
   /** Collapsed sidebar rail. */
   rail: 72 * tvScale,
   gap: 20 * tvScale,
+  /** Card widths in rows: 2:3 poster, 16:9 landscape (continue watching, episodes), round person. */
+  poster: 124 * tvScale,
+  wide: 228 * tvScale,
+  person: 80 * tvScale,
   /** Room every row and grid keeps around cards for the focus scale and ring. */
   focusRoom: 16 * tvScale,
   ring: 3 * tvScale,
@@ -174,6 +179,33 @@ function AppleTvFocusFrame({ radius, className, children }: { radius: number; cl
         <ArtworkSlotContext.Provider value={slot}>{children}</ArtworkSlotContext.Provider>
       </TvArtworkView>
     </View>
+  )
+}
+
+/** Apple TV: Tailwind's text-sm (0.875rem, line 1.25rem) at the Apple TV rem of 32; the app's font (global.css). */
+const CARD_TITLE = { fontFamily: 'Geist', fontSize: 28, lineHeight: 40 } as const
+
+/**
+ * A card's title under its image: one line, bright while the card has the focus. Apple TV scrolls a title that does
+ * not fit while its card has the focus, as Apple's apps do (modules/tv-artwork).
+ */
+export function CardTitle({ title, focused }: { title: string; focused: boolean }) {
+  const marginTop = isTV ? TV.focusRoom - 4 * tvScale : 6
+  if (isAppleTV) {
+    return (
+      <TvMarqueeLabelView
+        text={title}
+        color={focused ? colors.foreground : colors.mutedForeground}
+        fontFamily={CARD_TITLE.fontFamily}
+        fontSize={CARD_TITLE.fontSize}
+        style={{ marginTop, height: CARD_TITLE.lineHeight }}
+      />
+    )
+  }
+  return (
+    <Text className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')} style={{ marginTop }} numberOfLines={1}>
+      {title}
+    </Text>
   )
 }
 

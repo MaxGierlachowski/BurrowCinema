@@ -9,6 +9,13 @@ Before work on players, Apple TV, the mock or UI tests: read `docs/agent-lessons
 - Own signing, device scripts and real-server notes stay outside the repo (or in git-ignored files).
 - Before every push: scan the diff for the above; remove and rewrite before it leaves the machine.
 
+## Project rules (maintainers)
+- Talk to the maintainers in German. No hyphens or dashes as a stylistic device, no typical AI phrasing.
+- Keep code clean, short and readable.
+- Work goes straight to `main` (no pull request unless asked). Others push to `main` too: fetch and merge before pushing.
+- Flow: implement, `android-smoke.yml` green on phone and TV emulator, then build a release with `android.yml` (input `release`, e.g. `037`) and report briefly in German what is new and where to find it.
+- No model names in commits or code.
+
 ## Map
 | Path | What |
 |---|---|

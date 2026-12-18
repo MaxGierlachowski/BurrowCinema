@@ -57,6 +57,18 @@ final class RemoteUITests: XCTestCase {
     return false
   }
 
+  /// The search tab's keyboard takes the remote's Select presses.
+  func testSearchWithRemote() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(4)
+    focus("Start", .left)
+    focus("Suche", .down)
+    press(.select)
+    sleep(3)
+    search()
+  }
+
   func testCouchSession() {
     app.launch()
     XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
@@ -294,13 +306,35 @@ final class RemoteUITests: XCTestCase {
     sleep(3)
   }
 
-  /// The system keyboard of the search tab finds Dune in the library.
+  /// Types on the search tab's system keyboard key by key with the remote, as a person does (typeText would bypass the
+  /// remote's Select presses).
+  func typeWithRemote(_ text: String) {
+    let keys = app.keyboards.keys
+    // Focus is reported on the keyboard, not on a key; the focused key is the one drawn larger.
+    func focusedKey() -> XCUIElement? { keys.allElementsBoundByIndex.max { $0.frame.height < $1.frame.height } }
+    for character in text {
+      let target = keys[String(character)]
+      XCTAssertTrue(target.waitForExistence(timeout: 5), "key \(character)")
+      for _ in 0..<40 {
+        guard let current = focusedKey(), current.label != target.label else { break }
+        press(current.frame.midX > target.frame.midX ? .left : .right)
+      }
+      XCTAssertEqual(focusedKey()?.label, target.label, "focus on key \(character)")
+      press(.select)
+    }
+  }
+
+  /// The system keyboard of the search tab, typed with the remote, finds Dune in the library.
   func search() {
-    app.typeText("Dune")
+    typeWithRemote("dune")
+    XCTAssertEqual(app.searchFields.firstMatch.value as? String, "dune", "typed with the remote")
     sleep(4)
     shot("05-search-typed")
     print("SEARCH focused: [\(focused())]")
-    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dune'")).firstMatch.waitForExistence(timeout: 10), "search result")
+    let dune = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dune'")).firstMatch
+    XCTAssertTrue(dune.waitForExistence(timeout: 10), "search result")
+    // The cards of the result rows have the size of the Start page's posters (124 dp times the Apple TV scale of 2).
+    XCTAssertGreaterThanOrEqual(dune.frame.width, 240, "search result card at the Apple TV size")
   }
 
   /// "Nächste Folgen": the episode page, back, then Play/Pause on the card plays S1:F2 in Apple's player; skip the
