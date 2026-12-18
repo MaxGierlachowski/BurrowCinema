@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { defaultProfile, nextEpisodeToPrepare, playBox, type BoxInput, type ProfileInfo } from './playFlow.ts'
+import { defaultProfile, nextEpisodeToPrepare, playBox, profileInfo, type BoxInput, type ProfileInfo } from './playFlow.ts'
 
 // The quality profiles of a typical Radarr, as /qualityprofile reports their allowed resolutions.
 const PROFILES: ProfileInfo[] = [
@@ -24,7 +24,13 @@ describe('defaultProfile', () => {
   })
 
   it('falls back to the best profile below the screen', () => {
-    assert.equal(defaultProfile(PROFILES.filter((p) => p.id !== 5), 'uhd')?.name, 'HD-1080p')
+    assert.equal(
+      defaultProfile(
+        PROFILES.filter((p) => p.id !== 5),
+        'uhd',
+      )?.name,
+      'HD-1080p',
+    )
   })
 
   it('uses the profile set in the settings for the screen class', () => {
@@ -153,5 +159,28 @@ describe('nextEpisodeToPrepare', () => {
   it('goes on with the first episode of the next season after the last one', () => {
     const season1 = episodes.filter((e) => e.id !== 13)
     assert.equal(nextEpisodeToPrepare(season1, { season: 1, episode: 2 }, now)?.id, 21)
+  })
+})
+
+describe('profileInfo', () => {
+  it('collects the allowed resolutions, also inside quality groups', () => {
+    const raw = {
+      id: 6,
+      name: 'HD - 720p/1080p',
+      items: [
+        { quality: { id: 1, name: 'SDTV', resolution: 480 }, items: [], allowed: false },
+        {
+          id: 1001,
+          name: 'WEB 1080p',
+          allowed: true,
+          items: [
+            { quality: { id: 3, name: 'WEBDL-1080p', resolution: 1080 }, items: [], allowed: true },
+            { quality: { id: 15, name: 'WEBRip-1080p', resolution: 1080 }, items: [], allowed: true },
+          ],
+        },
+        { quality: { id: 6, name: 'Bluray-720p', resolution: 720 }, items: [], allowed: true },
+      ],
+    }
+    assert.deepEqual(profileInfo(raw), { id: 6, name: 'HD - 720p/1080p', resolutions: [720, 1080] })
   })
 })

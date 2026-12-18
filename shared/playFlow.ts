@@ -11,6 +11,20 @@ export type ScreenClass = 'uhd' | 'hd'
 /** A Radarr/Sonarr quality profile with the resolutions it allows (0 = unknown source). */
 export type ProfileInfo = { id: number; name: string; resolutions: number[] }
 
+/** A quality profile as Radarr/Sonarr send it: qualities, or groups of qualities, each allowed or not. */
+export type RawProfile = { id: number; name: string; items: RawProfileItem[] }
+type RawProfileItem = { quality?: { resolution: number }; items?: RawProfileItem[]; allowed: boolean }
+
+/** The profile with the resolutions it allows, low to high. */
+export function profileInfo({ id, name, items }: RawProfile): ProfileInfo {
+  const allowed = (list: RawProfileItem[], parentAllowed = false): number[] =>
+    list.flatMap((item) => {
+      const on = item.allowed || parentAllowed
+      return [...(item.quality && on ? [item.quality.resolution] : []), ...allowed(item.items ?? [], on)]
+    })
+  return { id, name, resolutions: [...new Set(allowed(items))].sort((a, b) => a - b) }
+}
+
 /** The user's own defaults per Radarr/Sonarr; unset entries are chosen automatically. */
 export type KindDefaults = {
   uhd?: number
@@ -18,6 +32,29 @@ export type KindDefaults = {
   /** Films from this length on use another profile. Off until the user sets it. */
   long?: { minutes: number; profileId: number }
 }
+
+/** The "Abspielen" settings of a user (they follow the Jellyfin user to every device). */
+export type PlayDefaults = {
+  radarr?: KindDefaults
+  sonarr?: KindDefaults
+  /** Load instead of streaming on demand. */
+  download?: boolean
+  /** Open the player as soon as the title can play, while its page is still open. */
+  autoStart?: boolean
+  /** Show "Andere Wahl" before every request instead of using the defaults. */
+  askFirst?: boolean
+  /** Prepare the next episode On Demand while one plays. */
+  prepareNext?: boolean
+}
+
+/** The settings with their defaults filled in. */
+export const resolvePlayDefaults = (settings: PlayDefaults = {}) => ({
+  ...settings,
+  download: settings.download ?? false,
+  autoStart: settings.autoStart ?? true,
+  askFirst: settings.askFirst ?? false,
+  prepareNext: settings.prepareNext ?? true,
+})
 
 const TARGET: Record<ScreenClass, number> = { uhd: 2160, hd: 1080 }
 
@@ -158,7 +195,12 @@ export function playBox(input: BoxInput): PlayBox {
     case 'partial':
       if (input.fileAddedAt !== undefined && input.now - input.fileAddedAt > JELLYFIN_GRACE_MS) {
         return withAction(
-          { step: 2, tone: 'problem', title: `Jellyfin hat ${what} noch nicht`, detail: `${service} hat die Datei, die Bibliothek prüfen?` },
+          {
+            step: 2,
+            tone: 'problem',
+            title: `Jellyfin hat ${what} noch nicht`,
+            detail: `${service} hat die Datei, die Bibliothek prüfen?`,
+          },
           'refreshJellyfin',
         )
       }
@@ -217,9 +259,7 @@ export function nextEpisodeToPrepare(episodes: SonarrEpisodeInfo[], current: { s
   if (current.season < 1) return undefined
   const order = (e: SonarrEpisodeInfo) => e.seasonNumber * 10_000 + e.episodeNumber
   const position = current.season * 10_000 + current.episode
-  const next = episodes
-    .filter((e) => e.seasonNumber > 0 && order(e) > position)
-    .sort((a, b) => order(a) - order(b))[0]
+  const next = episodes.filter((e) => e.seasonNumber > 0 && order(e) > position).sort((a, b) => order(a) - order(b))[0]
   if (!next || next.hasFile) return undefined
   const aired = next.airDateUtc !== undefined && Date.parse(next.airDateUtc) <= now
   return aired ? next : undefined

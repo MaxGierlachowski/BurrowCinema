@@ -1,4 +1,5 @@
-import { ARR_LABEL, arrFetch, requireConfig, type ArrKind, type ArrSeason } from './arr'
+import { ARR_LABEL, arrFetch, requireConfig, type ArrConfig, type ArrKind, type ArrSeason } from './arr'
+import type { ProblemReason } from './playFlow'
 
 /**
  * What Radarr or Sonarr is doing with a title, mirrored from their API:
@@ -37,13 +38,25 @@ export type ArrStatus = {
   entryId?: number
   /** Quality profile it is on, for "Profil ändern". */
   profileId?: number
+  /** Streamed when played (InfiniDysk) instead of loaded: the title has no "download" tag. */
+  onDemand?: boolean
+  /** Why the queue entry has a problem, when Radarr/Sonarr say it. */
+  reason?: ProblemReason
+  /** When the file was imported (ms), to notice Jellyfin taking too long. */
+  fileAddedAt?: number
+  /** Queue entries of the title, to cancel them. */
+  queueIds?: number[]
 }
 
 /** A finished search stays interesting for a while: Radarr/Sonarr need a moment until the grab shows in the queue. */
 const RECENT_MS = 2 * 60_000
 
 export type QueueRecord = {
+  id?: number
   movieId?: number
+  episodeId?: number
+  /** Name of the download client in Radarr/Sonarr. */
+  downloadClient?: string
   seriesId?: number
   seasonNumber?: number
   title?: string
@@ -63,11 +76,17 @@ type Command = {
   status: string
   ended?: string
   message?: string
-  body?: { movieIds?: number[]; seriesId?: number; seasonNumber?: number }
+  body?: { movieIds?: number[]; seriesId?: number; seasonNumber?: number; episodeIds?: number[] }
 }
 
+/**
+ * How titles reach Jellyfin: with a "download" tag through the client carrying that tag, without it through the
+ * untagged one, which streams on demand (InfiniDysk). Without a tagged client everything is a download.
+ */
+export type Delivery = { downloadTag?: number; onDemandClients: string[] }
+
 /** Running commands, plus searches that finished in the last two minutes (missing in caches from older versions). */
-export type ArrActivity = { queue: QueueRecord[]; commands: Command[]; recent?: Command[] }
+export type ArrActivity = { queue: QueueRecord[]; commands: Command[]; recent?: Command[]; delivery?: Delivery }
 
 export type ArrEntry = {
   id: number
@@ -76,6 +95,7 @@ export type ArrEntry = {
   hasFile?: boolean
   movieFile?: { dateAdded?: string }
   isAvailable?: boolean
+  tags?: number[]
   statistics?: { episodeFileCount?: number; episodeCount?: number }
 }
 
@@ -83,10 +103,39 @@ export type ArrEntry = {
 export async function getArrActivity(kind: ArrKind): Promise<ArrActivity> {
   const config = requireConfig(kind)
   const queuePath = kind === 'radarr' ? '/queue/details?includeMovie=false' : '/queue/details?includeSeries=false&includeEpisode=false'
-  const [queue, commands] = await Promise.all([arrFetch<QueueRecord[]>(config, queuePath), arrFetch<Command[]>(config, '/command')])
+  const [queue, commands, delivery] = await Promise.all([
+    arrFetch<QueueRecord[]>(config, queuePath),
+    arrFetch<Command[]>(config, '/command'),
+    getDelivery(config),
+  ])
   const recent = commands.filter((c) => c.status === 'completed' && Date.now() - Date.parse(c.ended ?? '') < RECENT_MS)
-  return { queue, commands: commands.filter((c) => c.status === 'queued' || c.status === 'started'), recent }
+  return { queue, commands: commands.filter((c) => c.status === 'queued' || c.status === 'started'), recent, delivery }
 }
+
+const DELIVERY_MS = 5 * 60_000
+const deliveries = new Map<string, { at: number; value: Promise<Delivery> }>()
+
+/** The download tag and the on demand clients; they rarely change, so they are read every few minutes only. */
+function getDelivery(config: ArrConfig): Promise<Delivery> {
+  const cached = deliveries.get(config.url)
+  if (cached && Date.now() - cached.at < DELIVERY_MS) return cached.value
+  const value = Promise.all([
+    arrFetch<{ id: number; label: string }[]>(config, '/tag'),
+    arrFetch<{ name: string; enable: boolean; tags?: number[] }[]>(config, '/downloadclient'),
+  ]).then(([tags, clients]) => {
+    const downloadTag = tags.find((t) => t.label.toLowerCase() === 'download')?.id
+    const enabled = clients.filter((c) => c.enable)
+    const tagged = downloadTag !== undefined && enabled.some((c) => c.tags?.includes(downloadTag))
+    return { downloadTag, onDemandClients: tagged ? enabled.filter((c) => !c.tags?.length).map((c) => c.name) : [] }
+  })
+  value.catch(() => deliveries.delete(config.url))
+  deliveries.set(config.url, { at: Date.now(), value })
+  return value
+}
+
+/** Whether a title (its tags) is streamed on demand. */
+export const isOnDemand = (delivery: Delivery | undefined, tags: number[] = []) =>
+  !!delivery?.onDemandClients.length && (delivery.downloadTag === undefined || !tags.includes(delivery.downloadTag))
 
 /** The title in Radarr (TMDB id) or Sonarr (TVDB id), or null when it was never added. */
 export async function getArrEntry(kind: ArrKind, externalId: string): Promise<ArrEntry | null> {
@@ -157,7 +206,20 @@ export function formatTimeLeft(value?: string) {
   return minutes > 0 ? `noch ${minutes} Min.` : 'gleich fertig'
 }
 
-export function queueStatus(kind: ArrKind, records: QueueRecord[]): ArrStatus {
+/** Words for a title that is streamed on demand: nothing is downloaded, the client checks the release and links it. */
+const ON_DEMAND_LABEL: Partial<Record<ArrPhase, string>> = {
+  queued: 'Wird bereitgestellt',
+  paused: 'Bereitstellung pausiert',
+  extracting: 'Wird bereitgestellt',
+  pending: 'Wird in Jellyfin aufgenommen',
+  importing: 'Wird in Jellyfin aufgenommen',
+  warning: 'Problem bei der Bereitstellung',
+  failed: 'Version war defekt',
+}
+
+export function queueStatus(kind: ArrKind, records: QueueRecord[], delivery?: Delivery): ArrStatus {
+  const onDemand = !!delivery?.onDemandClients.length && records.every((r) => delivery.onDemandClients.includes(r.downloadClient ?? ''))
+  const queueIds = records.flatMap((r) => (r.id === undefined ? [] : [r.id]))
   const phase = ORDER.find((p) => records.some((r) => recordPhase(r) === p)) ?? 'queued'
   const main = records.find((r) => recordPhase(r) === phase) ?? records[0]
   const size = records.reduce((sum, r) => sum + (r.size ?? 0), 0)
@@ -166,6 +228,18 @@ export function queueStatus(kind: ArrKind, records: QueueRecord[]): ArrStatus {
   const episodes = kind === 'sonarr' && records.length > 1 ? `${records.length} Folgen` : undefined
   const message = main.errorMessage ?? main.statusMessages?.flatMap((m) => m.messages ?? [])[0]
 
+  if (phase === 'downloading' && onDemand) {
+    return {
+      phase,
+      label: 'Wird bereitgestellt',
+      detail: [`Prüfung ${Math.floor((progress ?? 0) * 100)} %`, episodes].filter(Boolean).join(' · '),
+      progress,
+      release: main.title,
+      active: true,
+      onDemand,
+      queueIds,
+    }
+  }
   if (phase === 'downloading') {
     const percent = Math.floor((progress ?? 0) * 100)
     const sizes = size > 0 ? `${formatSize(size - left)} von ${formatSize(size)}` : undefined
@@ -176,17 +250,22 @@ export function queueStatus(kind: ArrKind, records: QueueRecord[]): ArrStatus {
       progress,
       release: main.title,
       active: true,
+      queueIds,
     }
   }
   const problem = phase === 'warning' || phase === 'failed'
   const blocked = phase === 'warning' && main.trackedDownloadState?.toLowerCase() === 'importpending'
+  const unavailable = main.status?.toLowerCase() === 'downloadclientunavailable'
   return {
     phase,
-    label: blocked ? 'Import blockiert' : (LABEL[phase] ?? phase),
+    label: blocked ? 'Import blockiert' : ((onDemand ? ON_DEMAND_LABEL[phase] : undefined) ?? LABEL[phase] ?? phase),
     detail: (problem ? message : undefined) ?? episodes,
     progress: phase === 'paused' ? progress : undefined,
     release: main.title,
     active: true,
+    onDemand,
+    reason: unavailable ? 'clientUnavailable' : blocked ? 'importBlocked' : undefined,
+    queueIds,
   }
 }
 
@@ -201,7 +280,9 @@ export function searchArrNow(kind: ArrKind, entryId: number) {
 
 export function arrStatus(kind: ArrKind, entry: ArrEntry | null, activity: ArrActivity): ArrStatus {
   if (!entry) return { phase: 'none', label: `Noch nicht in ${ARR_LABEL[kind]}`, active: false }
-  return { ...entryStatus(kind, entry, activity), entryId: entry.id, profileId: entry.qualityProfileId }
+  const onDemand = isOnDemand(activity.delivery, entry.tags)
+  const fileAddedAt = Date.parse(entry.movieFile?.dateAdded ?? '') || undefined
+  return { onDemand, fileAddedAt, ...entryStatus(kind, entry, activity), entryId: entry.id, profileId: entry.qualityProfileId }
 }
 
 function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): ArrStatus {
@@ -216,7 +297,7 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
       r.trackedDownloadState?.toLowerCase() !== 'imported' &&
       !(fileAdded >= Date.parse(r.added ?? '')),
   )
-  if (records.length) return queueStatus(kind, records)
+  if (records.length) return queueStatus(kind, records, activity.delivery)
   if (activity.commands.some((c) => searchFor(kind, c, entry.id))) {
     return { phase: 'searching', label: LABEL.searching!, detail: `${label} sucht nach Releases`, active: true }
   }
@@ -228,7 +309,12 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
     const have = entry.statistics?.episodeFileCount ?? 0
     const total = entry.statistics?.episodeCount ?? 0
     if (total > 0 && have >= total)
-      return { phase: 'downloaded', label: 'Alle Folgen geladen', detail: 'Erscheint bald in Jellyfin', active: false }
+      return {
+        phase: 'downloaded',
+        label: onDemandWord(entry, activity, 'Alle Folgen bereit', 'Alle Folgen geladen'),
+        detail: 'Erscheint bald in Jellyfin',
+        active: false,
+      }
     if (have > 0)
       return {
         phase: 'partial',
@@ -237,7 +323,12 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
         active: false,
       }
   } else if (entry.hasFile) {
-    return { phase: 'downloaded', label: 'Geladen', detail: 'Erscheint bald in Jellyfin', active: false }
+    return {
+      phase: 'downloaded',
+      label: onDemandWord(entry, activity, 'Bereit', 'Geladen'),
+      detail: 'Erscheint bald in Jellyfin',
+      active: false,
+    }
   }
 
   if (!entry.monitored)
@@ -252,7 +343,7 @@ function entryStatus(kind: ArrKind, entry: ArrEntry, activity: ArrActivity): Arr
 export function seasonStatus(season: ArrSeason, seriesId: number | undefined, activity?: ArrActivity): { label: string; active: boolean } {
   if (seriesId !== undefined && activity) {
     const records = activity.queue.filter((r) => r.seriesId === seriesId && r.seasonNumber === season.seasonNumber)
-    if (records.length) return { label: queueStatus('sonarr', records).label, active: true }
+    if (records.length) return { label: queueStatus('sonarr', records, activity.delivery).label, active: true }
     const forSeason = (c: Command) => c.body?.seriesId === seriesId && (c.body.seasonNumber ?? season.seasonNumber) === season.seasonNumber
     if (activity.commands.some((c) => SERIES_SEARCHES.has(c.name) && forSeason(c))) return { label: LABEL.searching!, active: true }
     if (activity.recent?.some((c) => grabbedCount(c) > 0 && forSeason(c))) return { label: 'Release gefunden', active: true }
@@ -263,4 +354,84 @@ export function seasonStatus(season: ArrSeason, seriesId: number | undefined, ac
   if (have > 0) return { label: `${have} von ${total} Folgen`, active: false }
   if (!season.monitored) return { label: 'Nicht angefragt', active: false }
   return { label: season.statistics && !season.statistics.episodeCount ? LABEL.unreleased! : LABEL.missing!, active: false }
+}
+
+const onDemandWord = (entry: ArrEntry, activity: ArrActivity, onDemand: string, download: string) =>
+  isOnDemand(activity.delivery, entry.tags) ? onDemand : download
+
+/** A Sonarr episode with what the status needs. */
+export type ArrEpisode = {
+  id: number
+  seasonNumber: number
+  episodeNumber: number
+  hasFile: boolean
+  monitored: boolean
+  airDateUtc?: string
+  episodeFileId?: number
+}
+
+/** The series in Sonarr and one of its episodes, with the time its file was imported. Null when not in Sonarr. */
+export async function getEpisodeEntry(tvdbId: string, season: number, episode: number) {
+  const config = requireConfig('sonarr')
+  const series = await getArrEntry('sonarr', tvdbId)
+  if (!series) return null
+  const episodes = await arrFetch<ArrEpisode[]>(config, `/episode?seriesId=${series.id}&seasonNumber=${season}`)
+  const found = episodes.find((e) => e.episodeNumber === episode)
+  if (!found) return { series, episode: undefined, fileAddedAt: undefined }
+  const file =
+    found.hasFile && found.episodeFileId ? await arrFetch<{ dateAdded?: string }>(config, `/episodefile/${found.episodeFileId}`) : undefined
+  return { series, episode: found, fileAddedAt: Date.parse(file?.dateAdded ?? '') || undefined }
+}
+
+/** Status of a single episode: its own queue entries and searches, else whether its file is there. */
+export function episodeStatus(series: ArrEntry, episode: ArrEpisode, activity: ArrActivity, fileAddedAt?: number): ArrStatus {
+  const onDemand = isOnDemand(activity.delivery, series.tags)
+  const base = { entryId: series.id, profileId: series.qualityProfileId, onDemand, fileAddedAt }
+  const records = activity.queue.filter(
+    (r) =>
+      r.episodeId === episode.id &&
+      r.trackedDownloadState?.toLowerCase() !== 'imported' &&
+      !(fileAddedAt && fileAddedAt >= Date.parse(r.added ?? '')),
+  )
+  if (records.length) return { ...base, ...queueStatus('sonarr', records, activity.delivery) }
+  const searching = (c: Command) => c.name === 'EpisodeSearch' && !!c.body?.episodeIds?.includes(episode.id)
+  if (activity.commands.some(searching)) return { ...base, phase: 'searching', label: LABEL.searching!, active: true }
+  if (activity.recent?.some((c) => searching(c) && grabbedCount(c) > 0))
+    return { ...base, phase: 'queued', label: 'Release gefunden', active: true }
+  if (episode.hasFile) return { ...base, phase: 'downloaded', label: onDemand ? 'Bereit' : 'Geladen', active: false }
+  if (!episode.airDateUtc || Date.parse(episode.airDateUtc) > Date.now())
+    return { ...base, phase: 'unreleased', label: LABEL.unreleased!, active: false }
+  if (!episode.monitored) return { ...base, phase: 'unmonitored', label: LABEL.unmonitored!, active: false }
+  return { ...base, phase: 'missing', label: LABEL.missing!, active: false }
+}
+
+/** Versions that failed since `since` (ms), newest message first; Radarr/Sonarr search again by themselves. */
+export async function getFailures(kind: ArrKind, entryId: number, since: number, episodeId?: number) {
+  const path =
+    kind === 'radarr'
+      ? `/history/movie?movieId=${entryId}&eventType=downloadFailed`
+      : `/history/series?seriesId=${entryId}&eventType=downloadFailed`
+  const records = await arrFetch<{ date: string; episodeId?: number; data?: { message?: string } }[]>(requireConfig(kind), path)
+  const failed = records
+    .filter((r) => Date.parse(r.date) >= since && (episodeId === undefined || r.episodeId === episodeId))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+  return { count: failed.length, last: failed[0]?.data?.message }
+}
+
+/**
+ * Stops a play request: its queue entries leave the client (no blocklist, the release is fine). A title this press
+ * added is removed again; a single episode is no longer monitored.
+ */
+export async function cancelPlayRequest(kind: ArrKind, queueIds: number[], added?: { entryId: number } | { episodeId: number }) {
+  const config = requireConfig(kind)
+  for (const id of queueIds) {
+    await arrFetch(config, `/queue/${id}?removeFromClient=true&blocklist=false`, { method: 'DELETE' })
+  }
+  if (!added) return
+  if ('episodeId' in added) {
+    await arrFetch(config, '/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds: [added.episodeId], monitored: false }) })
+  } else {
+    const path = kind === 'radarr' ? `/movie/${added.entryId}?deleteFiles=true` : `/series/${added.entryId}?deleteFiles=true`
+    await arrFetch(config, path, { method: 'DELETE' })
+  }
 }
