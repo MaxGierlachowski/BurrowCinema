@@ -104,13 +104,20 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
       const profileName = profiles.find((p) => p.id === chosen.qualityProfileId)?.name
       return { at: Date.now(), options: chosen, profileName, added: request?.added ?? added }
     },
-    onSuccess: (next) => {
-      requests.set(key, next)
-      started.current = false
-      setRequest(next)
-      refresh()
-    },
+    onSuccess: (next) => follow(next),
   })
+
+  function follow(next: PlayRequest) {
+    requests.set(key, next)
+    started.current = false
+    setRequest(next)
+    refresh()
+  }
+
+  /** Follows a request made elsewhere ("Andere Wahl", a picked version) like one of Abspielen. */
+  function track(options: RequestOptions) {
+    follow({ at: Date.now(), options, profileName: profiles.find((p) => p.id === options.qualityProfileId)?.name, added: request?.added })
+  }
 
   const cancel = useMutation({
     mutationFn: () => cancelPlayRequest(kind, status?.queueIds ?? [], request?.added),
@@ -163,10 +170,11 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
 
   return {
     /** The profile and delivery a press on Abspielen uses, for the line under the button. */
-    planned: planned && { profileName: planned.name, download: settings.download },
+    planned: planned && { profileId: planned.id, profileName: planned.name, download: settings.download },
     askFirst: settings.askFirst,
     ready: options.isSuccess,
     play,
+    track,
     cancel,
     request,
     status,

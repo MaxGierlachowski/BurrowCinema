@@ -560,6 +560,42 @@ def arr_status():
     to_tabs()
 
 
+def play_on_demand():
+    """Oppenheimer is in neither Radarr nor Jellyfin: one press on Abspielen requests it On Demand with the profile
+    for this screen, the status box follows it, and the player starts by itself once Jellyfin has the film."""
+    tap_text('Suche', last=True)
+    time.sleep(3)
+    if find('Suche löschen'):
+        tap_text('Suche löschen')
+        time.sleep(1)
+    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    if not check('search field for Oppenheimer', bool(fields)):
+        return
+    tap(fields[0])
+    time.sleep(0.5)
+    sh('input', 'text', 'Oppenheimer')
+    time.sleep(5)
+    hide_keyboard()
+    time.sleep(1)
+    node = next((n for n in find('Oppenheimer') if n.get('class') != 'android.widget.EditText'), None)
+    if not check('Oppenheimer in the Radarr results', node is not None):
+        return
+    tap(node)
+    time.sleep(5)
+    step('detail Oppenheimer')
+    found = texts()
+    check('Abspielen before the film is in Jellyfin', 'Abspielen' in found, str(found[:20]))
+    check('line with the defaults', any('On Demand' in t and 'HD-1080p' in t for t in found), str(found[:20]))
+    if not check('Oppenheimer: Abspielen', tap_text('Abspielen')):
+        return
+    check('status box after the press', any(wait_for(t, 6) for t in ('Wird gesucht', 'Wird bereitgestellt', 'Wird in Jellyfin aufgenommen')))
+    adds = report().get('radarrAdds', [])
+    check('added On Demand with the phone profile and searched', adds[:1] == [{'tmdbId': 872585, 'qualityProfileId': 2, 'tags': [], 'search': True}], str(adds))
+    check('player starts by itself once Jellyfin has it', wait_report(lambda r: reports(r, 'm7', ('playing',)), 40))
+    close_player('m7')
+    to_tabs()
+
+
 def change_profile():
     """Interstellar is already in Radarr, so the detail offers a profile switch instead of a second request."""
     button = find_scrolling('Profil ändern', 3)
@@ -869,6 +905,7 @@ if __name__ == '__main__':
     up_next()
     to_tabs()
     arr_status()
+    play_on_demand()
     downloads_tab()
     library_requests()
     settings()

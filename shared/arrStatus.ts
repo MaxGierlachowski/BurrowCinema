@@ -1,5 +1,5 @@
-import { ARR_LABEL, arrFetch, requireConfig, type ArrConfig, type ArrKind, type ArrSeason } from './arr'
-import type { ProblemReason } from './playFlow'
+import { ARR_LABEL, arrFetch, requestSeries, requireConfig, type ArrConfig, type ArrKind, type ArrSeason } from './arr'
+import { nextEpisodeToPrepare, type ProblemReason } from './playFlow'
 
 /**
  * What Radarr or Sonarr is doing with a title, mirrored from their API:
@@ -434,4 +434,22 @@ export async function cancelPlayRequest(kind: ArrKind, queueIds: number[], added
     const path = kind === 'radarr' ? `/movie/${added.entryId}?deleteFiles=true` : `/series/${added.entryId}?deleteFiles=true`
     await arrFetch(config, path, { method: 'DELETE' })
   }
+}
+
+/**
+ * While an episode plays: requests the next one On Demand when it is missing and has aired, on the series' own
+ * profile. Only for series that stream on demand (no "download" tag). Returns what was requested, or null.
+ */
+export async function prepareNextEpisode(tvdbId: string, current: { season: number; episode: number }) {
+  const config = requireConfig('sonarr')
+  const series = await getArrEntry('sonarr', tvdbId)
+  if (!series?.qualityProfileId) return null
+  const delivery = await getDelivery(config)
+  if (!isOnDemand(delivery, series.tags)) return null
+  const episodes = await arrFetch<ArrEpisode[]>(config, `/episode?seriesId=${series.id}`)
+  const next = nextEpisodeToPrepare(episodes, current, Date.now())
+  if (!next) return null
+  const options = { qualityProfileId: series.qualityProfileId, rootFolderPath: '', download: false }
+  await requestSeries(tvdbId, { kind: 'episodes', episodeIds: [next.id] }, options)
+  return { episodeId: next.id, season: next.seasonNumber, episode: next.episodeNumber }
 }

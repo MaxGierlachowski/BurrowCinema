@@ -15,6 +15,7 @@ import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { TvConnectCard } from '@/components/settings/TvConnectCard'
 import { PasswordSheet } from '@/components/settings/PasswordSheet'
+import { PlayDefaultsCard } from '@/components/settings/PlayDefaultsCard'
 import { UpdateCard } from '@/components/settings/UpdateCard'
 import { selfUpdates } from '@/lib/appUpdate'
 import { Button } from '@/components/ui/button'
@@ -173,6 +174,7 @@ export default function Settings() {
               {!isTV && features.quickConnect && <TvConnectCard />}
               <ArrCard kind="radarr" />
               <ArrCard kind="sonarr" />
+              <PlayDefaultsCard />
               <DrawServerCard />
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}

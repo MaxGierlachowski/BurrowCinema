@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo'
+import { useEffect, useState } from 'react'
 import { Platform } from 'react-native'
 import type { ScreenClass } from '@shared/playFlow'
 import { isTV } from '@/lib/tv'
@@ -20,4 +21,13 @@ export function getScreenClass(): Promise<ScreenClass> {
     return (height ?? 0) >= 2160 ? 'uhd' : 'hd'
   })().catch(() => 'hd')
   return screenClass
+}
+
+/** The screen class for components; Full HD until it is measured. */
+export function useScreenClass() {
+  const [value, setValue] = useState<ScreenClass>('hd')
+  useEffect(() => {
+    void getScreenClass().then(setValue)
+  }, [])
+  return value
 }

@@ -56,7 +56,45 @@ const prefs = {
 const GB = 1024 ** 3
 const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, qualityProfileId: 1, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
 const dune = { id: 8, title: 'Dune', year: 2010, tmdbId: 438631, qualityProfileId: 1, monitored: true, hasFile: true, isAvailable: true, genres: ['Drama'], images: [] }
-const qualityProfiles = [{ id: 1, name: 'Ultra-HD' }, { id: 2, name: 'HD-1080p' }]
+// Like Radarr's: each profile lists its qualities and which of them it allows.
+const profile = (id, name, resolution) => ({ id, name, cutoff: id, items: [{ quality: { id, name: `Bluray-${resolution}p`, resolution }, items: [], allowed: true }] })
+const qualityProfiles = [profile(1, 'Ultra-HD', 2160), profile(2, 'HD-1080p', 1080)]
+
+/**
+ * Oppenheimer is in neither Radarr nor Jellyfin. Abspielen adds it without the download tag, so it goes to the
+ * on demand client: searching for 2 s, provided until 5 s, waiting for import until 7 s, then Radarr has the file
+ * and Jellyfin the film 2 s later (m7, plays like Dune).
+ */
+const OPPENHEIMER_TMDB = '872585'
+const oppenheimerLookup = { title: 'Oppenheimer', year: 2023, tmdbId: Number(OPPENHEIMER_TMDB), runtime: 180, genres: ['Drama'], images: [], tags: [] }
+const play = { addedAt: 0, entry: null }
+const elapsed = () => (play.entry ? (Date.now() - play.addedAt) / 1000 : -1)
+function oppenheimerQueue() {
+  const t = elapsed()
+  if (t < 2 || t >= 7) return []
+  const providing = t < 5
+  return [{
+    id: 9, movieId: 9, title: 'Oppenheimer.2023.2160p.UHD.BluRay', downloadClient: 'infinidysk', added: new Date(play.addedAt + 2000).toISOString(),
+    size: 4 * GB, sizeleft: providing ? 2 * GB : 0, timeleft: '00:00:03', status: providing ? 'downloading' : 'completed',
+    trackedDownloadStatus: 'ok', trackedDownloadState: providing ? 'downloading' : 'importPending',
+  }]
+}
+function oppenheimerEntry() {
+  if (!play.entry) return null
+  const t = elapsed()
+  if (t >= 7) Object.assign(play.entry, { hasFile: true, movieFile: { dateAdded: new Date(play.addedAt + 7000).toISOString() } })
+  if (t >= 9 && !byId.m7) {
+    const film = { ...movies[0], Id: 'm7', Name: 'Oppenheimer', ProductionYear: 2023, ProviderIds: { Tmdb: OPPENHEIMER_TMDB }, Trickplay: undefined, Chapters: undefined, DateCreated: new Date().toISOString() }
+    movies.push(film)
+    all.push(film)
+    byId.m7 = film
+  }
+  return play.entry
+}
+const oppenheimerSearch = () => (play.entry && elapsed() < 2 ? [{ name: 'MoviesSearch', status: 'started', body: { movieIds: [9] } }] : [])
+
+/** Downloads go to SABnzbd (tag "download"), everything else to the on demand client. */
+const downloadClients = [{ name: 'infinidysk', enable: true, tags: [] }, { name: 'SABnzbd', enable: true, tags: [1] }]
 
 /** POSTed searches come back from GET /command as just finished, with one release grabbed, like the real ones. */
 function finished(command, what) {
@@ -82,8 +120,8 @@ const severanceEpisodes = [
 ]
 
 /** Radarr and Sonarr tags, like the "download" tag that BurrowCinema sets for downloads instead of streaming. */
-const radarrTags = []
-const sonarrTags = []
+const radarrTags = [{ id: 1, label: 'download' }]
+const sonarrTags = [{ id: 1, label: 'download' }]
 function tags(store, res, m, body) {
   if (m !== 'POST') return json(res, store)
   const tag = { id: store.length + 1, label: JSON.parse(body).label }
@@ -124,6 +162,7 @@ function sonarr(res, p, q, m, body) {
   if (api === '/system/status') return json(res, { version: '4.0.0' })
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/tv' }])
+  if (api === '/downloadclient') return json(res, downloadClients)
   if (api === '/series') return json(res, q.tvdbid === undefined || q.tvdbid === '371980' ? [severance] : [])
   if (api === '/series/lookup') return json(res, (q.term ?? '').includes('371980') ? [severance] : [])
   if (api === '/series/1' && m === 'PUT') {
@@ -169,6 +208,25 @@ function radarr(res, p, q, m, body) {
   if (api === '/release') return release(res, q, m, body, report.radarrGrabs, q.movieid === '8' ? 'Dune.2010' : 'Interstellar.2014')
   if (api === '/qualityprofile') return json(res, qualityProfiles)
   if (api === '/rootfolder') return json(res, [{ id: 1, path: '/movies' }])
+  if (api === '/downloadclient') return json(res, downloadClients)
+  if (api === '/movie' && m === 'POST') {
+    const added = JSON.parse(body)
+    report.radarrAdds.push({ tmdbId: added.tmdbId, qualityProfileId: added.qualityProfileId, tags: added.tags, search: added.addOptions?.searchForMovie })
+    play.entry = { ...oppenheimerLookup, id: 9, qualityProfileId: added.qualityProfileId, tags: added.tags, monitored: true, hasFile: false, isAvailable: true }
+    play.addedAt = Date.now()
+    return json(res, play.entry)
+  }
+  if (api === '/movie/9' && m === 'DELETE') {
+    report.radarrRemoved.push(9)
+    play.entry = null
+    return json(res, {})
+  }
+  if (api === '/movie/9') return json(res, oppenheimerEntry())
+  if (api.startsWith('/history/movie')) return json(res, [])
+  if (api.startsWith('/queue/') && m === 'DELETE') {
+    report.radarrQueueRemoved.push(Number(api.split('/').pop()))
+    return json(res, {})
+  }
   if (api === '/movie/8' && m === 'PUT') {
     const update = JSON.parse(body)
     Object.assign(dune, { qualityProfileId: update.qualityProfileId, tags: update.tags })
@@ -191,25 +249,34 @@ function radarr(res, p, q, m, body) {
     return json(res, { id: 1, status: 'queued' })
   }
   if (api === '/system/status') return json(res, { version: '5.0.0' })
-  if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
+  if (api === '/movie/lookup') {
+    const term = (q.term ?? '').toLowerCase()
+    return json(res, term.includes('inter') ? [interstellar] : term.includes('oppen') ? [oppenheimerEntry() ?? oppenheimerLookup] : [])
+  }
   // Like the real Radarr: the lookup by TMDB id has no library id, even for movies that are added.
-  if (api === '/movie/lookup/tmdb') return json(res, { ...interstellar, id: 0 })
-  if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : q.tmdbid === '438631' ? [dune] : [])
+  if (api === '/movie/lookup/tmdb') return json(res, q.tmdbid === OPPENHEIMER_TMDB ? (oppenheimerEntry() ?? oppenheimerLookup) : { ...interstellar, id: 0 })
+  if (api === '/movie') {
+    const entry = q.tmdbid === OPPENHEIMER_TMDB ? oppenheimerEntry() : null
+    return json(res, q.tmdbid === '157336' ? [interstellar] : q.tmdbid === '438631' ? [dune] : entry ? [entry] : [])
+  }
   if (api === '/movie/7') return json(res, interstellar)
-  if (api === '/queue/details') return json(res, [q.includemovie === 'true' ? { ...interstellarQueue, id: 1, movie: interstellar } : interstellarQueue])
+  if (api === '/queue/details') {
+    const oppenheimer = oppenheimerQueue().map((r) => (q.includemovie === 'true' ? { ...r, movie: play.entry } : r))
+    return json(res, [q.includemovie === 'true' ? { ...interstellarQueue, id: 1, movie: interstellar } : interstellarQueue, ...oppenheimer])
+  }
   if (api === '/history') {
     const grabbed = { id: 1, date: new Date(Date.now() - 600_000).toISOString(), eventType: 'grabbed', sourceTitle: interstellarQueue.title, quality: { quality: { name: 'Bluray-1080p' } }, movie: interstellar }
     return json(res, { records: [grabbed] })
   }
   if (api === '/wanted/missing') return json(res, { records: [] })
-  if (api === '/command') return json(res, radarrDone)
+  if (api === '/command') return json(res, [...radarrDone, ...oppenheimerSearch()])
   return notFound(res)
 }
 let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
   // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
   hlsVariants: { copy: 0, fallback: 0 }, hlsCopyJobs: 0,
