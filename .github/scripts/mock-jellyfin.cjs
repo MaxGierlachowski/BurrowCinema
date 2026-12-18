@@ -64,26 +64,42 @@ const qualityProfiles = [profile(1, 'Ultra-HD', 2160), profile(2, 'HD-1080p', 10
  * Oppenheimer is in neither Radarr nor Jellyfin. Abspielen adds it without the download tag, so it goes to the
  * on demand client: searching for 2 s, provided until 5 s, waiting for import until 7 s, then Radarr has the file
  * and Jellyfin the film 2 s later (m7, plays like Dune).
+ * For screenshots of every state: MOCK_PLAY_PACE stretches that time line (factor), MOCK_PLAY_CASE makes it go wrong:
+ * broken (the version fails, Radarr searches again), blocked (import blocked), unavailable (client does not answer),
+ * notfound (no release), nojellyfin (Radarr has the file since 3 min, Jellyfin never gets it).
  */
+const PACE = Number(process.env.MOCK_PLAY_PACE ?? 1)
+const CASE = process.env.MOCK_PLAY_CASE ?? 'ok'
 const OPPENHEIMER_TMDB = '872585'
 const oppenheimerLookup = { title: 'Oppenheimer', year: 2023, tmdbId: Number(OPPENHEIMER_TMDB), runtime: 180, genres: ['Drama'], images: [], tags: [] }
 const play = { addedAt: 0, entry: null }
-const elapsed = () => (play.entry ? (Date.now() - play.addedAt) / 1000 : -1)
+const elapsed = () => (play.entry ? (Date.now() - play.addedAt) / 1000 / PACE : -1)
 function oppenheimerQueue() {
   const t = elapsed()
-  if (t < 2 || t >= 7) return []
-  const providing = t < 5
-  return [{
-    id: 9, movieId: 9, title: 'Oppenheimer.2023.2160p.UHD.BluRay', downloadClient: 'infinidysk', added: new Date(play.addedAt + 2000).toISOString(),
-    size: 4 * GB, sizeleft: providing ? 2 * GB : 0, timeleft: '00:00:03', status: providing ? 'downloading' : 'completed',
+  if (t < 2 || CASE === 'notfound') return []
+  const stuck = CASE === 'blocked' || CASE === 'unavailable'
+  if (!stuck && (t >= 7 || (CASE === 'broken' && t >= 5))) return []
+  const providing = CASE === 'unavailable' || t < 5
+  const record = {
+    id: 9, movieId: 9, title: 'Oppenheimer.2023.2160p.UHD.BluRay', downloadClient: 'infinidysk', added: new Date(play.addedAt + 2000 * PACE).toISOString(),
+    size: 4 * GB, sizeleft: providing ? Math.floor(4 * GB * Math.max(0.1, 1 - (t - 2) / 3)) : 0, timeleft: '00:00:03', status: providing ? 'downloading' : 'completed',
     trackedDownloadStatus: 'ok', trackedDownloadState: providing ? 'downloading' : 'importPending',
-  }]
+  }
+  if (CASE === 'unavailable') Object.assign(record, { status: 'downloadClientUnavailable', trackedDownloadStatus: 'warning' })
+  if (CASE === 'blocked' && t >= 5) {
+    Object.assign(record, { trackedDownloadStatus: 'warning', statusMessages: [{ title: record.title, messages: ['Not an upgrade for existing movie file'] }] })
+  }
+  return [record]
 }
 function oppenheimerEntry() {
   if (!play.entry) return null
   const t = elapsed()
-  if (t >= 7) Object.assign(play.entry, { hasFile: true, movieFile: { dateAdded: new Date(play.addedAt + 7000).toISOString() } })
-  if (t >= 9 && !byId.m7) {
+  const filed = CASE === 'ok' || CASE === 'nojellyfin'
+  if (filed && t >= 7) {
+    const added = CASE === 'nojellyfin' ? Date.now() - 180_000 : play.addedAt + 7000 * PACE
+    Object.assign(play.entry, { hasFile: true, movieFile: { dateAdded: new Date(added).toISOString() } })
+  }
+  if (CASE === 'ok' && t >= 9 && !byId.m7) {
     const film = { ...movies[0], Id: 'm7', Name: 'Oppenheimer', ProductionYear: 2023, ProviderIds: { Tmdb: OPPENHEIMER_TMDB }, Trickplay: undefined, Chapters: undefined, DateCreated: new Date().toISOString() }
     movies.push(film)
     all.push(film)
@@ -91,7 +107,18 @@ function oppenheimerEntry() {
   }
   return play.entry
 }
-const oppenheimerSearch = () => (play.entry && elapsed() < 2 ? [{ name: 'MoviesSearch', status: 'started', body: { movieIds: [9] } }] : [])
+const search = { name: 'MoviesSearch', status: 'started', body: { movieIds: [9] } }
+function oppenheimerSearch() {
+  const t = elapsed()
+  if (!play.entry) return []
+  if (t < 2 || (CASE === 'broken' && t >= 5)) return [search]
+  if (CASE === 'notfound') return [{ ...search, status: 'completed', ended: new Date().toISOString(), message: 'Movie search completed. 0 reports downloaded.' }]
+  return []
+}
+const oppenheimerFailures = () =>
+  CASE === 'broken' && elapsed() >= 5
+    ? [{ movieId: 9, date: new Date(play.addedAt + 5000 * PACE).toISOString(), eventType: 'downloadFailed', data: { message: 'Not on your server(s)' } }]
+    : []
 
 /** Downloads go to SABnzbd (tag "download"), everything else to the on demand client. */
 const downloadClients = [{ name: 'infinidysk', enable: true, tags: [] }, { name: 'SABnzbd', enable: true, tags: [1] }]
@@ -222,7 +249,7 @@ function radarr(res, p, q, m, body) {
     return json(res, {})
   }
   if (api === '/movie/9') return json(res, oppenheimerEntry())
-  if (api.startsWith('/history/movie')) return json(res, [])
+  if (api.startsWith('/history/movie')) return json(res, oppenheimerFailures())
   if (api.startsWith('/queue/') && m === 'DELETE') {
     report.radarrQueueRemoved.push(Number(api.split('/').pop()))
     return json(res, {})

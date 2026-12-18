@@ -166,6 +166,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
       lowerProfileName: lower?.name,
       fileAddedAt: status.fileAddedAt,
       inJellyfin: !!request && !!item,
+      canRefreshJellyfin: me.data ? !!me.data.Policy?.IsAdministrator : undefined,
       now,
     })
 
@@ -188,7 +189,6 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
     status,
     box: showBox ? box : undefined,
     act,
-    canRefreshJellyfin: !!me.data?.Policy?.IsAdministrator,
     refreshingJellyfin: refreshJellyfin.isPending,
     /** The Jellyfin item once it is there. */
     itemId: item,

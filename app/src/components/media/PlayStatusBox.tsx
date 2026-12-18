@@ -91,15 +91,13 @@ type Props = {
   release?: string
   onAction?: (action: BoxAction) => void
   actionBusy?: boolean
-  /** The action is not possible here (e.g. a library refresh without admin rights). */
-  hideAction?: boolean
 }
 
 /**
  * Detail page box while Abspielen brings a title into Jellyfin: search → provide → Jellyfin, with the live state of
  * Radarr/Sonarr and one action when something needs the user.
  */
-export function PlayStatusBox({ box, tag, release, onAction, actionBusy, hideAction }: Props) {
+export function PlayStatusBox({ box, tag, release, onAction, actionBusy }: Props) {
   const problem = box.tone === 'problem'
   return (
     <Animated.View
@@ -157,7 +155,7 @@ export function PlayStatusBox({ box, tag, release, onAction, actionBusy, hideAct
           {release}
         </Text>
       )}
-      {box.action && box.actionLabel && !hideAction && onAction && (
+      {box.action && box.actionLabel && onAction && (
         <Button
           size="sm"
           variant={problem ? 'default' : 'secondary'}

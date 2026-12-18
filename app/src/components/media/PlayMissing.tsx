@@ -49,7 +49,6 @@ export function usePlayMissing(target: PlayTarget): { box: ReactNode; line: Reac
       release={flow.status?.release}
       onAction={act}
       actionBusy={flow.play.isPending || flow.refreshingJellyfin}
-      hideAction={flow.box.action === 'refreshJellyfin' && !flow.canRefreshJellyfin}
     />
   )
   const line = flow.planned && (

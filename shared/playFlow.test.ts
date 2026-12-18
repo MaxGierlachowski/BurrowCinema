@@ -118,6 +118,12 @@ describe('playBox', () => {
     assert.equal(playBox({ ...base, kind: 'sonarr', phase: 'downloaded', fileAddedAt: 0 }).title, 'Jellyfin hat die Folge noch nicht')
   })
 
+  it('tells users without admin rights who can refresh Jellyfin, without a button they cannot use', () => {
+    const box = playBox({ ...base, phase: 'downloaded', fileAddedAt: 0, canRefreshJellyfin: false })
+    assert.equal(box.action, undefined)
+    assert.equal(box.detail, 'Ein Jellyfin-Admin kann die Bibliothek aktualisieren')
+  })
+
   it('says when an unreleased title comes', () => {
     const box = playBox({ ...base, phase: 'unreleased', detail: 'Radarr lädt, sobald er erscheint' })
     assert.equal(box.title, 'Noch nicht erschienen')

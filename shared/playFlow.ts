@@ -124,6 +124,8 @@ export type BoxInput = {
   /** When Radarr/Sonarr imported the file (ms). */
   fileAddedAt?: number
   inJellyfin?: boolean
+  /** Only Jellyfin admins may start a library scan; unknown counts as allowed. */
+  canRefreshJellyfin?: boolean
   now: number
 }
 
@@ -194,6 +196,14 @@ export function playBox(input: BoxInput): PlayBox {
     case 'downloaded':
     case 'partial':
       if (input.fileAddedAt !== undefined && input.now - input.fileAddedAt > JELLYFIN_GRACE_MS) {
+        if (input.canRefreshJellyfin === false) {
+          return {
+            step: 2,
+            tone: 'problem',
+            title: `Jellyfin hat ${what} noch nicht`,
+            detail: 'Ein Jellyfin-Admin kann die Bibliothek aktualisieren',
+          }
+        }
         return withAction(
           {
             step: 2,

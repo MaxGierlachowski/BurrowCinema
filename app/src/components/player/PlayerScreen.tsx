@@ -3,16 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { router } from 'expo-router'
 import { Activity, AudioLines, Gauge, ListOrdered, Ratio, SlidersHorizontal, Subtitles, X } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  AppState,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type GestureResponderEvent,
-} from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, AppState, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '@shared/hooks/useAuth'
 import { getPlaybackItem, type BaseItem } from '@shared/jellyfin'
@@ -499,7 +490,13 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
         />
       )}
 
-      {!isTV && <Pressable accessibilityLabel="Bedienung einblenden" style={StyleSheet.absoluteFill} onPress={onSurfaceTap} />}
+      {!isTV && (
+        <Pressable
+          accessibilityLabel="Bedienung einblenden"
+          style={StyleSheet.absoluteFill}
+          onPress={onSurfaceTap}
+        />
+      )}
 
       {isTV && !controlsShown && !panel && !upNext.stillWatching && !skipVisible && !upNext.visible && (
         // Holds the focus while the controls are hidden: without a focused view Android TV never passes the remote keys to JS.
@@ -566,7 +563,9 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
           className="absolute items-end gap-3"
           style={{ right: insets.right + (isTV ? 56 : 24), bottom: insets.bottom + (controlsShown ? (isTV ? 240 : 120) : isTV ? 56 : 32) }}
         >
-          {skipVisible && <SkipSegmentButton label={segmentLabel} focus={!controlsShown} onPress={() => segment && skipSegment(segment)} />}
+          {skipVisible && (
+            <SkipSegmentButton label={segmentLabel} focus={!controlsShown} onPress={() => segment && skipSegment(segment)} />
+          )}
           {upNext.preparing && <UpNextPreparing />}
           {upNext.visible && nextEpisode && (
             <UpNextCard

@@ -41,7 +41,8 @@ const APPLE_PLAYERS: Option<PlaybackSettings['player']>[] = [
   { value: 'aether', label: 'Immer AetherEngine' },
 ]
 const APPLE_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
-  auto: 'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
+  auto:
+    'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
   avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
   aether: 'AetherEngine spielt alles, was das Gerät in Hardware dekodiert. Zum Ausprobieren.',
 }
