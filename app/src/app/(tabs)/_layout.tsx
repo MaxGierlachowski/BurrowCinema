@@ -1,17 +1,41 @@
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useActiveDownloadCount } from '@shared/hooks/useDownloads'
+import { useTopShelf } from '@/components/home/useTopShelf'
 import { colors } from '@shared/theme'
+import { AppleTvTabs } from '@/components/tv/AppleTvTabs'
 import { TvTabs } from '@/components/tv/TvTabs'
 import { features } from '@/lib/features'
-import { isTV } from '@/lib/tv'
+import { isAppleTV, isTV } from '@/lib/tv'
 
 /**
- * System tab bar (Material 3 on Android, native on iOS); a sidebar on TV. Android allows five tabs, so the
- * settings open from the gear in the library. The Downloads tab counts what Radarr and Sonarr load right now.
+ * System navigation: Material 3 tab bar on Android, native tab bar on iOS, the tvOS sidebar on Apple TV; an own
+ * sidebar on Android TV. Android allows five tabs, so the settings open from the gear in the library; Apple TV has
+ * Filme, Serien and Einstellungen as tabs, like the Apple TV app. The Downloads tab counts what Radarr and Sonarr load
+ * right now (tvOS has no badges in the sidebar).
  */
 export default function TabLayout() {
+  useTopShelf()
+  if (isAppleTV) return <AppleTvSidebar />
   if (isTV && features.tvShell) return <TvTabs />
   return <PhoneTabs />
+}
+
+function AppleTvSidebar() {
+  return (
+    <AppleTvTabs>
+      <AppleTvTabs.Screen name="index" options={{ title: 'Start', systemImage: 'house' }} />
+      <AppleTvTabs.Screen
+        name="search"
+        options={{ title: 'Suche', systemImage: 'magnifyingglass', search: true, searchPrompt: 'Filme und Serien suchen' }}
+      />
+      <AppleTvTabs.Screen name="movies" options={{ title: 'Filme', systemImage: 'film' }} />
+      <AppleTvTabs.Screen name="series" options={{ title: 'Serien', systemImage: 'tv' }} />
+      <AppleTvTabs.Screen name="folders" options={{ title: 'Ordner', systemImage: 'folder' }} />
+      <AppleTvTabs.Screen name="downloads" options={{ title: 'Downloads', systemImage: 'arrow.down.circle' }} />
+      <AppleTvTabs.Screen name="preferences" options={{ title: 'Einstellungen', systemImage: 'gearshape' }} />
+      <AppleTvTabs.Screen name="draws" options={{ hidden: true }} />
+    </AppleTvTabs>
+  )
 }
 
 /** The badge polls Radarr and Sonarr, so only the phone tabs, which show it, ask for it. */

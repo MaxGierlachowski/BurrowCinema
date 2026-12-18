@@ -30,7 +30,13 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 }
 
 // Uniwind has to be the outermost wrapper.
+// Apple TV lays out on 1920 x 1080 points, Android TV on 960 x 540 dp: the same sizes come out half as large. The
+// Apple TV build's bundling step has EXPO_TV=1 (ios/.xcode.env, plugins/withAppleTv.js), so its rem is 32 and every
+// Tailwind size doubles (Uniwind resolves rem while bundling). Other numbers go through tvScale (src/lib/tv.tsx).
+const appleTvBundle = process.env.EXPO_TV === '1'
+
 module.exports = withUniwindConfig(config, {
   cssEntryFile: './src/global.css',
   dtsFile: './src/uniwind-types.d.ts',
+  polyfills: { rem: appleTvBundle ? 32 : 16 },
 })

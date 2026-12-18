@@ -3,7 +3,19 @@
  * Implementation for react-native-tvos; with plain React Native only this file changes.
  */
 import { useIsFocused } from 'expo-router'
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type Ref } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import {
   BackHandler,
   Platform,
@@ -28,28 +40,48 @@ import Animated, {
 } from 'react-native-reanimated'
 import { withUniwind } from 'uniwind'
 import { colors } from '@shared/theme'
+import { Text } from '@/components/ui/text'
 import { cn } from '@/lib/utils'
+import { TvArtworkView, TvMarqueeLabelView } from '../../modules/tv-artwork'
 
-/** One APK for phone and TV: decided at runtime from the Android UI mode (also true on Fire TV). */
+/**
+ * Android: one APK for phone and TV, decided at runtime from the UI mode (also true on Fire TV).
+ * Apple: the build is Apple TV only (config-tv `isTV`), so this is always true there.
+ */
 export const isTV = Platform.isTV
 
-/** TV layout and focus tokens (dp on the 960 × 540 canvas), see docs/tv-design.md. */
+/** Apple TV: native tvOS navigation (sidebar) and player instead of the Android TV sidebar and controls. */
+export const isAppleTV = isTV && Platform.OS === 'ios'
+
+/**
+ * Apple TV lays out on 1920 × 1080 points, Android TV on 960 × 540 dp, so every size is twice as large on Apple TV
+ * (react-native-tvos issue 57). Tailwind sizes double through rem (metro.config.js); other numbers multiply by this.
+ */
+export const tvScale = isAppleTV ? 2 : 1
+
+/** TV layout and focus tokens (dp on the 960 × 540 canvas, times tvScale), see docs/tv-design.md. */
 export const TV = {
   /** Content distance to the screen edges (overscan); backgrounds bleed. */
-  safeX: 48,
-  safeY: 27,
+  safeX: 48 * tvScale,
+  safeY: 27 * tvScale,
   /** Collapsed sidebar rail. */
-  rail: 72,
-  gap: 20,
+  rail: 72 * tvScale,
+  gap: 20 * tvScale,
+  /** Card widths in rows: 2:3 poster, 16:9 landscape (continue watching, episodes), round person. */
+  poster: 124 * tvScale,
+  wide: 228 * tvScale,
+  person: 80 * tvScale,
   /** Room every row and grid keeps around cards for the focus scale and ring. */
-  focusRoom: 16,
-  ring: 3,
-  ringGap: 4,
+  focusRoom: 16 * tvScale,
+  ring: 3 * tvScale,
+  ringGap: 4 * tvScale,
   cardScale: 1.08,
   buttonScale: 1.05,
   /** Where the focused row of a page lands, from the top of the scroll view. */
-  keyline: 40,
+  keyline: 40 * tvScale,
 } as const
+
+const CARD_PARALLAX = { enabled: false } as const
 
 const FOCUS_TIMING = { duration: 160, easing: Easing.bezier(0.2, 0, 0, 1) }
 
@@ -115,14 +147,105 @@ function FocusRing({ progress, radius }: { progress: SharedValue<number>; radius
  * Artwork of a card: scales up and gets the ring while the card is focused (TV). The card's text stays below,
  * outside the frame, so the ring never touches it.
  */
+/** Apple TV: a Poster inside a FocusFrame hands its image to the frame, which draws it natively. */
+type ArtworkSlot = { claim: (src: string | undefined) => void; failed: boolean }
+const ArtworkSlotContext = createContext<ArtworkSlot | null>(null)
+
+/** The FocusFrame around a Poster on Apple TV; null elsewhere. */
+export function useArtworkSlot() {
+  return useContext(ArtworkSlotContext)
+}
+
+/**
+ * Apple TV: the system focus effect instead of scale and ring. tvOS lifts the artwork, tilts it with the touch
+ * surface and draws its highlight while the card has the focus; overlays float with it (modules/tv-artwork).
+ */
+function AppleTvFocusFrame({ radius, className, children }: { radius: number; className?: string; children: ReactNode }) {
+  const [artwork, setArtwork] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  const claim = useCallback((src: string | undefined) => {
+    setArtwork(src)
+    setFailed(false)
+  }, [])
+  const slot = useMemo(() => ({ claim, failed }), [claim, failed])
+  return (
+    <View className={cn('bg-muted', className)} style={{ borderRadius: radius }}>
+      <TvArtworkView
+        source={failed ? undefined : artwork}
+        cornerRadius={radius}
+        onError={() => setFailed(true)}
+        style={StyleSheet.absoluteFill}
+      >
+        <ArtworkSlotContext.Provider value={slot}>{children}</ArtworkSlotContext.Provider>
+      </TvArtworkView>
+    </View>
+  )
+}
+
+/** Apple TV: Tailwind's text-sm (0.875rem, line 1.25rem) at the Apple TV rem of 32; the app's font (global.css). */
+const CARD_TITLE = { fontFamily: 'Geist', fontSize: 28, lineHeight: 40 } as const
+
+/**
+ * A card's title under its image: one line, bright while the card has the focus. Apple TV scrolls a title that does
+ * not fit while its card has the focus, as Apple's apps do (modules/tv-artwork).
+ */
+export function CardTitle({ title, focused }: { title: string; focused: boolean }) {
+  const marginTop = isTV ? TV.focusRoom - 4 * tvScale : 6
+  if (isAppleTV) {
+    return (
+      <TvMarqueeLabelView
+        text={title}
+        color={focused ? colors.foreground : colors.mutedForeground}
+        fontFamily={CARD_TITLE.fontFamily}
+        fontSize={CARD_TITLE.fontSize}
+        style={{ marginTop, height: CARD_TITLE.lineHeight }}
+      />
+    )
+  }
+  return (
+    <Text className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')} style={{ marginTop }} numberOfLines={1}>
+      {title}
+    </Text>
+  )
+}
+
 export function FocusFrame({
   focused,
+  artwork = false,
   radius = 10,
   className,
   children,
 }: {
   focused: boolean
+  /** The Poster inside is the card's image: on Apple TV the frame draws it with the system focus effect. */
+  artwork?: boolean
   radius?: number
+  className?: string
+  children: ReactNode
+}) {
+  if (isAppleTV && artwork) {
+    return (
+      <AppleTvFocusFrame radius={radius} className={className}>
+        {children}
+      </AppleTvFocusFrame>
+    )
+  }
+  return (
+    <ScaledFocusFrame focused={focused} radius={radius} className={className}>
+      {children}
+    </ScaledFocusFrame>
+  )
+}
+
+/** Android TV and phones: the card scales and gets a ring while focused (docs/tv-design.md). */
+function ScaledFocusFrame({
+  focused,
+  radius,
+  className,
+  children,
+}: {
+  focused: boolean
+  radius: number
   className?: string
   children: ReactNode
 }) {
@@ -227,11 +350,21 @@ export type FocusableProps = Omit<PressableProps, 'children' | 'style'> & {
   focusStyle?: 'ring' | 'lift' | 'none'
   /** Corner radius of the ring, matching the element. */
   ringRadius?: number
+  /** TV: the remote's Play/Pause (or Play) key while this element has the focus, e.g. to play a card. */
+  onPlayPause?: () => void
   style?: StyleProp<ViewStyle>
   children: ReactNode | ((state: { focused: boolean }) => ReactNode)
 }
 
 const AnimatedPressable = withUniwind(Animated.createAnimatedComponent(Pressable))
+
+/** Listens only while mounted, so of all cards just the focused one has a listener. */
+function PlayPauseKey({ onPress }: { onPress: () => void }) {
+  useRemoteKeys(({ key, action }) => {
+    if (action === 'up' && (key === 'playPause' || key === 'play')) onPress()
+  })
+  return null
+}
 
 /** Pressable that shows focus on TV (see focusStyle) and behaves like a normal Pressable on phones. */
 export function Focusable({
@@ -245,6 +378,7 @@ export function Focusable({
   onFocus,
   onBlur,
   onPress,
+  onPlayPause,
   ref,
   accessibilityRole = 'button',
   ...props
@@ -260,6 +394,8 @@ export function Focusable({
       ref={ref}
       accessibilityRole={accessibilityRole}
       hasTVPreferredFocus={isTV && preferredFocus}
+      // Apple TV cards: the artwork tilts with the system effect (FocusFrame), not the whole card as well.
+      tvParallaxProperties={isAppleTV && focusStyle === 'none' ? CARD_PARALLAX : undefined}
       onFocus={(e) => {
         setFocused(true)
         onFocus?.(e)
@@ -281,6 +417,7 @@ export function Focusable({
     >
       {typeof children === 'function' ? children({ focused: showFocus }) : children}
       {isTV && focusStyle === 'ring' && <FocusRing progress={progress} radius={ringRadius} />}
+      {showFocus && onPlayPause && <PlayPauseKey onPress={onPlayPause} />}
     </AnimatedPressable>
   )
 }

@@ -1,6 +1,14 @@
+import { Platform } from 'react-native'
 import { DEFAULT_CAPS, type DeviceCaps } from '@shared/deviceProfile'
 import { probeDecoders } from '@/components/player/VideoSurface'
+import { TvPlayer } from '../../modules/tv-player'
 import { isTV } from '@/lib/tv'
+
+/**
+ * AVPlayer. Sidecar subtitles are off because react-native-video 6.19 hangs on HLS with sidecar tracks; text
+ * subtitles are burned in by the server instead.
+ */
+const APPLE = { apple: true, sidecarSubtitles: false } as const
 
 let decoders: Promise<string[]> | undefined
 
@@ -14,7 +22,10 @@ export async function getDeviceCaps(): Promise<DeviceCaps> {
     ...DEFAULT_CAPS,
     videoCodecs: await decoders,
     isTV,
-    // Only matters for transcodes: TVs pass 5.1 to the receiver, phones get stereo.
-    maxAudioChannels: isTV ? 6 : 2,
+    // Only matters for transcodes: TVs pass 5.1 to the receiver (Apple TV Dolby Digital Plus 7.1), phones get stereo.
+    maxAudioChannels: isTV ? (Platform.OS === 'ios' ? 8 : 6) : 2,
+    ...(Platform.OS === 'ios' && APPLE),
+    // Apple TV knows whether the TV shows HDR right now; elsewhere it stays unknown.
+    hdr: TvPlayer?.isHdrEligible(),
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { choosePlayer, EXO_AUDIO, type PlayerKind } from '@shared/deviceProfile'
-import { JellyfinError, type BaseItem, type Session } from '@shared/jellyfin'
+import { AVPLAYER_AUDIO, basePlayer, choosePlayer, EXO_AUDIO, type DeviceCaps, type PlayerKind } from '@shared/deviceProfile'
+import { JellyfinError, type BaseItem, type MediaSourceInfo, type Session } from '@shared/jellyfin'
 import {
   applyTrackChoice,
   needsRenegotiation,
@@ -12,11 +12,14 @@ import {
   type PlaybackRequest,
   type PlaybackSettings,
   secondsToTicks,
+  sourceToPlay,
   type ResolvedPlayback,
 } from '@shared/playback'
+import { chooseAppleTvPlayer, PLAYER_NAME, type AppleTvPlayer, type PlayerChoice, type SelectedTracks } from '@shared/playerChoice'
 import { takeHandoff } from '@/lib/cast'
 import { getDeviceCaps } from '@/lib/deviceCaps'
 import type { PlayParams } from '@/lib/routes'
+import { isAppleTV } from '@/lib/tv'
 import { ignore } from './time'
 
 /** Remembered tracks are shared by all episodes of a series. */
@@ -29,9 +32,9 @@ export const errorText = (error: unknown) =>
   error instanceof PlaybackError || error instanceof JellyfinError ? error.message : 'Verbindung zu Jellyfin fehlgeschlagen'
 
 /**
- * Jellyfin only checks the selected audio track for direct play. Switching inside ExoPlayer to a track it cannot
- * decode (an external file, a rare codec) would play silently, so that switch goes to a new negotiation instead.
- * mpv plays every track of the file.
+ * Jellyfin only checks the selected audio track for direct play. Switching inside ExoPlayer or AVPlayer to a track it
+ * cannot decode (an external file, a rare codec) would play silently, so that switch goes to a new negotiation
+ * instead. mpv and AetherEngine play every track of the file.
  */
 function audioNeedsServer(current: ResolvedPlayback, streamIndex?: number) {
   if (current.playMethod === 'Transcode' || streamIndex === undefined || streamIndex === current.audioStreamIndex) return false
@@ -39,16 +42,48 @@ function audioNeedsServer(current: ResolvedPlayback, streamIndex?: number) {
   const codec = stream?.Codec?.toLowerCase()
   if (!stream) return false
   if (stream.IsExternal) return true
-  return current.player === 'exo' && !!codec && !EXO_AUDIO.includes(codec)
+  if (!codec) return false
+  if (current.player === 'exo') return !EXO_AUDIO.includes(codec)
+  if (current.player === 'avplayer') return !AVPLAYER_AUDIO.includes(codec)
+  return false
+}
+
+const withoutUndefined = <T extends object>(value: T) =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>
+
+/**
+ * The player for a version: on Apple TV Apple's player or AetherEngine (shared/playerChoice.ts), on other Apple
+ * devices AVPlayer, on Android ExoPlayer or mpv (shared/deviceProfile.ts choosePlayer), or the one set in Wiedergabe.
+ */
+function pickPlayer(source: MediaSourceInfo | undefined, tracks: SelectedTracks, caps: DeviceCaps, setting: PlaybackSettings['player']): PlayerChoice {
+  if (!source || (caps.apple && !isAppleTV)) return { player: basePlayer(caps), reason: '' }
+  const chosen = { audioStreamIndex: source.DefaultAudioStreamIndex, subtitleStreamIndex: source.DefaultSubtitleStreamIndex, ...withoutUndefined(tracks) }
+  if (isAppleTV) return chooseAppleTvPlayer(source, chosen, caps, setting)
+  return { player: setting !== 'auto' ? setting : choosePlayer(source, caps, chosen.audioStreamIndex), reason: '' }
+}
+
+/**
+ * AetherEngine plays only the file itself. When the server offers it only converted (too high a bitrate for the
+ * quality setting, a remote file), Apple's player takes the server's stream as before.
+ */
+async function startOnPlayer(session: Session, request: PlaybackRequest, choice: PlayerChoice) {
+  const resolved = await startPlayback(session, request)
+  if (request.player !== 'aether' || resolved.playMethod === 'DirectPlay') return { request, resolved, choice }
+  const apple: PlaybackRequest = { ...request, player: 'avplayer' }
+  return { request: apple, resolved: await startPlayback(session, apple), choice: { player: 'avplayer', reason: 'Server spielt die Datei nicht direkt' } as const }
 }
 
 /**
  * Negotiates the stream (PlaybackInfo) for the player that suits the file and renegotiates at the current position
- * when a track or the quality needs it. A failing direct play goes from ExoPlayer to mpv, and only when that fails
- * too to a server transcode, before the error is shown.
+ * when a track or the quality needs it. A failing direct play goes from ExoPlayer to mpv, from AetherEngine to Apple's
+ * player (with a notice), and only when that fails too to a server transcode, before the error is shown.
  */
 export function usePlaybackSession(session: Session, item: BaseItem | undefined, params: PlayParams, settings: PlaybackSettings) {
   const [playback, setPlayback] = useState<ResolvedPlayback>()
+  const [player, setPlayer] = useState<PlayerChoice>()
+  const [caps, setCaps] = useState<DeviceCaps>()
+  const currentPlayer = useRef<PlayerChoice>({ player: 'exo', reason: '' })
+  const notice = useRef<string | undefined>(undefined)
   const [error, setError] = useState<string>()
   const current = useRef<ResolvedPlayback | undefined>(undefined)
   const lastRequest = useRef<PlaybackRequest | undefined>(undefined)
@@ -69,28 +104,33 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     if (!item) return
     let cancelled = false
     ;(async () => {
-      const source = item.MediaSources?.find((m) => m.Id === params.mediaSourceId) ?? item.MediaSources?.[0]
+      const caps = await getDeviceCaps()
+      // Coming back from the Chromecast continues where it was.
+      const handed = params.start === 'beginning' ? undefined : takeHandoff(item.Id)
+      const resumeTicks = startTicksFor(item, params.start ?? 'resume', settings.resumeRewindSeconds)
+      const startTicks = handed !== undefined ? secondsToTicks(handed) : resumeTicks
+      const source = await sourceToPlay(session, item, params.mediaSourceId, { startTicks, maxBitrate: settings.maxBitrate, caps })
       const remembered = source ? applyTrackChoice(source, recallTracks(trackKey(item))) : {}
       const audioStreamIndex = params.audio ?? remembered.audioStreamIndex
-      const caps = await getDeviceCaps()
-      const player: PlayerKind =
-        settings.player !== 'auto' ? settings.player : source ? choosePlayer(source, caps, audioStreamIndex ?? source.DefaultAudioStreamIndex) : 'exo'
-      const handed = params.start === 'beginning' ? undefined : takeHandoff(item.Id)
+      const subtitleStreamIndex = params.sub ?? remembered.subtitleStreamIndex
+      const choice = pickPlayer(source, { audioStreamIndex, subtitleStreamIndex }, caps, settings.player)
       const request: PlaybackRequest = {
         itemId: item.Id,
         mediaSourceId: source?.Id,
-        // Coming back from the Chromecast continues where it was.
-        startTicks: handed !== undefined ? secondsToTicks(handed) : startTicksFor(item, params.start ?? 'resume', settings.resumeRewindSeconds),
+        startTicks,
         audioStreamIndex,
-        subtitleStreamIndex: params.sub ?? remembered.subtitleStreamIndex,
+        subtitleStreamIndex,
         maxBitrate: settings.maxBitrate,
         caps,
-        player,
+        player: choice.player,
       }
-      const resolved = await startPlayback(session, request)
+      const started = await startOnPlayer(session, request, choice)
       if (cancelled) return
-      lastRequest.current = request
-      setPlayback(resolved)
+      lastRequest.current = started.request
+      currentPlayer.current = started.choice
+      setCaps(caps)
+      setPlayer(started.choice)
+      setPlayback(started.resolved)
     })().catch((e) => !cancelled && setError(errorText(e)))
     return () => {
       cancelled = true
@@ -105,7 +145,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
   )
 
   const renegotiate = useCallback(
-    async (change: Partial<PlaybackRequest>, positionTicks: number) => {
+    async (change: Partial<PlaybackRequest>, positionTicks: number, choice?: PlayerChoice) => {
       const old = current.current
       const base = lastRequest.current
       if (!old || !base) return
@@ -119,12 +159,14 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
         startTicks: positionTicks,
       }
       try {
-        const resolved = await startPlayback(session, request)
+        const started = await startOnPlayer(session, request, choice ?? { ...currentPlayer.current, player: request.player ?? currentPlayer.current.player })
         if (run !== generation.current) return
         if (old.playMethod === 'Transcode') stopTranscode(session, old.playSessionId).catch(ignore)
-        lastRequest.current = request
-        current.current = resolved
-        setPlayback(resolved)
+        lastRequest.current = started.request
+        current.current = started.resolved
+        currentPlayer.current = started.choice
+        setPlayer(started.choice)
+        setPlayback(started.resolved)
       } catch (e) {
         if (run === generation.current) setError(errorText(e))
       }
@@ -153,17 +195,35 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     [renegotiate],
   )
 
-  /** Called on a player error. Returns true when the next step (mpv, then a transcode) was started. */
+  /**
+   * Called on a player error. Returns true when the next step was started: AetherEngine goes to Apple's player,
+   * ExoPlayer to mpv, and Apple's player or mpv to a server transcode.
+   */
   const fallback = useCallback(
     (positionTicks: number) => {
       const failed = current.current
       if (failed?.playMethod !== 'DirectPlay') return false
       tried.current.add(failed.player)
-      const next = tried.current.has('mpv') ? 'transcode' : 'mpv'
+      if (failed.player === 'aether') {
+        notice.current = `${PLAYER_NAME.aether} konnte nicht abspielen, weiter mit dem ${PLAYER_NAME.avplayer}`
+        void renegotiate({ player: 'avplayer' }, positionTicks, { player: 'avplayer', reason: `Fehler in ${PLAYER_NAME.aether}` })
+        return true
+      }
+      const next = failed.player === 'exo' && !tried.current.has('mpv') ? 'mpv' : 'transcode'
       if (tried.current.has(next)) return false
       tried.current.add(next)
-      void renegotiate(next === 'mpv' ? { player: 'mpv' } : { player: 'exo', enableDirectPlay: false }, positionTicks)
+      const base: PlayerKind = failed.player === 'avplayer' ? 'avplayer' : 'exo'
+      void renegotiate(next === 'mpv' ? { player: 'mpv' } : { player: base, enableDirectPlay: false }, positionTicks)
       return true
+    },
+    [renegotiate],
+  )
+
+  /** "Player" in the player (Apple TV): plays on with the other player at the position, for this title only. */
+  const switchPlayer = useCallback(
+    (to: AppleTvPlayer, positionTicks: number) => {
+      if (to === current.current?.player) return
+      void renegotiate({ player: to }, positionTicks, { player: to, reason: 'Im Player gewählt' })
     },
     [renegotiate],
   )
@@ -175,5 +235,12 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
     setAttempt((n) => n + 1)
   }, [])
 
-  return { playback, error, setError, changeTracks, changeQuality, fallback, retry, maxBitrate }
+  /** A message for the viewer about the last change (the fallback), handed out once. */
+  const takeNotice = useCallback(() => {
+    const text = notice.current
+    notice.current = undefined
+    return text
+  }, [])
+
+  return { playback, player, caps, takeNotice, error, setError, changeTracks, changeQuality, fallback, switchPlayer, retry, maxBitrate }
 }

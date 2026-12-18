@@ -82,7 +82,7 @@ function MissingSeason({
         <Focusable accessibilityLabel={`${name} anfragen`} onPress={open} focusStyle="none">
           {({ focused }) => (
             <>
-              <FocusFrame focused={focused} className="aspect-[2/3] border border-white/5">
+              <FocusFrame artwork focused={focused} className="aspect-[2/3] border border-white/5">
                 <View className="size-full opacity-40">
                   <Poster src={posterUrl(session, series, 300)} title={name} />
                 </View>
@@ -120,7 +120,7 @@ function Seasons({ series }: { series: BaseItem }) {
     <Row
       title={plural(entries.length, 'Staffel', 'Staffeln')}
       data={entries}
-      itemWidth={isTV ? 124 : 112}
+      itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
       renderItem={({ season, missing }) =>
         missing ? <MissingSeason series={series} tvdbId={tvdbId!} season={missing} /> : <JellyfinSeason series={series} season={season!} />
@@ -135,7 +135,7 @@ function JellyfinSeason({ series, season }: { series: BaseItem; season: BaseItem
     <Focusable accessibilityLabel={season.Name} onPress={() => router.push(seasonHref(season.Id, series.Id))} focusStyle="none">
       {({ focused }) => (
         <>
-          <FocusFrame focused={focused} className="aspect-[2/3] border border-white/5">
+          <FocusFrame artwork focused={focused} className="aspect-[2/3] border border-white/5">
             <Poster src={posterUrl(session, season, 300) ?? posterUrl(session, series, 300)} title={season.Name} />
           </FocusFrame>
           <Text className="text-sm font-medium" style={{ marginTop: CARD_TEXT }} numberOfLines={1}>
@@ -162,7 +162,7 @@ function Cast({ item }: { item: BaseItem }) {
     <Row
       title="Besetzung"
       data={actors}
-      itemWidth={80}
+      itemWidth={isTV ? TV.person : 80}
       keyExtractor={(person) => person.Id + person.Role}
       renderItem={(person) => <PersonCard id={person.Id} name={person.Name} role={person.Role} image={personImageUrl(session, person)} />}
     />
@@ -177,7 +177,7 @@ function Similar({ item }: { item: BaseItem }) {
     <Row
       title="Ähnliche Titel"
       data={data}
-      itemWidth={112}
+      itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(similar) => similar.Id}
       renderItem={(similar) => <PosterCard item={fromJellyfin(session, similar)} />}
     />

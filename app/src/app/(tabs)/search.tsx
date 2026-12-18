@@ -17,6 +17,7 @@ import { WrapGrid } from '@/components/media/WrapGrid'
 import { PosterCard, PosterGridSkeleton } from '@/components/PosterCard'
 import { Screen } from '@/components/Screen'
 import { ArrForm, ARR_HINT } from '@/components/settings/ArrForm'
+import { useSystemSearchText } from '@/components/tv/AppleTvTabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -25,7 +26,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { SheetInput } from '@/components/ui/sheet-input'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { isTV, tvPageScrollProps } from '@/lib/tv'
+import { isTV, TV, tvPageScrollProps } from '@/lib/tv'
 import { listen, voiceAvailable } from '@/lib/voice'
 
 function useDebounced(value: string, delay = 400) {
@@ -138,7 +139,7 @@ function MoreResults({ term }: { term: string }) {
           title="Folgen"
           className="mt-8"
           data={episodes.data.Items}
-          itemWidth={220}
+          itemWidth={isTV ? TV.wide : 220}
           keyExtractor={(item) => item.Id}
           renderItem={(item) => <MediaCard item={item} />}
         />
@@ -148,7 +149,7 @@ function MoreResults({ term }: { term: string }) {
           title="Personen"
           className="mt-8"
           data={people.data}
-          itemWidth={80}
+          itemWidth={isTV ? TV.person : 80}
           keyExtractor={(person) => person.Id}
           renderItem={(person) => <PersonCard id={person.Id} name={person.Name} image={posterUrl(session, person, 200)} />}
         />
@@ -181,7 +182,7 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
       <Row
         title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}
         data={results.slice(0, 24)}
-        itemWidth={124}
+        itemWidth={TV.poster}
         keyExtractor={(item) => item.id}
         renderItem={card}
       />
@@ -203,7 +204,10 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
 
 export default function Search() {
   const session = useSession()
-  const [input, setInput] = useState('')
+  const [ownInput, setInput] = useState('')
+  // Apple TV: the system search field and keyboard of the sidebar's search tab replace the own field.
+  const systemText = useSystemSearchText()
+  const input = systemText ?? ownInput
   const term = useDebounced(input.trim())
   const [arr, setArr] = useState(getArrSettings)
   const [sheetKind, setSheetKind] = useState<ArrKind>('radarr')
@@ -239,33 +243,35 @@ export default function Search() {
         contentContainerStyle={isTV ? { paddingBottom: 320 } : undefined}
         {...tvPageScrollProps}
       >
-        <View className="flex-row items-center gap-3">
-          <View className="flex-1 justify-center">
-            <Input
-              value={input}
-              onChangeText={setInput}
-              placeholder="Filme und Serien suchen"
-              returnKeyType="search"
-              autoCorrect={false}
-              className="pl-11 pr-12"
-            />
-            <View pointerEvents="none" className="absolute left-3.5">
-              <Icon as={SearchIcon} color="mutedForeground" />
-            </View>
-            {!!input && (
-              // clearButtonMode is iOS only, so the clear button is drawn here.
-              <Button
-                variant="ghost"
-                size="icon"
-                icon={X}
-                accessibilityLabel="Suche löschen"
-                onPress={() => setInput('')}
-                className="absolute right-0.5"
+        {systemText === undefined && (
+          <View className="flex-row items-center gap-3">
+            <View className="flex-1 justify-center">
+              <Input
+                value={input}
+                onChangeText={setInput}
+                placeholder="Filme und Serien suchen"
+                returnKeyType="search"
+                autoCorrect={false}
+                className="pl-11 pr-12"
               />
-            )}
+              <View pointerEvents="none" className="absolute left-3.5">
+                <Icon as={SearchIcon} color="mutedForeground" />
+              </View>
+              {!!input && (
+                // clearButtonMode is iOS only, so the clear button is drawn here.
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  icon={X}
+                  accessibilityLabel="Suche löschen"
+                  onPress={() => setInput('')}
+                  className="absolute right-0.5"
+                />
+              )}
+            </View>
+            {isTV && voiceAvailable && <VoiceButton onResult={setInput} />}
           </View>
-          {isTV && voiceAvailable && <VoiceButton onResult={setInput} />}
-        </View>
+        )}
 
         {!searching && (
           <View className="mt-8">
@@ -297,7 +303,7 @@ export default function Search() {
           <Row
             title="In deiner Bibliothek"
             data={items}
-            itemWidth={124}
+            itemWidth={TV.poster}
             keyExtractor={(item) => item.Id}
             renderItem={(item) => <PosterCard item={fromJellyfin(session, item)} />}
           />

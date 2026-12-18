@@ -25,6 +25,7 @@ Canvas: a 1080p TV renders 960 × 540 dp. All numbers are dp.
 | Row gap | 32 plus the row title | room for the focus growth |
 | Poster | 2:3, 124 wide in rows, grid fills 5 columns | Google 5-up card |
 | Landscape card | 16:9, 228 wide | Continue watching, episodes |
+| Person | round, 80 wide in rows | cast, people in search |
 | Radii | posters 10, landscape 12, panels 16, buttons and chips fully round | |
 | Type | hero 34 bold, page title 28, row title 19 semibold, body 15, meta 13, min 12 | Compose TV type scale |
 
@@ -36,6 +37,10 @@ Canvas: a 1080p TV renders 960 × 540 dp. All numbers are dp.
   scale to 1.05.
 * **Sidebar items**: icon plus label pill, focused pill in cream, the active page marked amber.
 * **Free space**: every row and grid keeps 16 dp around cards for scale and ring, so nothing gets clipped.
+* **Apple TV** follows the system instead: the tvOS sidebar on the left (search with the system keyboard), and cards
+  whose artwork floats natively while focused (`FocusFrame artwork`: lift, tilt with the touch surface, Liquid Glass
+  highlight, overlays float along; modules/tv-artwork). A card's title that does not fit scrolls while the card is
+  focused (`CardTitle`, UILabel marquee). Collages keep scale and ring.
 
 ## Scrolling
 

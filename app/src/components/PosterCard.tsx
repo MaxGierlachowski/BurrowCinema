@@ -3,12 +3,14 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router, type Href } from 'expo-router'
 import { Star } from 'lucide-react-native'
-import { memo, useState, type ReactElement, type ReactNode } from 'react'
+import { memo, useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { FlatList, useWindowDimensions, View, type RefreshControlProps, type ScrollViewProps, type ViewStyle } from 'react-native'
 import { itemLink, type FolderItem } from '@shared/folders'
+import { useSession } from '@shared/hooks/useAuth'
 import { colors } from '@shared/theme'
 import { haptic } from '@/lib/haptics'
-import { Focusable, FocusFrame, isTV, TV, tvListProps, tvPageScrollProps } from '@/lib/tv'
+import { quickPlay } from '@/lib/quickPlay'
+import { CardTitle, Focusable, FocusFrame, isTV, TV, tvScale, tvListProps, tvPageScrollProps, useArtworkSlot } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { BurrowMark } from './BurrowMark'
 import { Skeleton } from './ui/skeleton'
@@ -16,7 +18,12 @@ import { Text } from './ui/text'
 
 export function Poster({ src, title, className }: { src?: string; title: string; className?: string }) {
   const [failed, setFailed] = useState(false)
-  if (!src || failed) {
+  // Apple TV: the FocusFrame draws the image natively, with the system focus effect.
+  const slot = useArtworkSlot()
+  const claim = slot?.claim
+  useLayoutEffect(() => claim?.(src), [claim, src])
+  if (slot && src && !slot.failed) return null
+  if (!src || failed || slot?.failed) {
     // No artwork (e.g. a title Jellyfin did not identify): a designed card instead of an empty grey box.
     return (
       <View className={cn('size-full items-center justify-center gap-2 bg-muted p-3', className)}>
@@ -57,10 +64,20 @@ type CardProps = {
 }
 
 export const PosterCard = memo(function PosterCard({ item, badge, action, preferredFocus, onPress, onFocus }: CardProps) {
+  const session = useSession()
   return (
     <View>
       <Focusable
-        accessibilityLabel={item.title}
+        accessibilityLabel={[item.title, item.year].filter(Boolean).join(', ')}
+        // Radarr and Sonarr results are not in the library yet, so there is nothing to play.
+        onPlayPause={
+          item.source === 'jellyfin'
+            ? () => {
+                onPress?.()
+                void quickPlay(session, item.id, item.type === 'series' ? 'Series' : 'Movie')
+              }
+            : undefined
+        }
         preferredFocus={preferredFocus}
         focusStyle="none"
         onFocus={onFocus}
@@ -72,17 +89,11 @@ export const PosterCard = memo(function PosterCard({ item, badge, action, prefer
       >
         {({ focused }) => (
           <>
-            <FocusFrame focused={focused} className="aspect-[2/3] border border-border">
+            <FocusFrame artwork focused={focused} className="aspect-[2/3] border border-border">
               <Poster src={item.poster} title={item.title} />
               {badge && <View className="absolute bottom-1.5 left-1.5">{badge}</View>}
             </FocusFrame>
-            <Text
-              className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
-              style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }}
-              numberOfLines={1}
-            >
-              {item.title}
-            </Text>
+            <CardTitle title={item.title} focused={focused} />
             <View className="flex-row justify-between">
               <Text className="text-xs text-muted-foreground">{item.year ?? ' '}</Text>
               {!!item.rating && (
@@ -103,7 +114,7 @@ export const PosterCard = memo(function PosterCard({ item, badge, action, prefer
 /** Same breakpoints as the web grid: 3 columns on phones, more on tablets. TVs (960 dp wide at 1080p) get smaller posters. */
 export function useGridColumns() {
   const { width } = useWindowDimensions()
-  if (isTV) return Math.max(6, Math.round(width / 160))
+  if (isTV) return Math.max(6, Math.round(width / (160 * tvScale)))
   return width < 600 ? 3 : width < 900 ? 4 : width < 1200 ? 5 : 6
 }
 

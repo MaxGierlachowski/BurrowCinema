@@ -1,0 +1,30 @@
+# BurrowCinema: rules and lessons for agents
+
+Public repository. App specifics (Expo): `app/AGENTS.md`. Product docs: `README.md`, `app/README.md`, `docs/`.
+Before work on players, Apple TV, the mock or UI tests: read `docs/agent-lessons.md`.
+
+## Never commit private data (REQUIRED)
+- Never put into commits, PRs, issues or comments: Apple team IDs, own bundle/App IDs, App Group names of own teams, device names or UDIDs, certificate or provisioning profile names, server URLs, IPs, hostnames, API keys, tokens, passwords, email addresses, user names of real accounts.
+- No screenshots, logs or file names from real servers or real films; PR screenshots only from the mock (`.github/scripts/mock-jellyfin.cjs`).
+- Own signing, device scripts and real-server notes stay outside the repo (or in git-ignored files).
+- Before every push: scan the diff for the above; remove and rewrite before it leaves the machine.
+
+## Map
+| Path | What |
+|---|---|
+| `shared/` | logic for web and app (Jellyfin, playback, device profiles, player choice); no DOM/RN APIs |
+| `app/` | Expo app: Android phone + Android TV (one APK), iPhone (`EXPO_TV=0`), Apple TV (default Apple build) |
+| `app/modules/` | local native modules: `tv-player` (Apple TV player, AetherEngine), `apple-tv-tabs`, `tv-artwork`, `top-shelf`, `mpv-player` (Android) |
+| `app/plugins/` | config plugins: `withAppleTv.js` (Top Shelf, App Group, tvOS floor, `EXPO_TV=1` for the bundle), `withPlayerEngine.js` (embeds AetherEngine's FFmpeg) |
+| `src/`, `server/` | web client; Node server (draws, MCP) |
+| `.github/scripts/` | mock Jellyfin, test media, Android smoke (`smoke.sh`, `drive*.py`), Apple TV smoke (`smoke_tvos.sh`, UI tests in `.github/tvos-uitests`) |
+
+## Verify before done
+| Check | Command |
+|---|---|
+| types | `cd app && npx tsc --noEmit`; web `npx tsc -b` |
+| lint | `cd app && npx expo lint` (14 pre-existing errors are the baseline); web `npm run lint` |
+| bundles | `npm run build` (web); `cd app && npx expo export --platform android` |
+| Android | CI `android-smoke.yml` (phone + TV emulator) |
+| Apple TV | local only: `smoke_tvos.sh` (~30 min, simulator; no GitHub job, hosted Xcode 27 runners too scarce) |
+| iPhone | `EXPO_TV=0 npx expo prebuild --platform ios` + `pod install` + `.github/scripts/ios-build.sh check` (branch of #1) |

@@ -20,6 +20,8 @@ movies[0].Genres = movies[1].Genres = ['Drama', 'Science Fiction']
 movies[0].ProviderIds = { Tmdb: '438631' }
 movies[0].Trickplay = { 'ms-m0': { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 6, Interval: 10000 } } }
 movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }]
+// Tenet: a Blu-ray remux (mediaSource below), the oldest film, so it is last in every row and moves no other card.
+movies.push({ ...movies[5], Id: 'm6', Name: 'Tenet', ProductionYear: 2020, CommunityRating: 7.3, DateCreated: '2026-10-31T12:00:00Z' })
 
 const series = { Id: 's0', Name: 'Severance', Type: 'Series', ImageTags: { Primary: 'p', Logo: 'l' }, ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
 const season = { Id: 's0-1', Name: 'Staffel 1', Type: 'Season', IndexNumber: 1, SeriesId: 's0', SeriesName: 'Severance', ChildCount: 3 }
@@ -209,6 +211,8 @@ let connectPolls = 0
 const report = {
   playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
+  // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
+  hlsVariants: { copy: 0, fallback: 0 }, hlsCopyJobs: 0,
 }
 
 function userData(item) {
@@ -222,30 +226,96 @@ function userData(item) {
   return data
 }
 
-function mediaSource(item, directPlay = true) {
+// Like Jellyfin for AVPlayer with an HDR film (DynamicHlsHelper): the master playlist lists the copied picture first
+// and a re-encoded H.264 fallback after it, with the same bandwidth. The copy's first init segment takes 8 s, as when
+// the server starts the stream cold from network storage; AVPlayer gives a variant about 6 s, then takes the next one.
+// Jellyfin keys a job by file, User-Agent, device and play session (StreamingHelpers.GetOutputFilePath): a request
+// with another User-Agent starts a new job, cold again, and stops the running one.
+// (The VIDEO-RANGE labels are left out: the simulator shows no HDR.)
+const APPLE_STREAM = '/Videos/m2/apple/master.m3u8'
+const COLD_START_MS = 8000
+let copyJob = null
+
+function appleStream(req, res, p, q) {
+  const file = p.split('/').pop()
+  const variant = q.variant === 'fallback' ? 'fallback' : 'copy'
+  trackStream(req, res, 'hls')
+  if (file === 'master.m3u8') {
+    const inf = '#EXT-X-STREAM-INF:BANDWIDTH=900000,AVERAGE-BANDWIDTH=900000,CODECS="avc1.42c01e,mp4a.40.2",RESOLUTION=640x360,FRAME-RATE=25'
+    const body = ['#EXTM3U', inf, 'main.m3u8?variant=copy', inf, 'main.m3u8?variant=fallback&AllowVideoStreamCopy=false', ''].join('\n')
+    res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' })
+    return res.end(body)
+  }
+  if (file === 'main.m3u8') {
+    const playlist = fs.readFileSync(path.join(MEDIA, 'hls-fmp4', 'index.m3u8'), 'utf8')
+      .replace('URI="init.mp4"', `URI="init.mp4?variant=${variant}"`)
+      .replace(/^(seg\d+\.m4s)$/gm, `$1?variant=${variant}`)
+    res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' })
+    return res.end(playlist)
+  }
+  if (file === 'init.mp4') {
+    const send = () => sendFile(req, res, path.join(MEDIA, 'hls-fmp4', 'init.mp4'), 'video/mp4')
+    const userAgent = req.headers['user-agent'] ?? ''
+    if (variant === 'copy' && copyJob !== userAgent) {
+      copyJob = userAgent
+      report.hlsCopyJobs++
+      return setTimeout(send, COLD_START_MS)
+    }
+    return send()
+  }
+  if (/^seg\d+\.m4s$/.test(file)) {
+    report.hlsVariants[variant]++
+    return sendFile(req, res, path.join(MEDIA, 'hls-fmp4', file), 'video/iso.segment')
+  }
+  return notFound(res)
+}
+
+// Tenet is a Blu-ray remux (make-media.sh test.mkv): DTS 5.1 and PGS, which Apple's player only gets converted by the
+// server. The Apple TV app's second player (AetherEngine, profile "BurrowCinema AetherEngine") plays the file directly.
+const REMUX = 'm6'
+
+function mediaSource(item, directPlay = true, profile = '') {
   const id = item.Id
   const noAudio = id === 'm3'
   // Whiplash: an old XviD AVI that ExoPlayer cannot read, so the app plays it with mpv.
   const avi = id === 'm5'
+  const remux = id === REMUX
+  const engine = /AetherEngine/.test(profile)
   const streams = [
     avi
       ? { Index: 0, Type: 'Video', Codec: 'mpeg4', Width: 640, Height: 360, DisplayTitle: '360p MPEG4', RealFrameRate: 25 }
       : { Index: 0, Type: 'Video', Codec: 'h264', Width: 640, Height: 360, DisplayTitle: '360p H264', RealFrameRate: 25, Profile: 'Constrained Baseline' },
   ]
   const audioCodec = avi ? 'mp3' : 'aac'
-  if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: audioCodec, Language: 'ger', DisplayTitle: `Deutsch ${audioCodec.toUpperCase()} Stereo`, Channels: 2, IsDefault: true })
-  streams.push({
-    // Like an SRT track inside an MKV: Jellyfin calls it subrip and delivers it under that extension.
-    Index: 2, Type: 'Subtitle', Codec: 'subrip', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: false, IsTextSubtitleStream: true,
-    SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.subrip`,
-  })
-  const canDirect = directPlay && id !== 'm2'
+  if (remux) streams.push({ Index: 1, Type: 'Audio', Codec: 'dts', Profile: 'DTS', Language: 'ger', DisplayTitle: 'Deutsch DTS 5.1', Channels: 6, ChannelLayout: '5.1', IsDefault: true })
+  else if (!noAudio) streams.push({ Index: 1, Type: 'Audio', Codec: audioCodec, Language: 'ger', DisplayTitle: `Deutsch ${audioCodec.toUpperCase()} Stereo`, Channels: 2, IsDefault: true })
+  const canDirect = directPlay && id !== 'm2' && (!remux || engine)
+  if (remux) {
+    // Image subtitles stay in the file for direct play; for a server stream Jellyfin burns them in.
+    streams.push({
+      Index: 2, Type: 'Subtitle', Codec: 'PGSSUB', Language: 'ger', DisplayTitle: 'Deutsch (PGS)', IsExternal: false, IsTextSubtitleStream: false,
+      SupportsExternalStream: false, IsDefault: true, DeliveryMethod: canDirect ? 'Embed' : 'Encode',
+    })
+  } else {
+    streams.push({
+      // Like an SRT track inside an MKV: Jellyfin calls it subrip and delivers it under that extension.
+      Index: 2, Type: 'Subtitle', Codec: 'subrip', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: false, IsTextSubtitleStream: true,
+      SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: `/Videos/${id}/ms-${id}/Subtitles/2/0/Stream.subrip`,
+    })
+  }
+  const apple = !canDirect && /AVPlayer/.test(profile) && !remux
+  const reasons = remux ? 'ContainerNotSupported,AudioCodecNotSupported,SubtitleCodecNotSupported' : 'VideoCodecNotSupported'
+  const container = avi ? 'avi' : remux ? 'mkv' : 'mp4'
   return {
-    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.${avi ? 'avi' : 'mp4'}`, Protocol: 'File', IsRemote: false, Container: avi ? 'avi' : 'mp4', RunTimeTicks: RUNTIME,
+    Id: `ms-${id}`, Name: item.Name, Path: `/media/${id}.${container}`, Protocol: 'File', IsRemote: false, Container: container, RunTimeTicks: RUNTIME,
     Size: 5_000_000, Bitrate: 700_000, ETag: `etag-${id}`, SupportsDirectPlay: canDirect, SupportsDirectStream: canDirect, SupportsTranscoding: true,
-    TranscodingUrl: canDirect ? undefined : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=VideoCodecNotSupported`,
-    TranscodingSubProtocol: canDirect ? undefined : 'hls', TranscodingContainer: canDirect ? undefined : 'ts',
-    MediaStreams: streams, DefaultAudioStreamIndex: noAudio ? undefined : 1, DefaultSubtitleStreamIndex: -1, HasSegments: !!segments[id],
+    TranscodingUrl: canDirect
+      ? undefined
+      : apple
+        ? `${APPLE_STREAM}?MediaSourceId=ms-${id}&VideoCodec=hevc,h264&AudioCodec=aac&SegmentContainer=mp4&TranscodeReasons=ContainerNotSupported`
+        : `/Videos/${id}/master.m3u8?MediaSourceId=ms-${id}&VideoCodec=h264&AudioCodec=aac&TranscodeReasons=${reasons}`,
+    TranscodingSubProtocol: canDirect ? undefined : 'hls', TranscodingContainer: canDirect ? undefined : apple ? 'mp4' : 'ts',
+    MediaStreams: streams, DefaultAudioStreamIndex: noAudio ? undefined : 1, DefaultSubtitleStreamIndex: remux ? 2 : -1, HasSegments: !!segments[id],
   }
 }
 
@@ -328,7 +398,9 @@ function sendFile(req, res, file, type) {
 }
 
 function trackStream(req, res, kind) {
-  const entry = { path: req.url.split('?')[0], kind, range: req.headers.range ?? null, status: 0 }
+  // How the request was signed in: the Authorization header, or the token in the URL (ApiKey).
+  const signedIn = { header: !!req.headers.authorization, urlToken: /[?&](api_?key)=/i.test(req.url) }
+  const entry = { path: req.url.split('?')[0], kind, range: req.headers.range ?? null, status: 0, ...signedIn }
   report.streamRequests.push(entry)
   res.on('finish', () => (entry.status = res.statusCode))
 }
@@ -392,7 +464,11 @@ function handle(req, res, body) {
     const next = episodes.find((e) => !played.has(e.Id))
     return json(res, { Items: next ? [withData(next)] : [], TotalRecordCount: next ? 1 : 0 })
   }
-  if (p === '/Items/Latest') return json(res, (q.parentid === 'v-shows' ? [series] : [...movies].reverse()).map(withData))
+  if (p === '/Items/Latest') {
+    // Newest first, like Jellyfin.
+    const latest = q.parentid === 'v-shows' ? [series] : [...movies].sort((a, b) => b.DateCreated.localeCompare(a.DateCreated))
+    return json(res, latest.map(withData))
+  }
   if (p === '/Items') return json(res, listItems(q))
   if (p === '/Persons') {
     const people = [{ ...PERSON, Type: 'Person' }].filter((person) => !q.searchterm || person.Name.toLowerCase().includes(q.searchterm.toLowerCase()))
@@ -435,7 +511,8 @@ function handle(req, res, body) {
       AudioStreamIndex: info.AudioStreamIndex, SubtitleStreamIndex: info.SubtitleStreamIndex, MaxStreamingBitrate: info.MaxStreamingBitrate,
       HasDeviceProfile: !!info.DeviceProfile, Profile: info.DeviceProfile?.Name,
     })
-    return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false)] })
+    const profile = info.DeviceProfile?.Name ?? ''
+    return json(res, { PlaySessionId: `ps-${++sessionCounter}`, MediaSources: [mediaSource(item, info.EnableDirectPlay !== false, profile)] })
   }
   if ((match = /^\/MediaSegments\/([^/]+)$/.exec(p))) {
     const items = (segments[match[1]] ?? []).map(([Type, start, end], i) => ({ Id: `${match[1]}-seg${i}`, ItemId: match[1], Type, StartTicks: start * TICKS, EndTicks: end * TICKS }))
@@ -462,9 +539,11 @@ function handle(req, res, body) {
       res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': 1024 })
       return res.end(crypto.randomBytes(1024))
     }
+    if (match[1] === REMUX) return sendFile(req, res, path.join(MEDIA, 'test.mkv'), 'video/x-matroska')
     if (match[1] === 'm5') return sendFile(req, res, path.join(MEDIA, 'test.avi'), 'video/x-msvideo')
     return sendFile(req, res, path.join(MEDIA, match[1] === 'm3' ? 'test-noaudio.mp4' : 'test.mp4'), 'video/mp4')
   }
+  if (p.startsWith(path.dirname(APPLE_STREAM) + '/')) return appleStream(req, res, p, q)
   if ((match = /^\/Videos\/[^/]+\/(?:master|main|index)\.m3u8$/.exec(p))) {
     trackStream(req, res, 'hls')
     return sendFile(req, res, path.join(MEDIA, 'hls', 'index.m3u8'), 'application/vnd.apple.mpegurl')

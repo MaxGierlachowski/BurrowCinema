@@ -1,4 +1,4 @@
-import { buildCastProfile, buildDeviceProfile, type DeviceCaps, type PlayerKind } from './deviceProfile'
+import { basePlayer, buildCastProfile, buildDeviceProfile, type DeviceCaps, type PlayerKind } from './deviceProfile'
 import {
   authHeader,
   deviceId,
@@ -29,7 +29,7 @@ export type PlaybackRequest = {
   subtitleStreamIndex?: number
   maxBitrate: number
   caps: DeviceCaps
-  /** The player the stream is negotiated for (device only); default ExoPlayer. */
+  /** The player the stream is negotiated for (device only); default the device's own (deviceProfile.ts basePlayer). */
   player?: PlayerKind
   enableDirectPlay?: boolean
   /** 'cast': the stream is for a Chromecast, negotiated with its profile instead of this device's. */
@@ -53,7 +53,7 @@ export type ResolvedPlayback = {
   url: string
   headers: Record<string, string>
   playMethod: PlayMethod
-  /** Transcodes always play in ExoPlayer. */
+  /** Transcodes always play in the device's own player (ExoPlayer, AVPlayer). */
   player: PlayerKind
   playSessionId: string
   mediaSource: MediaSourceInfo
@@ -100,9 +100,12 @@ export function getPlaybackInfo(s: Session, req: PlaybackRequest) {
   return request<PlaybackInfoResponse>(s, path, { method: 'POST', body: JSON.stringify(body) })
 }
 
-/** Sidecar files and HLS segments do not reliably get the player's headers, so the token also goes into the URL. */
-function withApiKey(s: Session, url: string) {
-  if (/[?&](ApiKey|api_key)=/i.test(url)) return url
+/**
+ * Sidecar files and HLS segments do not reliably get the player's headers, so the token also goes into the URL.
+ * AetherEngine sends the Authorization header with every request to the server, so its URLs carry no token.
+ */
+function withApiKey(s: Session, url: string, player?: PlayerKind) {
+  if (player === 'aether' || /[?&](ApiKey|api_key)=/i.test(url)) return url
   return `${url}${url.includes('?') ? '&' : '?'}ApiKey=${encodeURIComponent(s.token)}`
 }
 
@@ -115,7 +118,7 @@ const SUBTITLE_TYPES: Record<string, SubtitleTrack['mimeType']> = {
   ttml: 'application/ttml+xml',
 }
 
-function externalSubtitle(s: Session, stream: MediaStream): SubtitleTrack | undefined {
+function externalSubtitle(s: Session, stream: MediaStream, player?: PlayerKind): SubtitleTrack | undefined {
   // Subtitles hosted elsewhere are skipped: the player sends the Jellyfin auth header with every request of the source.
   if (stream.DeliveryMethod !== 'External' || !stream.DeliveryUrl || stream.IsExternalUrl) return undefined
   const extension = stream.DeliveryUrl.split('?')[0].split('.').pop()?.toLowerCase() ?? ''
@@ -125,7 +128,7 @@ function externalSubtitle(s: Session, stream: MediaStream): SubtitleTrack | unde
     title: `jf-${stream.Index}`,
     label: streamLabel(stream),
     language: stream.Language,
-    uri: withApiKey(s, s.server + stream.DeliveryUrl),
+    uri: withApiKey(s, s.server + stream.DeliveryUrl, player),
     mimeType,
   }
 }
@@ -154,12 +157,12 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
       tag: source.ETag,
       playSessionId: info.PlaySessionId,
       deviceId: deviceId(),
-      ApiKey: s.token,
+      ApiKey: req.player === 'aether' ? undefined : s.token,
     })
     url = `${s.server}/Videos/${req.itemId}/stream?${params}`
     playMethod = 'DirectPlay'
   } else if (source.TranscodingUrl) {
-    url = withApiKey(s, s.server + source.TranscodingUrl)
+    url = withApiKey(s, s.server + source.TranscodingUrl, req.player)
     playMethod = 'Transcode'
     reasons = transcodeReasons(source.TranscodingUrl)
   } else {
@@ -173,17 +176,72 @@ export function resolvePlayback(s: Session, info: PlaybackInfoResponse, req: Pla
     // The Jellyfin token only goes to our own server; remote sources and external subtitles must never see it.
     headers: url.startsWith(s.server) ? { Authorization: authHeader(s.token), ...source.RequiredHttpHeaders } : { ...source.RequiredHttpHeaders },
     playMethod,
-    player: playMethod === 'Transcode' ? 'exo' : (req.player ?? 'exo'),
+    player: playMethod === 'Transcode' ? basePlayer(req.caps) : (req.player ?? basePlayer(req.caps)),
     playSessionId: info.PlaySessionId,
     mediaSource: source,
     audioStreams: streams.filter((m) => m.Type === 'Audio'),
     subtitleStreams,
-    externalSubtitles: subtitleStreams.map((m) => externalSubtitle(s, m)).filter((t) => t !== undefined),
+    externalSubtitles: subtitleStreams.map((m) => externalSubtitle(s, m, req.player)).filter((t) => t !== undefined),
     audioStreamIndex: req.audioStreamIndex ?? source.DefaultAudioStreamIndex,
     subtitleStreamIndex: req.subtitleStreamIndex ?? source.DefaultSubtitleStreamIndex ?? -1,
     transcodeReasons: reasons,
     startTicks: req.startTicks ?? 0,
   }
+}
+
+/** Transcode reasons that leave the video untouched (it is copied into the new container). */
+const AUDIO_SIDE_REASONS = new Set(['SecondaryAudioNotSupported', 'ContainerNotSupported'])
+
+/**
+ * Server work a version needs on this device: 0 direct play, 1 repackaging only (remux, nothing re-encoded),
+ * 2 audio conversion, 3 video conversion. Lower is better: no quality loss and no load on the server.
+ */
+export function serverWork(source: MediaSourceInfo): 0 | 1 | 2 | 3 {
+  if (source.SupportsDirectPlay) return 0
+  if (source.SupportsDirectStream) return 1
+  const reasons = source.TranscodingUrl ? transcodeReasons(source.TranscodingUrl) : []
+  const audioOnly = reasons.length > 0 && reasons.every((r) => r.startsWith('Audio') || AUDIO_SIDE_REASONS.has(r))
+  return audioOnly ? 2 : 3
+}
+
+const videoStream = (source: MediaSourceInfo) => source.MediaStreams?.find((m) => m.Type === 'Video')
+
+/**
+ * The version to play when the user did not pick one. A re-encoded picture always loses, then HDR when the screen
+ * shows it (SDR when it does not, so nothing is tone mapped), the higher resolution and bitrate, and last the
+ * least server work: repackaging (remux) costs no quality, so 4K HDR in MKV beats 1080p MP4 on Apple TV.
+ */
+export function pickSource(sources: MediaSourceInfo[], caps: DeviceCaps): MediaSourceInfo | undefined {
+  const hdrFit = (source: MediaSourceInfo) => {
+    const hdr = videoStream(source)?.VideoRange === 'HDR'
+    if (caps.hdr === undefined || !hdr) return 0
+    return caps.hdr ? 1 : -1
+  }
+  const rank = (source: MediaSourceInfo) => {
+    const work = serverWork(source)
+    return [work === 3 ? -1 : 0, hdrFit(source), videoStream(source)?.Height ?? 0, source.Bitrate ?? 0, -work]
+  }
+  return sources.reduce<MediaSourceInfo | undefined>((best, source) => {
+    if (!best) return source
+    const [a, b] = [rank(source), rank(best)]
+    const better = a.findIndex((value, i) => value !== b[i])
+    return better >= 0 && a[better] > b[better] ? source : best
+  }, undefined)
+}
+
+/**
+ * The version to play: the one the user picked, otherwise, when there are several, the best one for this device
+ * (or the Chromecast), after asking the server how each would play.
+ */
+export async function sourceToPlay(s: Session, item: BaseItem, picked: string | undefined, req: Omit<PlaybackRequest, 'itemId'>) {
+  const sources = item.MediaSources ?? []
+  let id = picked
+  if (!id && sources.length > 1) {
+    const all = { ...req, itemId: item.Id, mediaSourceId: undefined, audioStreamIndex: undefined, subtitleStreamIndex: undefined }
+    const info = await getPlaybackInfo(s, all)
+    id = pickSource(info.MediaSources ?? [], req.caps)?.Id
+  }
+  return sources.find((m) => m.Id === id) ?? sources[0]
 }
 
 export async function startPlayback(s: Session, req: PlaybackRequest) {
@@ -211,8 +269,12 @@ export function needsRenegotiation(
   const audioChanged = change.audioStreamIndex !== undefined && change.audioStreamIndex !== current.audioStreamIndex
   if (audioChanged && current.playMethod === 'Transcode') return true
   if (change.subtitleStreamIndex === undefined || change.subtitleStreamIndex === current.subtitleStreamIndex) return false
-  const burnedIn = (index: number) => current.subtitleStreams.find((m) => m.Index === index)?.DeliveryMethod === 'Encode'
-  return burnedIn(change.subtitleStreamIndex) || burnedIn(current.subtitleStreamIndex)
+  const method = (index: number) => current.subtitleStreams.find((m) => m.Index === index)?.DeliveryMethod
+  const burnedIn = (index: number) => method(index) === 'Encode'
+  // A direct played file only has sidecar and embedded subtitles; others come with a server stream (HLS on Apple TV).
+  const inFile = (index: number) => method(index) === 'External' || method(index) === 'Embed'
+  const notInFile = (index: number) => index >= 0 && current.playMethod === 'DirectPlay' && !inFile(index)
+  return notInFile(change.subtitleStreamIndex) || burnedIn(change.subtitleStreamIndex) || burnedIn(current.subtitleStreamIndex)
 }
 
 export const streamLabel = (stream: MediaStream) => stream.DisplayTitle ?? stream.Language ?? `Spur ${stream.Index}`
@@ -346,7 +408,7 @@ export type SegmentAction = 'off' | 'button' | 'auto'
 
 export type PlaybackSettings = {
   maxBitrate: number
-  /** 'auto' picks per file (shared/deviceProfile.ts choosePlayer). */
+  /** 'auto' picks per file (shared/deviceProfile.ts choosePlayer, on Apple TV shared/playerChoice.ts). */
   player: 'auto' | PlayerKind
   resumeRewindSeconds: number
   segmentActions: Record<MediaSegmentType, SegmentAction>
@@ -354,6 +416,11 @@ export type PlaybackSettings = {
   autoPlayNextSeconds: number
   skipSeconds: number
   subtitleSize: 'small' | 'medium' | 'large' | 'xlarge'
+  /**
+   * Apple TV, AetherEngine: DTS and TrueHD go to the TV as FLAC (lossless, needs a receiver or eARC that takes
+   * multichannel PCM) or as Dolby Digital Plus 5.1 (also soundbars on ARC).
+   */
+  engineAudio: 'lossless' | 'compatible'
 }
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
@@ -365,6 +432,7 @@ export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
   autoPlayNextSeconds: 10,
   skipSeconds: 10,
   subtitleSize: 'medium',
+  engineAudio: 'lossless',
 }
 
 export const BITRATE_OPTIONS: { value: number; label: string }[] = [

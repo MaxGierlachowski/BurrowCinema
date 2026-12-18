@@ -4,7 +4,6 @@ import '../global.css'
 import { useQuery } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
-import * as ScreenOrientation from 'expo-screen-orientation'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useCallback, useEffect, useState } from 'react'
@@ -22,6 +21,7 @@ import { syncSettings } from '@shared/userSettings'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { persistOptions, queryClient } from '@/lib/queryClient'
+import { lockPortrait } from '@/lib/orientation'
 import { isTV } from '@/lib/tv'
 // Auslosung: defines the background task at module level, registers it and opens tapped notifications.
 import { useDrawNotifications } from '@/lib/backgroundTask'
@@ -29,10 +29,14 @@ import { useUpdateCheck } from '@/lib/appUpdate'
 
 SplashScreen.preventAutoHideAsync()
 
+// A link into the app (Apple TV Top Shelf, a notification) opens its screen with the tabs below it, so Back goes to
+// Start instead of leaving the app (Expo Router anchor routes).
+export const unstable_settings = { anchor: '(tabs)' }
+
 // TVs fade: sliding two full screen layers costs more on weak TV GPUs and looks busy at 3 m.
 const PUSH = isTV ? 'fade' : 'slide_from_right'
 // Phones stay upright (the player switches to landscape itself); TVs are never locked.
-if (!isTV) ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined)
+if (!isTV) lockPortrait()
 
 /** Errors while rendering a screen show a message with retry instead of closing the app. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -89,6 +93,7 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
           <Stack.Screen name="external/[source]/[id]" options={{ animation: PUSH }} />
           <Stack.Screen name="folders/[id]" options={{ animation: PUSH }} />
           <Stack.Screen name="settings" options={{ animation: PUSH }} />
+          <Stack.Screen name="licenses" options={{ animation: PUSH }} />
           <Stack.Screen name="draws/new" />
           <Stack.Screen name="draws/[id]" options={{ animation: PUSH }} />
           <Stack.Screen name="draws/stats" options={{ animation: PUSH }} />

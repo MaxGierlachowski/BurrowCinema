@@ -68,6 +68,8 @@ export type MediaStream = {
   Index: number
   Type: MediaStreamType
   Codec?: string
+  /** Sample entry of the codec in the file, e.g. hvc1 or hev1. */
+  CodecTag?: string
   Language?: string
   Title?: string
   DisplayTitle?: string

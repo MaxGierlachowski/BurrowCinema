@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { isTV, TV, tvListProps, tvPageScrollProps, tvScrollProps, useScreenVisible } from '@/lib/tv'
+import { isTV, TV, tvListProps, tvScale, tvPageScrollProps, tvScrollProps, useScreenVisible } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -69,7 +69,7 @@ function Title({ title, logo }: { title: string; logo?: string }) {
         contentPosition="left"
         onError={() => setFailed(true)}
         accessibilityLabel={title}
-        style={{ height: isTV ? 72 : 56, width: '100%' }}
+        style={{ height: isTV ? 72 * tvScale : 56, width: '100%' }}
       />
     )
   }

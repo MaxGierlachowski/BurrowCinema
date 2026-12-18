@@ -8,8 +8,9 @@ import { Poster } from '@/components/PosterCard'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { quickPlay } from '@/lib/quickPlay'
 import { itemHref, personHref } from '@/lib/routes'
-import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
+import { CardTitle, Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 
 /** "S1:F2" for episodes, undefined otherwise. */
@@ -38,7 +39,7 @@ export function Thumb({ item, className, focused }: { item: BaseItem; className?
   const session = useSession()
   const percent = progressPercent(item)
   return (
-    <FocusFrame focused={!!focused} radius={12} className={cn('aspect-video border border-border', className)}>
+    <FocusFrame artwork focused={!!focused} radius={12} className={cn('aspect-video border border-border', className)}>
       <Poster src={thumbUrl(session, item, 600)} title={item.SeriesName ?? item.Name} />
       {item.UserData?.Played && (
         <View accessibilityLabel="Gesehen" className="absolute top-1.5 right-1.5 rounded-full bg-black/60">
@@ -50,6 +51,17 @@ export function Thumb({ item, className, focused }: { item: BaseItem; className?
   )
 }
 
+/** What VoiceOver reads: title, episode in words and how far it is watched ("Severance, Staffel 1, Folge 2, …"). */
+function spokenLabel(item: BaseItem, title: string) {
+  const percent = progressPercent(item)
+  const episode =
+    item.Type === 'Episode' && item.IndexNumber !== undefined
+      ? `Staffel ${item.ParentIndexNumber ?? 1}, Folge ${item.IndexNumber}, ${item.Name}`
+      : item.ProductionYear?.toString()
+  const watched = item.UserData?.Played ? 'gesehen' : percent !== undefined ? `${Math.round(percent)} % gesehen` : undefined
+  return [title, episode, watched].filter(Boolean).join(', ')
+}
+
 type Props = { item: BaseItem; preferredFocus?: boolean; onPress?: () => void; onFocus?: () => void }
 
 /** Landscape card for Continue Watching and Next Up: still, progress bar, title and episode line. */
@@ -57,9 +69,14 @@ export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress
   const code = episodeCode(item)
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
   const subtitle = code ? `${code} · ${item.Name}` : item.ProductionYear?.toString()
+  const session = useSession()
   return (
     <Focusable
-      accessibilityLabel={title}
+      accessibilityLabel={spokenLabel(item, title)}
+      onPlayPause={() => {
+        onPress?.()
+        void quickPlay(session, item.Id, item.Type)
+      }}
       preferredFocus={preferredFocus}
       focusStyle="none"
       onFocus={onFocus}
@@ -72,13 +89,7 @@ export const MediaCard = memo(function MediaCard({ item, preferredFocus, onPress
       {({ focused }) => (
         <>
           <Thumb item={item} focused={focused} />
-          <Text
-            className={cn('text-sm font-medium', isTV && !focused && 'text-muted-foreground')}
-            style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
+          <CardTitle title={title} focused={focused} />
           <Text className="text-xs text-muted-foreground" numberOfLines={1}>
             {subtitle ?? ' '}
           </Text>
@@ -97,7 +108,7 @@ export function PersonCard({ id, name, role, image }: PersonProps) {
       {({ focused }) => (
         <>
           <View className="w-full">
-            <FocusFrame focused={focused} radius={999} className="aspect-square border border-white/10">
+            <FocusFrame artwork focused={focused} radius={999} className="aspect-square border border-white/10">
               <Poster
                 src={image}
                 title={name
@@ -107,11 +118,11 @@ export function PersonCard({ id, name, role, image }: PersonProps) {
               />
             </FocusFrame>
           </View>
-          <Text className="text-center text-xs font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 : 6 }} numberOfLines={2}>
+          <Text className="text-center text-xs font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 6 }} numberOfLines={2}>
             {name}
           </Text>
           {!!role && (
-            <Text className="text-center text-[11px] text-muted-foreground" numberOfLines={1}>
+            <Text className="text-center text-[0.6875rem] text-muted-foreground" numberOfLines={1}>
               {role}
             </Text>
           )}

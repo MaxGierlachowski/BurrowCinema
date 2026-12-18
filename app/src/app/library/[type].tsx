@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BackButton } from '@/components/media/DetailLayout'
 import { LibraryGrid } from '@/components/media/LibraryGrid'
-import { isTV } from '@/lib/tv'
+import { isTV, tvScale } from '@/lib/tv'
 
 /** Full grid of one type, opened from "Alle Filme"/"Alle Serien" on TV. */
 export default function LibraryScreen() {
@@ -12,7 +12,7 @@ export default function LibraryScreen() {
   const series = type === 'Series'
   return (
     // Phones: room for the floating back button above the title.
-    <View className="flex-1 bg-background" style={{ paddingTop: isTV ? 24 : insets.top + 48 }}>
+    <View className="flex-1 bg-background" style={{ paddingTop: isTV ? 24 * tvScale : insets.top + 48 }}>
       <LibraryGrid
         key={type}
         title={series ? 'Serien' : 'Filme'}

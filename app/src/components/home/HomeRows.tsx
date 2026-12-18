@@ -8,7 +8,7 @@ import { Row } from '@/components/media/DetailLayout'
 import { MediaCard } from '@/components/media/MediaCard'
 import { PosterCard } from '@/components/PosterCard'
 import { qk } from '@/lib/queryKeys'
-import { isTV } from '@/lib/tv'
+import { isTV, TV } from '@/lib/tv'
 
 /** What useFocusMemory returns: which card gets the TV focus back, and remembering the chosen one. */
 export type FocusMemory = { preferred: (key: string) => boolean; remember: (key: string) => void }
@@ -16,13 +16,18 @@ export type FocusMemory = { preferred: (key: string) => boolean; remember: (key:
 /** TV start screen: a card got the focus (the hero shows it), and where focused rows land. */
 type TvRows = { onFocusItem?: (item: BaseItem) => void; snapOffset?: number }
 
-const WIDE = isTV ? 228 : 240
-const POSTER = isTV ? 124 : 112
+const WIDE = isTV ? TV.wide : 240
+const POSTER = isTV ? TV.poster : 112
 const LIBRARY_TYPES = new Set(['movies', 'tvshows'])
 
-export function useResume() {
+export function useResume(enabled = true) {
   const session = useSession()
-  return useQuery({ queryKey: qk.homeResume, queryFn: () => getResume(session) })
+  return useQuery({ queryKey: qk.homeResume, queryFn: () => getResume(session), enabled })
+}
+
+export function useNextUp(enabled = true) {
+  const session = useSession()
+  return useQuery({ queryKey: qk.homeNextUp, queryFn: () => getNextUp(session), enabled })
 }
 
 /** Movie and series libraries of the user, in the server's order. */
@@ -108,10 +113,9 @@ function LatestRow({ view, focus, tv }: { view: UserView; focus: FocusMemory; tv
 
 /** Weiterschauen, Nächste Folgen and the newest titles per library. Empty rows are left out. */
 export const HomeRows = memo(function HomeRows({ focus, onFocusItem, snapOffset }: { focus: FocusMemory } & TvRows) {
-  const session = useSession()
   const tv = useMemo(() => ({ onFocusItem, snapOffset }), [onFocusItem, snapOffset])
   const resume = useResume()
-  const nextUp = useQuery({ queryKey: qk.homeNextUp, queryFn: () => getNextUp(session) })
+  const nextUp = useNextUp()
   const views = useLibraryViews()
 
   return (
