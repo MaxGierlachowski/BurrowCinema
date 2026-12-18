@@ -1,3 +1,4 @@
+#if os(tvOS)
 import AVKit
 import UIKit
 
@@ -107,3 +108,4 @@ final class UpNextViewController: AVContentProposalViewController {
     return label
   }
 }
+#endif

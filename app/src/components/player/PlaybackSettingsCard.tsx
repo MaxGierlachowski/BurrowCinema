@@ -39,16 +39,16 @@ const SEGMENTS: Option<MediaSegmentType>[] = [
   { value: 'Preview', label: 'Vorschau' },
   { value: 'Commercial', label: 'Werbung' },
 ]
-const APPLE_TV_PLAYERS: Option<PlaybackSettings['player']>[] = [
+const APPLE_PLAYERS: Option<PlaybackSettings['player']>[] = [
   { value: 'auto', label: 'Automatisch' },
   { value: 'avplayer', label: 'Immer Apple-Player' },
   { value: 'aether', label: 'Immer AetherEngine' },
 ]
-const APPLE_TV_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
+const APPLE_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
   auto:
     'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
   avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
-  aether: 'AetherEngine spielt alles, was das Apple TV in Hardware dekodiert. Zum Ausprobieren.',
+  aether: 'AetherEngine spielt alles, was das Gerät in Hardware dekodiert. Zum Ausprobieren.',
 }
 const ENGINE_AUDIO: Option<PlaybackSettings['engineAudio']>[] = [
   { value: 'lossless', label: 'Verlustfrei' },
@@ -118,16 +118,17 @@ export function PlaybackSettingsCard() {
     <Card>
       <CardTitle>Wiedergabe</CardTitle>
       <CardDescription>Gilt nur für dieses Gerät.</CardDescription>
-      {isAppleTV && (
+      {Platform.OS === 'ios' && (
         <>
           <Choice
             label="Player"
-            hint={APPLE_TV_PLAYER_HINT[settings.player]}
-            options={APPLE_TV_PLAYERS}
+            hint={APPLE_PLAYER_HINT[settings.player]}
+            options={APPLE_PLAYERS}
             value={settings.player}
             onChange={(player) => update({ player })}
           />
-          {settings.player !== 'avplayer' && (
+          {/* The choice is about soundbars and receivers on the TV; the iPhone plays lossless. */}
+          {isAppleTV && settings.player !== 'avplayer' && (
             <Choice
               label="Ton bei DTS und TrueHD"
               hint={ENGINE_AUDIO_HINT[settings.engineAudio]}

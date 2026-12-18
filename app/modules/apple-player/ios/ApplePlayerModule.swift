@@ -6,11 +6,11 @@ final class NoPresenterException: Exception, @unchecked Sendable {
 }
 
 /// Apple's player for Apple TV, see PlayerSession. JavaScript drives it with these functions and events.
-public final class TvPlayerModule: Module {
+public final class ApplePlayerModule: Module {
   private var session: PlayerSession?
 
   public func definition() -> ModuleDefinition {
-    Name("TvPlayer")
+    Name("ApplePlayer")
 
     Events("onProgress", "onEnd", "onClose", "onError", "onMenu", "onSkip", "onNext", "onTracks")
 

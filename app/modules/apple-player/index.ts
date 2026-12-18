@@ -49,7 +49,7 @@ type Events = {
   onTracks: (e: { kind: 'audio' | 'subtitle'; language?: string; off: boolean }) => void
 }
 
-declare class TvPlayerModule extends NativeModule<Events> {
+declare class ApplePlayerModule extends NativeModule<Events> {
   /** The User-Agent of the player's requests; a request sent ahead for the player uses it too (warmUpHls). */
   readonly userAgent: string
   isHdrEligible(): boolean
@@ -64,5 +64,5 @@ declare class TvPlayerModule extends NativeModule<Events> {
   dismiss(): Promise<void>
 }
 
-/** Apple's own player on Apple TV (AVPlayerViewController); null everywhere else. */
-export const TvPlayer = requireOptionalNativeModule<TvPlayerModule>('TvPlayer')
+/** Apple's own player on Apple TV and iPhone (AVPlayerViewController); null on Android. */
+export const ApplePlayer = requireOptionalNativeModule<ApplePlayerModule>('ApplePlayer')

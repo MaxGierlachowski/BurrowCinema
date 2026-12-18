@@ -25,6 +25,7 @@
     "ios": {
       "bundleIdentifier": "app.burrowcinema",
       "supportsTablet": true,
+      "deploymentTarget": "26.0",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
@@ -33,7 +34,8 @@
         "CFBundleDevelopmentRegion": "de",
         "CFBundleLocalizations": [
           "de"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "plugins": [
