@@ -16,6 +16,11 @@ public final class ApplePlayerModule: Module {
 
     /// Whether the TV shows HDR right now (also false when it is switched to SDR in the settings).
     Function("isHdrEligible") { AVPlayer.eligibleForHDRPlayback }
+    // Pixel height of the screen the app shows on (Apple TV: the TV's current output mode), for the default quality profile.
+    AsyncFunction("screenPixelHeight") { () -> Double in
+      let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
+      return Double(screen?.nativeBounds.height ?? 0)
+    }.runOnQueue(.main)
 
     /// The User-Agent of the player's requests (PlayerSession.userAgent).
     Constant("userAgent") { PlayerSession.userAgent }

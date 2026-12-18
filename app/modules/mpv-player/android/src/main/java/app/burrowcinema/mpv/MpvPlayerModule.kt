@@ -1,6 +1,10 @@
 package app.burrowcinema.mpv
 
+import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Build
+import android.view.Display
+import androidx.core.view.DisplayCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -10,6 +14,15 @@ class MpvPlayerModule : Module() {
 
     // The app's native ABI, so the updater downloads the matching APK (see withAbiSplits).
     Constants("abi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: ""))
+
+    // Highest panel height the screen supports, for the default quality profile. DisplayCompat reports the real
+    // modes of Android TV devices, whose Display often claims 1080p on a 4K panel.
+    Function("maxDisplayHeight") {
+      val context = appContext.reactContext ?: return@Function 0
+      val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
+        ?: return@Function 0
+      DisplayCompat.getSupportedModes(context, display).maxOfOrNull { it.physicalHeight } ?: 0
+    }
 
     View(MpvPlayerView::class) {
       Events("onLoad", "onProgress", "onBuffering", "onPlayingChange", "onEnd", "onError")

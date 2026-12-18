@@ -44,7 +44,7 @@ import { StillWatching } from './StillWatching'
 import { TrackPanel, type PanelOption } from './TrackPanel'
 import { SeekIndicator, TvControls, usePlayerKeys } from './TvControls'
 import type { PanelButton, PanelId } from './types'
-import { UpNextCard, episodeCode } from './UpNextCard'
+import { UpNextCard, UpNextPreparing, episodeCode } from './UpNextCard'
 import { MpvSurface } from './MpvSurface'
 import { VideoSurface, type ResizeMode, type VideoSurfaceHandle } from './VideoSurface'
 
@@ -566,6 +566,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
           {skipVisible && (
             <SkipSegmentButton label={segmentLabel} focus={!controlsShown} onPress={() => segment && skipSegment(segment)} />
           )}
+          {upNext.preparing && <UpNextPreparing />}
           {upNext.visible && nextEpisode && (
             <UpNextCard
               episode={nextEpisode}

@@ -73,6 +73,9 @@ uitest testPlayerSwitch uitest-player-switch || fail "Player menu test failed"
 uitest testAlwaysApplePlayer uitest-always-apple || fail "Immer Apple-Player test failed"
 uitest testLicenses uitest-licenses || fail "licenses test failed"
 
+echo "===== Abspielen for a film that is not in Jellyfin yet (On Demand) ====="
+uitest testPlayOnDemand uitest-play-on-demand || fail "On Demand play test failed"
+
 curl -sf "$MOCK/__report" > "$OUT/report.json" || fail "no mock report"
 python3 - "$OUT/report.json" << 'EOF' || fail "report checks failed"
 import json, sys
@@ -102,7 +105,9 @@ checks = {
     'Tenet: AetherEngine gave up (no hardware decoder), Apple\'s player plays on': [e.get('PlayMethod') for e in of('m6', 'playing')][:1] == ['Transcode'],
     'Drive: Player menu asks AetherEngine to play on from the position': any(t >= 10 * SECOND for t in aether('m3')),
     'Drive: Apple\'s player plays on from that position': len(drive) >= 2 and (drive[-1].get('PositionTicks') or 0) >= 10 * SECOND,
-    'Tenet: Immer Apple-Player does not ask for AetherEngine': len(aether('m6')) == 1 and r['playbackInfo'][-1].get('Profile') == 'BurrowCinema AVPlayer',
+    'Tenet: Immer Apple-Player does not ask for AetherEngine': len(aether('m6')) == 1 and [p for p in r['playbackInfo'] if p['ItemId'] == 'm6'][-1].get('Profile') == 'BurrowCinema AVPlayer',
+    'Oppenheimer: one press adds it On Demand (no tag) with the 1080p profile and searches': r.get('radarrAdds', [])[:1] == [{'tmdbId': 872585, 'qualityProfileId': 2, 'tags': [], 'search': True}],
+    'Oppenheimer: the player starts by itself once Jellyfin has it': bool(of('m7', 'playing')),
 }
 for name, ok in checks.items():
     print(f"{'ok  ' if ok else 'FAIL'} {name}")

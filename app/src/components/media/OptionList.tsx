@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react-native'
+import { Check, ChevronDown } from 'lucide-react-native'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
@@ -51,23 +52,54 @@ function Row<T extends string | number>({
   )
 }
 
-/** Radio style list, same look as the web OptionList in RequestButton. */
+/** Radio style list, same look as the web OptionList in RequestButton. Collapsed it shows only the chosen option. */
 export function OptionList<T extends string | number>({
   title,
   options,
   value,
   onChange,
+  collapsed = false,
 }: {
   title?: string
   options: Option<T>[]
   value: T | undefined
   onChange: (value: T) => void
+  collapsed?: boolean
 }) {
+  const [open, setOpen] = useState(!collapsed)
+  const chosen = options.find((option) => option.value === value)
+  if (!open && chosen) {
+    return (
+      <View className="gap-1">
+        <Title>{title}</Title>
+        <Focusable
+          accessibilityRole="button"
+          accessibilityHint="Zeigt alle Möglichkeiten"
+          onPress={() => setOpen(true)}
+          className="flex-row items-center gap-3 rounded-lg border border-border px-3 py-3 active:bg-accent"
+        >
+          <Text className="flex-1 font-medium" numberOfLines={1}>
+            {chosen.label}
+          </Text>
+          <Text className="text-xs text-muted-foreground">Ändern</Text>
+          <Icon as={ChevronDown} size={16} color="mutedForeground" />
+        </Focusable>
+      </View>
+    )
+  }
   return (
     <View className="gap-1">
       <Title>{title}</Title>
       {options.map((option) => (
-        <Row key={option.value} option={option} active={value === option.value} onPress={() => onChange(option.value)} />
+        <Row
+          key={option.value}
+          option={option}
+          active={value === option.value}
+          onPress={() => {
+            onChange(option.value)
+            if (collapsed) setOpen(false)
+          }}
+        />
       ))}
     </View>
   )

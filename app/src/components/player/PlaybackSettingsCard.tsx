@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Platform, View } from 'react-native'
+import { Platform } from 'react-native'
 import {
   BITRATE_OPTIONS,
   getPlaybackSettings,
@@ -9,12 +9,8 @@ import {
   type SegmentAction,
 } from '@shared/playback'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
-import { Text } from '@/components/ui/text'
-import { haptic } from '@/lib/haptics'
-import { Focusable, isAppleTV } from '@/lib/tv'
-import { cn } from '@/lib/utils'
-
-type Option<T> = { value: T; label: string }
+import { Choice, type Option } from '@/components/ui/choice'
+import { isAppleTV } from '@/lib/tv'
 
 const seconds = (values: number[], zero?: string): Option<number>[] =>
   values.map((value) => ({ value, label: value === 0 && zero ? zero : `${value} s` }))
@@ -64,50 +60,6 @@ const SUBTITLE_SIZES: Option<PlaybackSettings['subtitleSize']>[] = [
   { value: 'large', label: 'Groß' },
   { value: 'xlarge', label: 'Sehr groß' },
 ]
-
-/** Row of choice chips; Focusable, so it also works with the TV remote. */
-function Choice<T extends string | number | boolean>({
-  label,
-  hint,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  hint?: string
-  options: Option<T>[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <View className="gap-2">
-      <View>
-        <Text className="text-sm font-medium">{label}</Text>
-        {hint && <Text className="text-xs text-muted-foreground">{hint}</Text>}
-      </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
-        {options.map((option) => {
-          const active = option.value === value
-          return (
-            <Focusable
-              key={String(option.value)}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
-              onPress={() => {
-                if (active) return
-                haptic.select()
-                onChange(option.value)
-              }}
-              className={cn('h-11 justify-center rounded-lg border border-border px-3', active && 'border-primary bg-primary/15')}
-            >
-              <Text className={cn('text-sm font-medium', active ? 'text-primary' : 'text-muted-foreground')}>{option.label}</Text>
-            </Focusable>
-          )
-        })}
-      </View>
-    </View>
-  )
-}
 
 /** "Wiedergabe" settings. Stored on this device only, because phone and TV need different values. */
 export function PlaybackSettingsCard() {

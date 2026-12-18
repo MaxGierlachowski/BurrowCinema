@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
 import { CloudOff, ExternalLink, Play } from 'lucide-react-native'
-import { Linking } from 'react-native'
+import { Linking, View } from 'react-native'
 import { getArrItem, type ArrKind } from '@shared/arr'
 import { fromArr } from '@shared/folders'
 import { formatRating, formatRuntime, plural } from '@shared/format'
@@ -10,6 +10,7 @@ import { useLibraryMatch } from '@shared/hooks/useLibraryMatch'
 import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
 import { ArrStatusCard } from '@/components/media/ArrStatus'
+import { usePlayMissing } from '@/components/media/PlayMissing'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
 import { RequestButton } from '@/components/media/RequestButton'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +30,12 @@ export default function ExternalDetail() {
   })
   // Once the download reached Jellyfin the title can be played from here.
   const match = useLibraryMatch(source, id, item?.title)
+  // Not in Jellyfin yet: Abspielen brings it there (a series from its first episode) and starts the player.
+  const missing = usePlayMissing(
+    source === 'radarr'
+      ? { kind: 'radarr', id, title: item?.title ?? '', runtimeMinutes: item?.runtime }
+      : { kind: 'sonarr', id, title: item?.title ?? '', season: 1, episode: 1 },
+  )
 
   if (isLoading) return <DetailSkeleton />
   if (!item) {
@@ -62,7 +69,8 @@ export default function ExternalDetail() {
       overview={item.overview}
       badges={
         <>
-          <Badge variant={match ? 'default' : 'destructive'}>{match ? 'In Jellyfin' : 'Nicht in Jellyfin'}</Badge>
+          {/* Missing titles have Abspielen instead; the status box says what happens. */}
+          {match && <Badge variant="default">In Jellyfin</Badge>}
           {inFolders.map((f) => (
             <Badge key={f.id} variant="secondary">
               {f.name}
@@ -70,15 +78,29 @@ export default function ExternalDetail() {
           ))}
         </>
       }
-      status={<ArrStatusCard kind={source} id={id} inLibrary={!!match} />}
+      status={
+        match ? (
+          <ArrStatusCard kind={source} id={id} inLibrary />
+        ) : (
+          (missing.box ?? (
+            <View className="gap-3">
+              <ArrStatusCard kind={source} id={id} />
+              {missing.line}
+            </View>
+          ))
+        )
+      }
       actions={
         <>
-          {match && (
+          {match ? (
             <Button size="lg" icon={Play} onPress={() => router.push(source === 'radarr' ? playHref(match.Id) : `/item/${match.Id}`)}>
               {source === 'radarr' ? 'Abspielen' : 'Zur Serie'}
             </Button>
+          ) : (
+            missing.actions
           )}
-          <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />
+          {/* Films are requested through Abspielen and Andere Wahl; a series also in parts (seasons, episodes). */}
+          {(match || source === 'sonarr') && <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />}
           <AddToFolder item={folderItem} variant="secondary" />
           {item.imdbId && (
             <Button

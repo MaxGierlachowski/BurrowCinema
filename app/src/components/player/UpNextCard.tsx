@@ -39,3 +39,14 @@ export function UpNextCard({ episode, secondsLeft, focus, onPlay, onCancel }: Pr
     </FocusGuide>
   )
 }
+
+/** Where Up Next would be while the next episode is still being provided On Demand; it appears once Jellyfin has it. */
+export function UpNextPreparing() {
+  return (
+    <View className="w-80 gap-1 rounded-2xl border border-white/10 bg-black/80 p-4">
+      <Text className="text-xs font-medium tracking-wide text-foreground/70 uppercase">Nächste Folge</Text>
+      <Text className="font-semibold">Wird bereitgestellt …</Text>
+      <Text className="text-sm text-foreground/70">Sie erscheint hier, sobald Jellyfin sie hat.</Text>
+    </View>
+  )
+}

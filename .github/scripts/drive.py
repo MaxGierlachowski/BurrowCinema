@@ -551,8 +551,10 @@ def arr_status():
     tap(node)
     time.sleep(5)
     step('detail Interstellar')
+    # The status box fades in once Radarr answered; wait for it instead of reading the screen once.
+    shown = wait_for('Lädt 42 %', 10)
     found = texts()
-    check('detail card shows the download', 'Lädt 42 %' in found, str(found[:20]))
+    check('detail card shows the download', shown, str(found[:20]))
     check('detail card shows time and size', any(t.startswith('noch 5 Min.') for t in found))
     queue = [p for p in report().get('radarrRequests', []) if p.endswith('/queue/details')]
     check('Radarr queue polled', len(queue) >= 2, str(len(queue)))
@@ -560,17 +562,56 @@ def arr_status():
     to_tabs()
 
 
+def play_on_demand():
+    """Oppenheimer is in neither Radarr nor Jellyfin: one press on Abspielen requests it On Demand with the profile
+    for this screen, the status box follows it, and the player starts by itself once Jellyfin has the film."""
+    tap_text('Suche', last=True)
+    time.sleep(3)
+    if find('Suche löschen'):
+        tap_text('Suche löschen')
+        time.sleep(1)
+    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    if not check('search field for Oppenheimer', bool(fields)):
+        return
+    tap(fields[0])
+    time.sleep(0.5)
+    sh('input', 'text', 'Oppenheimer')
+    time.sleep(5)
+    hide_keyboard()
+    time.sleep(1)
+    node = next((n for n in find('Oppenheimer') if n.get('class') != 'android.widget.EditText'), None)
+    if not check('Oppenheimer in the Radarr results', node is not None):
+        return
+    tap(node)
+    time.sleep(5)
+    step('detail Oppenheimer')
+    found = texts()
+    check('Abspielen before the film is in Jellyfin', 'Abspielen' in found, str(found[:20]))
+    check('line with the defaults', any('On Demand' in t and 'HD-1080p' in t for t in found), str(found[:20]))
+    if not check('Oppenheimer: Abspielen', tap_text('Abspielen')):
+        return
+    check('status box after the press', any(wait_for(t, 6) for t in ('Wird gesucht', 'Wird bereitgestellt', 'Wird in Jellyfin aufgenommen')))
+    adds = report().get('radarrAdds', [])
+    check('added On Demand with the phone profile and searched', adds[:1] == [{'tmdbId': 872585, 'qualityProfileId': 2, 'tags': [], 'search': True}], str(adds))
+    check('player starts by itself once Jellyfin has it', wait_report(lambda r: reports(r, 'm7', ('playing',)), 40))
+    close_player('m7')
+    to_tabs()
+
+
 def change_profile():
-    """Interstellar is already in Radarr, so the detail offers a profile switch instead of a second request."""
-    button = find_scrolling('Profil ändern', 3)
-    if not check('detail offers Profil ändern for a movie already in Radarr', button is not None):
+    """Interstellar is in Radarr but not in Jellyfin: Andere Wahl switches its profile (the list opens on Ändern)."""
+    button = find_scrolling('Andere Wahl', 3)
+    if not check('detail offers Andere Wahl for a movie already in Radarr', button is not None):
         return
     tap(button)
-    if not check('profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
+    if not check('Andere Wahl shows the chosen profile', wait_for('Ändern', 8)):
+        return
+    tap_text('Ändern')
+    if not check('profile list lists HD-1080p', wait_for('HD-1080p', 8)):
         return
     tap_text('HD-1080p')
     time.sleep(0.5)
-    tap_text('Profil ändern und suchen')
+    tap_text('Abspielen', last=True)
     check('Radarr got the new profile', wait_report(lambda r: 2 in r.get('radarrProfiles', []), 8))
     check('Radarr searches again', any(c.get('name') == 'MoviesSearch' for c in report().get('radarrCommands', [])))
 
@@ -869,6 +910,7 @@ if __name__ == '__main__':
     up_next()
     to_tabs()
     arr_status()
+    play_on_demand()
     downloads_tab()
     library_requests()
     settings()

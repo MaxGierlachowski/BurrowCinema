@@ -1,3 +1,4 @@
+import { profileInfo, type ProfileInfo, type RawProfile } from './playFlow'
 import { normalizeUrl } from './storage'
 import { getSettings, updateSettings } from './userSettings'
 
@@ -133,7 +134,7 @@ export async function getArrItem(kind: ArrKind, id: string) {
   return toItem(kind, await lookup(requireConfig(kind), kind, id))
 }
 
-export type QualityProfile = { id: number; name: string }
+export type QualityProfile = ProfileInfo
 export type RootFolder = { id: number; path: string; freeSpace?: number }
 /** `download`: load the files instead of streaming them on demand (the other tool looks for the "download" tag). */
 export type RequestOptions = { qualityProfileId: number; rootFolderPath: string; download?: boolean }
@@ -159,10 +160,10 @@ const addFields = async (config: ArrConfig, raw: ArrRaw, { download, ...options 
 export async function getRequestOptions(kind: ArrKind) {
   const config = requireConfig(kind)
   const [profiles, folders] = await Promise.all([
-    arrFetch<QualityProfile[]>(config, '/qualityprofile'),
+    arrFetch<RawProfile[]>(config, '/qualityprofile'),
     arrFetch<RootFolder[]>(config, '/rootfolder'),
   ])
-  return { profiles, folders }
+  return { profiles: profiles.map(profileInfo), folders }
 }
 
 /** Puts a title that is already in Radarr/Sonarr on another quality profile, monitored, and searches again. */

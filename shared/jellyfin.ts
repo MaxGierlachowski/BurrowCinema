@@ -141,7 +141,7 @@ export type UserConfiguration = {
   RememberSubtitleSelections?: boolean
 }
 
-export type Me = { Id: string; Name: string; Configuration?: UserConfiguration }
+export type Me = { Id: string; Name: string; Configuration?: UserConfiguration; Policy?: { IsAdministrator?: boolean } }
 
 export type ItemFilter = 'IsPlayed' | 'IsUnplayed' | 'IsResumable' | 'IsFavorite'
 
@@ -415,6 +415,18 @@ export async function getEpisodes(s: Session, seriesId: string, seasonId: string
   const params = query({ userId: s.userId, seasonId, fields: 'Overview' })
   const { Items } = await request<ItemsResponse>(s, `/Shows/${seriesId}/Episodes?${params}`)
   return Items
+}
+
+/** One episode of a series by season and episode number, once Jellyfin has it. */
+export async function getSeriesEpisode(s: Session, seriesId: string, season: number, episode: number) {
+  const params = query({ userId: s.userId, season })
+  const { Items } = await request<ItemsResponse>(s, `/Shows/${seriesId}/Episodes?${params}`)
+  return Items.find((item) => item.IndexNumber === episode)
+}
+
+/** Scans all libraries now (administrators only), for a new file Jellyfin has not noticed. */
+export function refreshLibrary(s: Session) {
+  return request<void>(s, '/Library/Refresh', { method: 'POST' })
 }
 
 export async function getAdjacentEpisodes(

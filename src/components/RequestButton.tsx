@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, Cloud, Download, ListFilter, Loader2, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Cloud, Download, ListFilter, Loader2, Play, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -55,22 +55,50 @@ function OptionRow({
   )
 }
 
+/** Radio list; collapsed it shows only the chosen option until "Ändern". */
 function OptionList<T extends string | number>({
   title,
   options,
   value,
   onChange,
+  collapsed = false,
 }: {
   title: string
   options: Option<T>[]
   value: T | undefined
   onChange: (v: T) => void
+  collapsed?: boolean
 }) {
+  const [open, setOpen] = useState(!collapsed)
+  const chosen = options.find((option) => option.value === value)
+  if (!open && chosen) {
+    return (
+      <div className="space-y-1">
+        <p className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
+        <button
+          onClick={() => setOpen(true)}
+          className="flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-accent"
+        >
+          <span className="flex-1 truncate font-medium">{chosen.label}</span>
+          <span className="text-xs text-muted-foreground">Ändern</span>
+          <ChevronDown className="size-4 text-muted-foreground" />
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="space-y-1">
       <p className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</p>
       {options.map((option) => (
-        <OptionRow key={option.value} option={option} active={value === option.value} onClick={() => onChange(option.value)} />
+        <OptionRow
+          key={option.value}
+          option={option}
+          active={value === option.value}
+          onClick={() => {
+            onChange(option.value)
+            if (collapsed) setOpen(false)
+          }}
+        />
       ))}
     </div>
   )
@@ -272,6 +300,15 @@ type Props = {
   episode?: { season: number; number: number }
   /** Own trigger instead of the button, e.g. a season card. */
   trigger?: ReactNode
+  /**
+   * "Andere Wahl" of Abspielen: starts from the defaults it would use, the quality list stays closed until opened,
+   * and the result is handed to the play flow, which follows it.
+   */
+  play?: { profileId?: number; download: boolean; onRequested: (options: RequestOptions) => void }
+  /** Opened from outside (the status box): open state and whether it starts in the release list. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  startPicking?: boolean
 }
 
 /**
@@ -279,7 +316,7 @@ type Props = {
  * downloaded title that should be replaced in another quality). With a season only that season is requested.
  * Instead of letting Radarr/Sonarr pick, "Version wählen" lists every release found (interactive search).
  */
-export function RequestButton({ kind, id, title, inArr, season, episode, trigger }: Props) {
+export function RequestButton({ kind, id, title, inArr, season, episode, trigger, play, ...control }: Props) {
   const label = ARR_LABEL[kind]
   const queryClient = useQueryClient()
   const refreshStatus = useRefreshArrStatus()
@@ -287,11 +324,22 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
   const change = status ? status.phase !== 'none' : !!inArr
   // A whole series can be requested in parts: some seasons or single episodes.
   const series = kind === 'sonarr' && season === undefined && !episode
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = control.open ?? openState
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    control.onOpenChange?.(next)
+  }
   const [profile, setProfile] = useState<string>()
   const [folder, setFolder] = useState<string>()
   const [download, setDownload] = useState<boolean>()
   const [picking, setPicking] = useState(false)
+  // Opened from the status box: start in the release list (state adjusted during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open && control.startPicking) setPicking(true)
+  }
 
   const options = useQuery({ queryKey: ['arr-options', kind], queryFn: () => getRequestOptions(kind), enabled: open })
   const profiles = options.data?.profiles ?? []
@@ -299,11 +347,15 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
 
   // Preselect what was used last time, otherwise the first entry.
   const last: Partial<RequestOptions> = getSettings().lastRequest?.[kind] ?? {}
-  const preferred = change ? status?.profileId : last.qualityProfileId
+  const preferred = play?.profileId ?? (change ? status?.profileId : last.qualityProfileId)
   const profileId = profile ?? String((profiles.find((p) => p.id === preferred) ?? profiles[0])?.id ?? '')
   const profileName = profiles.find((p) => String(p.id) === profileId)?.name
   const folderPath = folder ?? (folders.find((f) => f.path === last.rootFolderPath) ?? folders[0])?.path ?? ''
-  const chosen = { qualityProfileId: Number(profileId), rootFolderPath: folderPath, download: download ?? !!last.download }
+  const chosen = {
+    qualityProfileId: Number(profileId),
+    rootFolderPath: folderPath,
+    download: download ?? play?.download ?? !!last.download,
+  }
   const parts = useSeriesRequest(id, title, open && series, profileId && folderPath ? chosen : undefined)
   // A single episode needs its Sonarr id, from the episodes of the series.
   const episodes = useQuery({
@@ -347,6 +399,11 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
       return season === undefined ? requestArr(kind, id, chosen) : requestSeason(id, season, chosen)
     },
     onSuccess: (_, release) => {
+      if (play) {
+        openChange(false)
+        play.onRequested(chosen)
+        return
+      }
       const reprofiled = change && (!series || parts.kind === 'all')
       toast.success(
         release
@@ -366,32 +423,40 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
 
   const sheetTitle = picking
     ? 'Version wählen'
-    : episode
-      ? 'Folge anfragen'
-      : season !== undefined
-        ? `Staffel ${season} anfragen`
-        : series
-          ? 'Serie anfragen'
-          : change
-            ? 'Qualitätsprofil ändern'
-            : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
+    : play
+      ? 'Andere Wahl'
+      : episode
+        ? 'Folge anfragen'
+        : season !== undefined
+          ? `Staffel ${season} anfragen`
+          : series
+            ? 'Serie anfragen'
+            : change
+              ? 'Qualitätsprofil ändern'
+              : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
   const description = picking
     ? `${what} mit ${profileName}, ${chosen.download ? 'Download' : 'On Demand'}. Gelb markierte Versionen würde ${label} selbst nicht nehmen, laden kannst du sie trotzdem.`
-    : episode
-      ? `${label} sucht ${what} neu, oder du wählst unten eine Version selbst. Das Profil gilt für die ganze Serie.`
-      : season !== undefined
-        ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
-        : series
-          ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
-          : change
-            ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
-            : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
+    : play
+      ? `Gilt nur für ${what}. Die Standards änderst du in den Einstellungen unter Abspielen.`
+      : episode
+        ? `${label} sucht ${what} neu, oder du wählst unten eine Version selbst. Das Profil gilt für die ganze Serie.`
+        : season !== undefined
+          ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
+          : series
+            ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
+            : change
+              ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
+              : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
 
   return (
     <Drawer open={open} onOpenChange={openChange}>
       <DrawerTrigger asChild>
         {trigger ??
-          (episode ? (
+          (play ? (
+            <Button size="lg" variant="secondary">
+              <SlidersHorizontal /> Andere Wahl
+            </Button>
+          ) : episode ? (
             <Button size="lg" variant="secondary">
               <ListFilter /> Version wählen
             </Button>
@@ -423,6 +488,7 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
                 title="Qualitätsprofil"
                 value={profileId}
                 onChange={setProfile}
+                collapsed={!!play}
                 options={profiles.map((p) => ({ value: String(p.id), label: p.name }))}
               />
             )}
@@ -452,18 +518,24 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
                 <Button size="lg" disabled={!ready || request.isPending} onClick={() => request.mutate(undefined)}>
                   {request.isPending ? (
                     <Loader2 className="animate-spin" />
-                  ) : change && season === undefined && !series ? (
+                  ) : play && !chosen.download ? (
+                    <Play />
+                  ) : change && season === undefined && !series && !play ? (
                     <SlidersHorizontal />
                   ) : (
                     <Download />
                   )}
-                  {episode
-                    ? 'Folge neu suchen'
-                    : season !== undefined
-                      ? 'Staffel anfragen'
-                      : change && !series
-                        ? 'Profil ändern und suchen'
-                        : 'Jetzt anfragen'}
+                  {play
+                    ? chosen.download
+                      ? 'Herunterladen'
+                      : 'Abspielen'
+                    : episode
+                      ? 'Folge neu suchen'
+                      : season !== undefined
+                        ? 'Staffel anfragen'
+                        : change && !series
+                          ? 'Profil ändern und suchen'
+                          : 'Jetzt anfragen'}
                 </Button>
                 <Button size="lg" variant="secondary" disabled={!ready} onClick={() => setPicking(true)}>
                   <ListFilter /> Version wählen

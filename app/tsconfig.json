@@ -30,5 +30,6 @@
     "expo-env.d.ts",
     "../shared/**/*.ts",
     "../shared/**/*.tsx"
-  ]
+  ],
+  "exclude": ["../shared/**/*.test.ts"]
 }

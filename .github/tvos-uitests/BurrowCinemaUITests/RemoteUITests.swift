@@ -276,6 +276,36 @@ final class RemoteUITests: XCTestCase {
   }
 
   /// Left into the sidebar; for every tab down to it, Select opens it, Menu brings the sidebar back. Then Start.
+  /// Run by smoke_tvos.sh: Oppenheimer is in neither Radarr nor Jellyfin. One press on Abspielen requests it with the
+  /// defaults (On Demand, the profile for this 1080p screen), the status box follows Radarr, and the player starts by
+  /// itself once Jellyfin has the film (mock-jellyfin.cjs: about 9 s).
+  func testPlayOnDemand() {
+    app.launch()
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
+    sleep(3)
+    focus("Start", .left)
+    focus("Suche", .down)
+    press(.select)
+    sleep(3)
+    app.typeText("Oppenheimer")
+    sleep(4)
+    focus("Oppenheimer", .down)
+    press(.select)
+    sleep(4)
+    shot("30-on-demand-detail")
+    XCTAssertTrue(app.buttons["Abspielen"].waitForExistence(timeout: 10), "Abspielen before the film is in Jellyfin")
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'On Demand'")).firstMatch.exists, "line with the defaults")
+    focus("Abspielen", .up)
+    press(.select)
+    let box = app.staticTexts.matching(NSPredicate(format: "label IN {'Wird gesucht', 'Wird bereitgestellt', 'Wird in Jellyfin aufgenommen'}")).firstMatch
+    XCTAssertTrue(box.waitForExistence(timeout: 10), "status box after the press")
+    shot("31-on-demand-box")
+    sleep(20)
+    shot("32-on-demand-playing")
+    press(.menu)
+    sleep(3)
+  }
+
   func tabs() {
     focus("Start", .left)
     shot("04-sidebar")
