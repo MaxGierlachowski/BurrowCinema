@@ -137,7 +137,10 @@ def series_detail():
     if not sidebar('Serien'):
         return
     key('KEYCODE_DPAD_CENTER')
-    check('series detail shows Dateien', wait_for('Dateien', 20))
+    # Dateien and the other rare actions sit behind Optionen, next to Abspielen.
+    if check('series detail shows Optionen', wait_for('Optionen', 20)) and check('focus Optionen', focus_to('Optionen', 'RIGHT', 6), str(focused())):
+        key('KEYCODE_DPAD_CENTER')
+        check('series detail shows Dateien', wait_for('Dateien', 5))
     check('series detail shows the logo', bool(find('Severance')))
     time.sleep(5)  # artwork and the deferred rows are drawn by now
     check('app alive on the series detail', alive() and in_front())

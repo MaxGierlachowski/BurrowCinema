@@ -23,6 +23,10 @@ movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPosition
 // Tenet: a Blu-ray remux (mediaSource below), the oldest film, so it is last in every row and moves no other card.
 movies.push({ ...movies[5], Id: 'm6', Name: 'Tenet', ProductionYear: 2020, CommunityRating: 7.3, DateCreated: '2026-10-31T12:00:00Z' })
 
+// Gravity is only in Radarr's search: "Abspielen" requests it and, like an on demand mount, it is in Jellyfin 8 s later.
+const gravity = { ...movies[1], Id: 'm7', Name: 'Gravity', ProductionYear: 2013, DateCreated: '2026-10-30T12:00:00Z', ProviderIds: { Tmdb: '49047' } }
+let gravityReadyAt
+
 const series = { Id: 's0', Name: 'Severance', Type: 'Series', ImageTags: { Primary: 'p', Logo: 'l' }, ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
 const season = { Id: 's0-1', Name: 'Staffel 1', Type: 'Season', IndexNumber: 1, SeriesId: 's0', SeriesName: 'Severance', ChildCount: 3 }
 const episodes = ['Gute Nachrichten', 'Halbe Loop', 'Im Takt'].map((Name, i) => ({
@@ -56,6 +60,17 @@ const prefs = {
 const GB = 1024 ** 3
 const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, qualityProfileId: 1, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
 const dune = { id: 8, title: 'Dune', year: 2010, tmdbId: 438631, qualityProfileId: 1, monitored: true, hasFile: true, isAvailable: true, genres: ['Drama'], images: [] }
+const gravityArr = { id: 0, title: 'Gravity', year: 2013, tmdbId: 49047, qualityProfileId: 1, monitored: false, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
+
+/** Once its time has come, Gravity is in the library like any other movie. */
+function gravityArrives() {
+  if (!gravityReadyAt || Date.now() < gravityReadyAt || byId.m7) return
+  movies.push(gravity)
+  all.push(gravity)
+  byId.m7 = gravity
+  gravityArr.hasFile = true
+}
+
 const qualityProfiles = [{ id: 1, name: 'Ultra-HD' }, { id: 2, name: 'HD-1080p' }]
 
 /** POSTed searches come back from GET /command as just finished, with one release grabbed, like the real ones. */
@@ -191,10 +206,22 @@ function radarr(res, p, q, m, body) {
     return json(res, { id: 1, status: 'queued' })
   }
   if (api === '/system/status') return json(res, { version: '5.0.0' })
-  if (api === '/movie/lookup') return json(res, (q.term ?? '').toLowerCase().includes('inter') ? [interstellar] : [])
+  if (api === '/movie' && m === 'POST') {
+    const added = JSON.parse(body)
+    report.radarrAdded.push({ tmdbId: added.tmdbId, qualityProfileId: added.qualityProfileId, tags: added.tags.map((id) => radarrTags.find((t) => t.id === id)?.label), search: added.addOptions?.searchForMovie })
+    Object.assign(gravityArr, { id: 9, monitored: added.monitored, qualityProfileId: added.qualityProfileId, tags: added.tags })
+    gravityReadyAt = Date.now() + 8000
+    return json(res, gravityArr)
+  }
+  if (api === '/movie/9') return json(res, gravityArr)
+  const term = (q.term ?? '').toLowerCase()
+  if (api === '/movie/lookup') return json(res, term.includes('inter') ? [interstellar] : term.includes('grav') ? [gravityArr] : [])
   // Like the real Radarr: the lookup by TMDB id has no library id, even for movies that are added.
-  if (api === '/movie/lookup/tmdb') return json(res, { ...interstellar, id: 0 })
-  if (api === '/movie') return json(res, q.tmdbid === '157336' ? [interstellar] : q.tmdbid === '438631' ? [dune] : [])
+  if (api === '/movie/lookup/tmdb') return json(res, { ...(q.tmdbid === '49047' ? gravityArr : interstellar), id: 0 })
+  if (api === '/movie') {
+    const known = { 157336: interstellar, 438631: dune, 49047: gravityArr.id ? gravityArr : undefined }[q.tmdbid]
+    return json(res, known ? [known] : [])
+  }
   if (api === '/movie/7') return json(res, interstellar)
   if (api === '/queue/details') return json(res, [q.includemovie === 'true' ? { ...interstellarQueue, id: 1, movie: interstellar } : interstellarQueue])
   if (api === '/history') {
@@ -209,7 +236,7 @@ let sessionCounter = 0
 let connectPolls = 0
 
 const report = {
-  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
+  playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdded: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
   // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
   hlsVariants: { copy: 0, fallback: 0 }, hlsCopyJobs: 0,
@@ -408,6 +435,7 @@ function trackStream(req, res, kind) {
 const auth = () => ({ AccessToken: 'tok', User: { Id: 'u1', Name: 'Max' }, ServerId: 'mock' })
 
 function handle(req, res, body) {
+  gravityArrives()
   const url = new URL(req.url, 'http://x')
   const p = url.pathname
   const q = params(url)

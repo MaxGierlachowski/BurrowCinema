@@ -76,6 +76,18 @@ def tap_text(text, last=False):
     return True
 
 
+def option(text, swipes=3):
+    """An action of a title page behind Optionen: opens the options first when the action is not on screen."""
+    found = find(text)
+    if found:
+        return found[0]
+    button = find_scrolling('Optionen', swipes)
+    if button is not None:
+        tap(button)
+        time.sleep(1)
+    return find_scrolling(text, swipes)
+
+
 def wait_for(text, timeout=10):
     end = time.time() + timeout
     while time.time() < end:
@@ -338,7 +350,7 @@ def folder_sheets():
     time.sleep(5)
     step('detail Dune')
     # Bottom sheets: add the open title to a new folder, then open the folder actions.
-    tap_text('Zu Ordner hinzufügen')
+    tap(option('Zu Ordner hinzufügen'))
     # The sheet slides in; on a slow emulator its name field can take a while, so wait for it.
     for _ in range(10):
         field = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
@@ -562,7 +574,7 @@ def arr_status():
 
 def change_profile():
     """Interstellar is already in Radarr, so the detail offers a profile switch instead of a second request."""
-    button = find_scrolling('Profil ändern', 3)
+    button = option('Profil ändern')
     if not check('detail offers Profil ändern for a movie already in Radarr', button is not None):
         return
     tap(button)
@@ -597,7 +609,7 @@ def library_requests():
         return
     tap(node)
     time.sleep(4)
-    button = find_scrolling('Profil ändern', 3)
+    button = option('Profil ändern')
     if check('Dune in Jellyfin offers Profil ändern', button is not None):
         tap(button)
         if check('Dune profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
@@ -656,7 +668,7 @@ def library_requests():
 def series_episode_request():
     """Severance's request button picks single episodes: episode 1 of season 2 gets monitored and searched."""
     scroll_top()
-    button = find_scrolling('Anfragen', 3)
+    button = option('Anfragen')
     if not check('Severance offers Anfragen for the series', button is not None):
         return
     tap(button)
@@ -708,12 +720,12 @@ def pick_release(title, newest=None):
 def delete_file(name, key, file_id):
     """Dateien on the open detail page: the file is listed, chosen and deleted after the confirmation."""
     scroll_top()
-    button = find_scrolling('Dateien', 3)
+    button = option('Dateien')
     if not check('detail offers Dateien', button is not None, str(texts()[:20])):
         return
     # The status above the buttons can change right after the grab and move Dateien; tap again if the sheet did not open.
     for _ in range(2):
-        tap(find_scrolling('Dateien', 3))
+        tap(option('Dateien'))
         if wait_for(name, 10):
             break
     if not check(f'files sheet lists {name}', wait_for(name, 2), str(texts()[:20])):
@@ -733,7 +745,7 @@ def key_back():
 def episode_release():
     """The page of episode 2 (the player returns there) offers its own interactive search; the picked release is grabbed in Sonarr."""
     time.sleep(2)
-    button = find_scrolling('Version wählen', 3)
+    button = option('Version wählen')
     if not check('episode page offers Version wählen', button is not None, str(texts()[:20])):
         return
     tap(button)
@@ -748,7 +760,7 @@ def episode_release():
 def dune_release():
     """Interactive search for Dune: the picked release is sent to Radarr."""
     scroll_top()
-    button = find_scrolling('Profil ändern', 3)
+    button = option('Profil ändern')
     if not check('Dune offers Profil ändern again', button is not None):
         return
     tap(button)
@@ -759,7 +771,7 @@ def dune_release():
 def series_release():
     """Interactive search for all of Severance: each season is searched, the picked season 2 pack is grabbed."""
     scroll_top()
-    button = find_scrolling('Anfragen', 3)
+    button = option('Anfragen')
     if not check('Severance offers Anfragen again', button is not None):
         return
     tap(button)
@@ -769,6 +781,42 @@ def series_release():
         check('Sonarr grabs the picked season 2 release', wait_report(grabbed, 8), str(report().get('sonarrGrabs')))
         seasons = report().get('sonarrSeasons', [])[updates:]
         check('season 2 is monitored before the grab', any(2 in s for s in seasons), str(seasons))
+
+
+def on_demand_play():
+    """Gravity is only in Radarr: Abspielen requests it on demand with the phone's profile and plays once Jellyfin has it."""
+    tap_text('Suche', last=True)
+    time.sleep(3)
+    if find('Suche löschen'):
+        tap_text('Suche löschen')
+        time.sleep(1)
+    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    if not check('search field for Gravity', bool(fields)):
+        return
+    tap(fields[0])
+    time.sleep(0.5)
+    sh('input', 'text', 'Gravity')
+    time.sleep(5)
+    hide_keyboard()
+    time.sleep(1)
+    check('Radarr results without Nicht geladen', not find('Nicht geladen'), str(texts()[:20]))
+    node = next((n for n in find('Gravity') if n.get('class') != 'android.widget.EditText'), None)
+    if not check('Gravity in the search results', node is not None):
+        return
+    tap(node)
+    step('detail Gravity')
+    if not check('Gravity offers Abspielen', wait_for('Abspielen', 10), str(texts()[:20])):
+        return
+    check('hint names the phone profile', any('On Demand in HD-1080p' in t for t in texts()), str(texts()[:20]))
+    tap_text('Abspielen')
+    check('button waits with Wird vorbereitet', wait_for('Wird vorbereitet', 5), str(texts()[:20]))
+    added = wait_report(lambda r: r.get('radarrAdded'), 8)
+    if check('Radarr got Gravity', bool(added), str(report().get('radarrAdded'))):
+        movie = added[0]
+        check('requested with HD-1080p, on demand, searched', movie.get('qualityProfileId') == 2 and 'download' not in movie.get('tags', []) and movie.get('search'), str(movie))
+    if check('m7: plays by itself once in Jellyfin', wait_report(lambda r: reports(r, 'm7', ('playing',)), 40)):
+        close_player('m7')
+    to_tabs()
 
 
 def settings():
@@ -871,6 +919,7 @@ if __name__ == '__main__':
     arr_status()
     downloads_tab()
     library_requests()
+    on_demand_play()
     settings()
     if not dune_ok:
         audio_fallback()

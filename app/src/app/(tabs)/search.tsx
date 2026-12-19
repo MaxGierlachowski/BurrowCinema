@@ -166,21 +166,14 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
   const card = (item: ArrItem) => (
     <PosterCard
       item={fromArr(item)}
-      badge={
-        item.inArr ? (
-          <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" />
-        ) : (
-          <Badge variant="secondary" className="bg-black/70">
-            Nicht geladen
-          </Badge>
-        )
-      }
+      // Like on a streaming service, a title that is not there yet looks the same and plays on demand.
+      badge={item.inArr ? <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" /> : undefined}
     />
   )
   if (isTV && results.length) {
     return (
       <Row
-        title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}
+        title={`Weitere ${label}`}
         data={results.slice(0, 24)}
         itemWidth={TV.poster}
         keyExtractor={(item) => item.id}
@@ -189,7 +182,7 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
     )
   }
   return (
-    <Section title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}>
+    <Section title={`Weitere ${label}`}>
       {query.isLoading && <Skeletons />}
       {query.isError && (
         <Text className="text-sm text-destructive">

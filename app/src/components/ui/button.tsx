@@ -44,6 +44,8 @@ type Props = Omit<FocusableProps, 'children'> &
     className?: string
     icon?: LucideIcon
     loading?: boolean
+    /** Spinner instead of the icon, but the button stays pressable and focusable (e.g. waiting for a title). */
+    busy?: boolean
     children?: ReactNode
     /** Light tap feedback, on by default. */
     haptics?: boolean
@@ -55,6 +57,7 @@ export function Button({
   className,
   icon,
   loading,
+  busy,
   children,
   haptics = true,
   disabled,
@@ -81,7 +84,7 @@ export function Button({
         const color: IconColor = focused ? 'background' : base
         return (
           <>
-            {loading ? (
+            {loading || busy ? (
               <ActivityIndicator size="small" color={colors[color]} />
             ) : (
               icon && <Icon as={icon} color={color} size={size === 'icon-lg' ? 26 : 18} />

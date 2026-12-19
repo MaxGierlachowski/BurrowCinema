@@ -165,6 +165,24 @@ export async function getRequestOptions(kind: ArrKind) {
   return { profiles, folders }
 }
 
+/**
+ * Profile for "Abspielen" without asking: Ultra HD on a TV, 1080p elsewhere. Without such a profile the one used
+ * last, else the first.
+ */
+export function autoProfile(profiles: QualityProfile[], uhd: boolean, lastId?: number) {
+  const wanted = uhd ? /ultra|uhd|2160|4k/i : /1080/
+  return profiles.find((p) => wanted.test(p.name)) ?? profiles.find((p) => p.id === lastId) ?? profiles[0]
+}
+
+/** Options for "Abspielen": automatic profile, the folder used last (else the first), streamed on demand. */
+export function autoRequestOptions(kind: ArrKind, options: { profiles: QualityProfile[]; folders: RootFolder[] }, uhd: boolean) {
+  const last = getSettings().lastRequest?.[kind]
+  const profile = autoProfile(options.profiles, uhd, last?.qualityProfileId)
+  const folder = options.folders.find((f) => f.path === last?.rootFolderPath) ?? options.folders[0]
+  if (!profile || !folder) throw new Error(`${ARR_LABEL[kind]} hat kein Qualitätsprofil oder keinen Speicherort`)
+  return { profile, options: { qualityProfileId: profile.id, rootFolderPath: folder.path, download: false } satisfies RequestOptions }
+}
+
 /** Puts a title that is already in Radarr/Sonarr on another quality profile, monitored, and searches again. */
 async function changeProfile(config: ArrConfig, kind: ArrKind, entryId: number, options: RequestOptions, search = true) {
   const path = `${kind === 'radarr' ? '/movie' : '/series'}/${entryId}`

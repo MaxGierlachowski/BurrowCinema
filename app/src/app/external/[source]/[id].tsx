@@ -11,10 +11,12 @@ import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
 import { ArrStatusCard } from '@/components/media/ArrStatus'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
+import { MoreActions } from '@/components/media/MoreActions'
+import { useOnDemandPlay } from '@/components/media/OnDemandPlay'
 import { RequestButton } from '@/components/media/RequestButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { playHref } from '@/lib/routes'
+import { features } from '@/lib/features'
 
 export default function ExternalDetail() {
   const { source = 'radarr', id = '' } = useLocalSearchParams<{ source: ArrKind; id: string }>()
@@ -27,8 +29,10 @@ export default function ExternalDetail() {
     queryKey: ['arr-item', source, id],
     queryFn: () => getArrItem(source, id),
   })
-  // Once the download reached Jellyfin the title can be played from here.
-  const match = useLibraryMatch(source, id, item?.title)
+  // Movies play like on a streaming service: requested on demand when needed. Series go to Jellyfin once there.
+  const onDemand = useOnDemandPlay(id, item?.title, source === 'radarr' && features.player)
+  const seriesMatch = useLibraryMatch(source, id, source === 'sonarr' ? item?.title : undefined)
+  const match = onDemand.match ?? seriesMatch
 
   if (isLoading) return <DetailSkeleton />
   if (!item) {
@@ -73,23 +77,28 @@ export default function ExternalDetail() {
       status={<ArrStatusCard kind={source} id={id} inLibrary={!!match} />}
       actions={
         <>
-          {match && (
-            <Button size="lg" icon={Play} onPress={() => router.push(source === 'radarr' ? playHref(match.Id) : `/item/${match.Id}`)}>
-              {source === 'radarr' ? 'Abspielen' : 'Zur Serie'}
+          {onDemand.button}
+          {source === 'sonarr' && match && (
+            <Button size="lg" icon={Play} onPress={() => router.push(`/item/${match.Id}`)}>
+              Zur Serie
             </Button>
           )}
-          <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />
-          <AddToFolder item={folderItem} variant="secondary" />
-          {item.imdbId && (
-            <Button
-              size="lg"
-              variant="secondary"
-              icon={ExternalLink}
-              onPress={() => Linking.openURL(`https://www.imdb.com/title/${item.imdbId}`)}
-            >
-              IMDb
-            </Button>
-          )}
+          {source === 'sonarr' && <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />}
+          <MoreActions>
+            {source === 'radarr' && <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />}
+            <AddToFolder item={folderItem} variant="secondary" />
+            {item.imdbId && (
+              <Button
+                size="lg"
+                variant="secondary"
+                icon={ExternalLink}
+                onPress={() => Linking.openURL(`https://www.imdb.com/title/${item.imdbId}`)}
+              >
+                IMDb
+              </Button>
+            )}
+          </MoreActions>
+          {onDemand.details}
         </>
       }
     />
