@@ -652,7 +652,9 @@ def library_requests():
     card = find_scrolling('Staffel 2', 4)
     if not check('Severance shows season 2 from Sonarr', card is not None):
         return
-    check('season 2 is marked Nicht angefragt', 'Nicht angefragt' in texts())
+    # The label sits below the card and loads with the Sonarr seasons; with fewer buttons it can end just off screen.
+    check('season 2 is marked Nicht angefragt', wait_for('Nicht angefragt', 5) or find_scrolling('Nicht angefragt', 1) is not None)
+    card = find_scrolling('Staffel 2', 2) or card
     tap(card)
     if not check('season sheet offers Staffel anfragen', wait_for('Staffel anfragen', 8)):
         return
