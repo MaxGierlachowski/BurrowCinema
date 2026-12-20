@@ -2,6 +2,7 @@ import { Eye, EyeOff } from 'lucide-react-native'
 import { useRef, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
+import { demoSession } from '@shared/demo'
 import { useAuth } from '@shared/hooks/useAuth'
 import { login, type Session } from '@shared/jellyfin'
 import { load, save } from '@shared/storage'
@@ -36,7 +37,12 @@ export default function Login() {
     signIn(session)
   }
 
-  if (isTV) return <TvLogin onSignedIn={finish} />
+  const startDemo = () => {
+    haptic.success()
+    signIn(demoSession)
+  }
+
+  if (isTV) return <TvLogin onSignedIn={finish} onDemo={startDemo} />
 
   const submit = async () => {
     setError('')
@@ -140,6 +146,12 @@ export default function Login() {
                   </Button>
                 </Card>
               )}
+            </View>
+            <View className="items-center gap-1">
+              <Text className="text-center text-sm text-muted-foreground">Noch kein Jellyfin Server?</Text>
+              <Button variant="ghost" onPress={startDemo}>
+                Demo ansehen
+              </Button>
             </View>
           </View>
         </ScrollView>

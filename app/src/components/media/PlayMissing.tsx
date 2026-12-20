@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
-import { Play, X } from 'lucide-react-native'
-import { useState, type ReactNode } from 'react'
+import { Play, SlidersHorizontal, X } from 'lucide-react-native'
+import { useState } from 'react'
 import { toast } from 'sonner-native'
 import { usePlayFlow, type PlayTarget } from '@shared/hooks/usePlayFlow'
 import type { BoxAction } from '@shared/playFlow'
@@ -16,10 +16,10 @@ const delivery = (download: boolean) => (download ? 'Download' : 'On Demand')
 
 /**
  * Abspielen for a film or episode that is not in Jellyfin yet: one press requests it with the defaults and the player
- * starts once it is there. Returns the status box while that runs, the line saying what a press does, and the
- * buttons, for the status and action slots of the detail page.
+ * starts once it is there. Returns the status box while that runs, the line saying what a press does, Abspielen
+ * (Abbrechen while it runs), "Andere Wahl" for Optionen and its sheet.
  */
-export function usePlayMissing(target: PlayTarget): { box: ReactNode; line: ReactNode; actions: ReactNode } {
+export function usePlayMissing(target: PlayTarget) {
   const screen = useScreenClass()
   const flow = usePlayFlow(target, { screen, onReady: (itemId) => router.push(playHref(itemId)) })
   const [options, setOptions] = useState<{ open: boolean; picking: boolean }>({ open: false, picking: false })
@@ -58,28 +58,33 @@ export function usePlayMissing(target: PlayTarget): { box: ReactNode; line: Reac
     </Text>
   )
 
-  const actions = (
-    <>
-      {waiting ? (
-        <Button size="lg" icon={X} loading={flow.cancel.isPending} onPress={() => flow.cancel.mutate(undefined, { onError: fail })}>
-          Abbrechen
-        </Button>
-      ) : (
-        <Button size="lg" icon={Play} haptics={false} loading={flow.play.isPending} disabled={!flow.ready} onPress={press}>
-          Abspielen
-        </Button>
-      )}
-      <RequestButton
-        kind={target.kind}
-        id={target.id}
-        title={target.title}
-        episode={episode}
-        play={{ profileId: flow.planned?.profileId, download, onRequested: flow.track }}
-        open={options.open}
-        startPicking={options.picking}
-        onOpenChange={(open) => setOptions({ open, picking: open && options.picking })}
-      />
-    </>
+  const button = waiting ? (
+    <Button size="lg" icon={X} preferredFocus loading={flow.cancel.isPending} onPress={() => flow.cancel.mutate(undefined, { onError: fail })}>
+      Abbrechen
+    </Button>
+  ) : (
+    <Button size="lg" icon={Play} preferredFocus haptics={false} loading={flow.play.isPending} disabled={!flow.ready} onPress={press}>
+      Abspielen
+    </Button>
   )
-  return { box, line, actions }
+  // "Andere Wahl" sits behind Optionen; the sheet stays mounted so the status box can open it too.
+  const otherChoice = (
+    <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOptions({ open: true, picking: false })}>
+      Andere Wahl
+    </Button>
+  )
+  const sheet = (
+    <RequestButton
+      kind={target.kind}
+      id={target.id}
+      title={target.title}
+      episode={episode}
+      trigger={() => null}
+      play={{ profileId: flow.planned?.profileId, download, onRequested: flow.track }}
+      open={options.open}
+      startPicking={options.picking}
+      onOpenChange={(open) => setOptions({ open, picking: open && options.picking })}
+    />
+  )
+  return { box, line, button, otherChoice, sheet }
 }

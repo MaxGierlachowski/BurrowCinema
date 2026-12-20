@@ -1,3 +1,4 @@
+import { demoImageUrl, demoRequest, isDemo } from './demo'
 import { emitUnauthorized, getPlatform, query, uuid } from './platform'
 import { load, normalizeUrl, save } from './storage'
 
@@ -31,6 +32,7 @@ export type BaseItem = {
   IndexNumber?: number
   ParentIndexNumber?: number
   PremiereDate?: string
+  DateCreated?: string
   SeriesPrimaryImageTag?: string
   ParentBackdropItemId?: string
   ParentBackdropImageTags?: string[]
@@ -182,6 +184,11 @@ export class JellyfinError extends Error {
 }
 
 export async function request<T>(s: Session, path: string, init: RequestInit = {}): Promise<T> {
+  if (isDemo(s)) {
+    const { status, body } = demoRequest(path, init)
+    if (status >= 400) throw new JellyfinError(status, `Jellyfin antwortet mit ${status}`)
+    return body as T
+  }
   const res = await fetch(s.server + path, {
     ...init,
     headers: { 'Content-Type': 'application/json', Authorization: authHeader(s.token) },
@@ -297,6 +304,7 @@ export async function getAllItems(s: Session, type: string) {
 }
 
 export function imageUrl(s: Session, id: string, type: 'Primary' | 'Backdrop' | 'Logo' | 'Thumb', width = 400) {
+  if (isDemo(s)) return demoImageUrl(id, type)
   const path = type === 'Backdrop' ? 'Backdrop/0' : type
   return `${s.server}/Items/${id}/Images/${path}?maxWidth=${width}&quality=85`
 }

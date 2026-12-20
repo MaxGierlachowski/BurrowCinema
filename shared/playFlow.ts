@@ -123,13 +123,15 @@ export type BoxInput = {
   lowerProfileName?: string
   /** When Radarr/Sonarr imported the file (ms). */
   fileAddedAt?: number
+  /** Since when the user waits (the press, or Weiter warten), for the question after SLOW_MS. */
+  waitingSince?: number
   inJellyfin?: boolean
   /** Only Jellyfin admins may start a library scan; unknown counts as allowed. */
   canRefreshJellyfin?: boolean
   now: number
 }
 
-export type BoxAction = 'pickVersion' | 'otherVersion' | 'lowerQuality' | 'download' | 'refreshJellyfin'
+export type BoxAction = 'pickVersion' | 'otherVersion' | 'lowerQuality' | 'download' | 'refreshJellyfin' | 'wait'
 
 export type PlayBox = {
   /** 0 search, 1 provide, 2 Jellyfin, 3 ready; undefined: no steps (for example not released). */
@@ -143,10 +145,16 @@ export type PlayBox = {
   message?: string
   action?: BoxAction
   actionLabel?: string
+  /** A second, quieter choice next to the action ("Weiter warten"). */
+  secondary?: BoxAction
+  secondaryLabel?: string
 }
 
 /** How long Jellyfin may take after the import before the box offers a library refresh. */
 export const JELLYFIN_GRACE_MS = 2 * 60_000
+
+/** How long On Demand may search or provide before the box offers to load the title instead. */
+export const SLOW_MS = 90_000
 
 const ACTION_LABEL: Record<BoxAction, string> = {
   pickVersion: 'Version selbst wählen',
@@ -154,14 +162,34 @@ const ACTION_LABEL: Record<BoxAction, string> = {
   lowerQuality: 'Niedrigere Qualität',
   download: 'Stattdessen herunterladen',
   refreshJellyfin: 'Jellyfin-Bibliothek aktualisieren',
+  wait: 'Weiter warten',
 }
 
 const withAction = (box: PlayBox, action: BoxAction, label = ACTION_LABEL[action]): PlayBox => ({ ...box, action, actionLabel: label })
 
 const percent = (progress?: number) => (progress === undefined ? undefined : `${Math.floor(progress * 100)} %`)
 
-/** What the status box shows for the current Radarr/Sonarr state of the title. */
+/**
+ * What the status box shows for the current Radarr/Sonarr state of the title. On Demand that still searches or
+ * provides after SLOW_MS asks whether to load the title instead (the user decides, nothing switches by itself).
+ */
 export function playBox(input: BoxInput): PlayBox {
+  const box = stateBox(input)
+  const slow = input.waitingSince !== undefined && input.now - input.waitingSince >= SLOW_MS
+  if (!input.requested || !input.onDemand || !slow || box.tone !== 'busy' || (box.step ?? 0) > 1) return box
+  return {
+    ...box,
+    tone: 'problem',
+    title: 'Das dauert gerade länger',
+    detail: 'Ganz laden dauert länger, danach läuft es ohne Wartezeit',
+    action: 'download',
+    actionLabel: 'Stattdessen laden',
+    secondary: 'wait',
+    secondaryLabel: ACTION_LABEL.wait,
+  }
+}
+
+function stateBox(input: BoxInput): PlayBox {
   const { kind, phase, onDemand } = input
   const what = kind === 'radarr' ? 'den Film' : 'die Folge'
   const service = kind === 'radarr' ? 'Radarr' : 'Sonarr'
@@ -185,7 +213,7 @@ export function playBox(input: BoxInput): PlayBox {
         step: 1,
         tone: 'busy',
         title: 'Wird bereitgestellt',
-        detail: ['InfiniDysk prüft die Datei', percent(input.progress)].filter(Boolean).join(' · '),
+        detail: ['Der On Demand Dienst prüft die Datei', percent(input.progress)].filter(Boolean).join(' · '),
         progress: input.progress,
       }
     case 'pending':
@@ -220,7 +248,7 @@ export function playBox(input: BoxInput): PlayBox {
         const box: PlayBox = {
           step: 1,
           tone: 'problem',
-          title: onDemand ? 'InfiniDysk antwortet nicht' : 'Der Download-Client antwortet nicht',
+          title: onDemand ? 'Der On Demand Dienst antwortet nicht' : 'Der Download-Client antwortet nicht',
           detail: `${service} versucht es weiter`,
         }
         return onDemand ? withAction(box, 'download') : withAction(box, 'otherVersion')

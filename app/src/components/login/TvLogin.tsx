@@ -26,7 +26,7 @@ const INTRO: Record<Step, { title: string; text: string }> = {
 }
 
 /** The TV sign in: one screen without scrolling, the steps one after another, the back key goes one step back. */
-export function TvLogin({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
+export function TvLogin({ onSignedIn, onDemo }: { onSignedIn: (s: Session) => void; onDemo: () => void }) {
   const [server, setServer] = useState(() => load('bc.lastServer', ''))
   const firstStep: Step = !server ? 'server' : features.quickConnect ? 'quick' : 'password'
   const [step, setStep] = useState<Step>(firstStep)
@@ -54,7 +54,7 @@ export function TvLogin({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
           <Text className="text-lg leading-7 text-muted-foreground">{INTRO[step].text}</Text>
         </View>
         <View style={{ width: 440 * tvScale }}>
-          {step === 'server' && <ServerStep server={server} onChange={setServer} onNext={() => setStep(signInStep)} />}
+          {step === 'server' && <ServerStep server={server} onChange={setServer} onNext={() => setStep(signInStep)} onDemo={onDemo} />}
           {step === 'quick' && (
             <QuickStep server={server} onSignedIn={onSignedIn} onPassword={() => setStep('password')} onServer={() => setStep('server')} />
           )}
@@ -67,7 +67,7 @@ export function TvLogin({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
   )
 }
 
-function ServerStep({ server, onChange, onNext }: { server: string; onChange: (s: string) => void; onNext: () => void }) {
+function ServerStep({ server, onChange, onNext, onDemo }: { server: string; onChange: (s: string) => void; onNext: () => void; onDemo: () => void }) {
   const next = () => server.trim() && onNext()
   return (
     <Card>
@@ -86,6 +86,9 @@ function ServerStep({ server, onChange, onNext }: { server: string; onChange: (s
       </View>
       <Button size="lg" disabled={!server.trim()} onPress={next}>
         Weiter
+      </Button>
+      <Button variant="ghost" size="lg" onPress={onDemo}>
+        Ohne Server: Demo ansehen
       </Button>
     </Card>
   )

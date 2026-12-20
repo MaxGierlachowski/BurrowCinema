@@ -16,6 +16,8 @@ export type PlayTarget =
 
 type PlayRequest = {
   at: number
+  /** Since when the user waits: the press, or the last "Weiter warten". */
+  waitingSince: number
   options: RequestOptions
   profileName?: string
   /** What this press added, so Abbrechen can take it out again. */
@@ -110,7 +112,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
         added = before ? { episodeId: episode.id } : { entryId: (await getArrEntry('sonarr', id))!.id }
       }
       const profileName = profiles.find((p) => p.id === chosen.qualityProfileId)?.name
-      return { at: Date.now(), options: chosen, profileName, added: request?.added ?? added }
+      return { at: Date.now(), waitingSince: Date.now(), options: chosen, profileName, added: request?.added ?? added }
     },
     onSuccess: (next) => follow(next),
   })
@@ -124,7 +126,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
 
   /** Follows a request made elsewhere ("Andere Wahl", a picked version) like one of Abspielen. */
   function track(options: RequestOptions) {
-    follow({ at: Date.now(), options, profileName: profiles.find((p) => p.id === options.qualityProfileId)?.name, added: request?.added })
+    follow({ at: Date.now(), waitingSince: Date.now(), options, profileName: profiles.find((p) => p.id === options.qualityProfileId)?.name, added: request?.added })
   }
 
   const cancel = useMutation({
@@ -165,6 +167,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
       requested: !!request,
       lowerProfileName: lower?.name,
       fileAddedAt: status.fileAddedAt,
+      waitingSince: request?.waitingSince,
       inJellyfin: !!request && !!item,
       canRefreshJellyfin: me.data ? !!me.data.Policy?.IsAdministrator : undefined,
       now,
@@ -175,6 +178,11 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
     if (action === 'lowerQuality' && lower) play.mutate({ qualityProfileId: lower.id })
     if (action === 'download') play.mutate({ ...request?.options, download: true })
     if (action === 'refreshJellyfin') refreshJellyfin.mutate()
+    if (action === 'wait' && request) {
+      const next = { ...request, waitingSince: Date.now() }
+      requests.set(key, next)
+      setRequest(next)
+    }
   }
 
   return {

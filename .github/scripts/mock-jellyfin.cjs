@@ -81,7 +81,7 @@ function oppenheimerQueue() {
   if (!stuck && (t >= 7 || (CASE === 'broken' && t >= 5))) return []
   const providing = CASE === 'unavailable' || t < 5
   const record = {
-    id: 9, movieId: 9, title: 'Oppenheimer.2023.2160p.UHD.BluRay', downloadClient: 'infinidysk', added: new Date(play.addedAt + 2000 * PACE).toISOString(),
+    id: 9, movieId: 9, title: 'Oppenheimer.2023.2160p.UHD.BluRay', downloadClient: 'ondemand', added: new Date(play.addedAt + 2000 * PACE).toISOString(),
     size: 4 * GB, sizeleft: providing ? Math.floor(4 * GB * Math.max(0.1, 1 - (t - 2) / 3)) : 0, timeleft: '00:00:03', status: providing ? 'downloading' : 'completed',
     trackedDownloadStatus: 'ok', trackedDownloadState: providing ? 'downloading' : 'importPending',
   }
@@ -121,7 +121,7 @@ const oppenheimerFailures = () =>
     : []
 
 /** Downloads go to SABnzbd (tag "download"), everything else to the on demand client. */
-const downloadClients = [{ name: 'infinidysk', enable: true, tags: [] }, { name: 'SABnzbd', enable: true, tags: [1] }]
+const downloadClients = [{ name: 'ondemand', enable: true, tags: [] }, { name: 'SABnzbd', enable: true, tags: [1] }]
 
 /** POSTed searches come back from GET /command as just finished, with one release grabbed, like the real ones. */
 function finished(command, what) {

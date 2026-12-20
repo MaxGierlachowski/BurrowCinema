@@ -26,7 +26,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { SheetInput } from '@/components/ui/sheet-input'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
-import { isTV, tvPageScrollProps } from '@/lib/tv'
+import { isTV, TV, tvPageScrollProps } from '@/lib/tv'
 import { listen, voiceAvailable } from '@/lib/voice'
 
 function useDebounced(value: string, delay = 400) {
@@ -139,7 +139,7 @@ function MoreResults({ term }: { term: string }) {
           title="Folgen"
           className="mt-8"
           data={episodes.data.Items}
-          itemWidth={220}
+          itemWidth={isTV ? TV.wide : 220}
           keyExtractor={(item) => item.Id}
           renderItem={(item) => <MediaCard item={item} />}
         />
@@ -149,7 +149,7 @@ function MoreResults({ term }: { term: string }) {
           title="Personen"
           className="mt-8"
           data={people.data}
-          itemWidth={80}
+          itemWidth={isTV ? TV.person : 80}
           keyExtractor={(person) => person.Id}
           renderItem={(person) => <PersonCard id={person.Id} name={person.Name} image={posterUrl(session, person, 200)} />}
         />
@@ -166,30 +166,23 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
   const card = (item: ArrItem) => (
     <PosterCard
       item={fromArr(item)}
-      badge={
-        item.inArr ? (
-          <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" />
-        ) : (
-          <Badge variant="secondary" className="bg-black/70">
-            Nicht geladen
-          </Badge>
-        )
-      }
+      // Like on a streaming service, a title that is not there yet looks the same and plays on demand.
+      badge={item.inArr ? <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" /> : undefined}
     />
   )
   if (isTV && results.length) {
     return (
       <Row
-        title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}
+        title={`Weitere ${label}`}
         data={results.slice(0, 24)}
-        itemWidth={124}
+        itemWidth={TV.poster}
         keyExtractor={(item) => item.id}
         renderItem={card}
       />
     )
   }
   return (
-    <Section title={`Nicht in der Bibliothek: ${label} (${ARR_LABEL[kind]})`}>
+    <Section title={`Weitere ${label}`}>
       {query.isLoading && <Skeletons />}
       {query.isError && (
         <Text className="text-sm text-destructive">
@@ -303,7 +296,7 @@ export default function Search() {
           <Row
             title="In deiner Bibliothek"
             data={items}
-            itemWidth={124}
+            itemWidth={TV.poster}
             keyExtractor={(item) => item.Id}
             renderItem={(item) => <PosterCard item={fromJellyfin(session, item)} />}
           />

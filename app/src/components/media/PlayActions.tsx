@@ -17,24 +17,27 @@ type Props = {
   preferredFocus?: boolean
   /** Shown next to the progress, e.g. "S1:F2" when the button plays an episode of a series page. */
   caption?: string
+  /** Picture and sound of the version, e.g. "4K HDR · Deutsch 5.1". */
+  summary?: string
 }
 
 /** "Abspielen", or "Fortsetzen" plus "Von vorne" with a progress bar when the item was started. */
-export function PlayActions({ item, mediaSourceId, preferredFocus, caption }: Props) {
+export function PlayActions({ item, mediaSourceId, preferredFocus, caption, summary }: Props) {
   if (!features.player) return null
   const resume = shouldOfferResume(item)
   const percent = resume ? progressPercent(item) : undefined
   const left = item.RunTimeTicks
     ? formatRuntime(ticksToMinutes(item.RunTimeTicks - (item.UserData?.PlaybackPositionTicks ?? 0)))
     : undefined
+  const line = [caption, resume && left && `Noch ${left}`, summary].filter(Boolean).join(' · ')
   const play = (start: 'resume' | 'beginning') => router.push(playHref(item.Id, { start, mediaSourceId }))
 
   return (
     <>
-      {(percent !== undefined || caption) && (
+      {(percent !== undefined || !!line) && (
         <View className="w-full gap-1.5">
           <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-            {[caption, resume && left && `Noch ${left}`].filter(Boolean).join(' · ')}
+            {line}
           </Text>
           {percent !== undefined && <ProgressBar percent={percent} />}
         </View>

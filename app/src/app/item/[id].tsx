@@ -4,8 +4,9 @@ import { ChevronLeft, ChevronRight, ExternalLink, Film, ListVideo, Play } from '
 import { useState } from 'react'
 import { Linking, View } from 'react-native'
 import { getArrSettings, type ArrKind } from '@shared/arr'
+import { isDemo } from '@shared/demo'
 import { fromJellyfin } from '@shared/folders'
-import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/format'
+import { formatRating, formatRuntime, plural, streamSummary, ticksToMinutes } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
 import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
 import { useEpisodeRef } from '@shared/hooks/useEpisodeRef'
@@ -34,6 +35,7 @@ import { ArrStatusCard } from '@/components/media/ArrStatus'
 import { BACKDROP, DetailLayout, DetailMessage, DetailSkeleton, Row } from '@/components/media/DetailLayout'
 import { nextEpisodeOf } from '@/components/media/EpisodeList'
 import { FavoriteButton } from '@/components/media/FavoriteButton'
+import { MoreActions } from '@/components/media/MoreActions'
 import { episodeCode, PersonCard, Thumb } from '@/components/media/MediaCard'
 import { PlayActions } from '@/components/media/PlayActions'
 import { RatingCard, StarsBadge } from '@/components/media/Rating'
@@ -48,7 +50,7 @@ import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { qk } from '@/lib/queryKeys'
 import { itemHref, playHref, seasonHref } from '@/lib/routes'
-import { Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
+import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
 
 /** Gap between a card's artwork and its text; on TV it leaves room for the focus ring. */
 const CARD_TEXT = isTV ? TV.focusRoom - 4 : 6
@@ -120,7 +122,7 @@ function Seasons({ series }: { series: BaseItem }) {
     <Row
       title={plural(entries.length, 'Staffel', 'Staffeln')}
       data={entries}
-      itemWidth={isTV ? 124 * tvScale : 112}
+      itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
       renderItem={({ season, missing }) =>
         missing ? <MissingSeason series={series} tvdbId={tvdbId!} season={missing} /> : <JellyfinSeason series={series} season={season!} />
@@ -162,7 +164,7 @@ function Cast({ item }: { item: BaseItem }) {
     <Row
       title="Besetzung"
       data={actors}
-      itemWidth={80}
+      itemWidth={isTV ? TV.person : 80}
       keyExtractor={(person) => person.Id + person.Role}
       renderItem={(person) => <PersonCard id={person.Id} name={person.Name} role={person.Role} image={personImageUrl(session, person)} />}
     />
@@ -177,7 +179,7 @@ function Similar({ item }: { item: BaseItem }) {
     <Row
       title="Ähnliche Titel"
       data={data}
-      itemWidth={112}
+      itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(similar) => similar.Id}
       renderItem={(similar) => <PosterCard item={fromJellyfin(session, similar)} />}
     />
@@ -307,6 +309,7 @@ function ItemDetail({ id }: { id: string }) {
   const trailer = item.RemoteTrailers?.[0]?.Url
   const seriesBackdrop = item.SeriesId ? imageUrl(session, item.SeriesId, 'Backdrop', BACKDROP) : undefined
   const arr = arrRef(item)
+  const source = item.MediaSources?.find((s) => s.Id === sourceId) ?? item.MediaSources?.[0]
 
   return (
     <DetailLayout
@@ -362,26 +365,28 @@ function ItemDetail({ id }: { id: string }) {
           ) : (
             <>
               <VersionPicker sources={item.MediaSources} value={sourceId} onChange={setSourceId} />
-              <PlayActions item={item} mediaSourceId={sourceId} preferredFocus />
+              <PlayActions item={item} mediaSourceId={sourceId} preferredFocus summary={streamSummary(source?.MediaStreams)} />
             </>
           )}
           <WatchedButton item={item} />
           <FavoriteButton item={item} />
-          {!isEpisode && <AddToFolder item={folderItem} variant="secondary" />}
-          {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
-          {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
-          {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}
-          {episodeRef && <FilesButton kind="sonarr" id={episodeRef.tvdbId} title={item.Name} episode={episodeRef.episode} />}
-          {!!trailer && (
-            <Button size="lg" variant="secondary" icon={Film} onPress={() => Linking.openURL(trailer)}>
-              Trailer
-            </Button>
-          )}
-          {!isTV && (
-            <Button size="lg" variant="secondary" icon={ExternalLink} onPress={() => Linking.openURL(webUrl(session, item.Id))}>
-              In Jellyfin öffnen
-            </Button>
-          )}
+          <MoreActions>
+            {!isEpisode && <AddToFolder item={folderItem} variant="secondary" />}
+            {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
+            {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
+            {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}
+            {episodeRef && <FilesButton kind="sonarr" id={episodeRef.tvdbId} title={item.Name} episode={episodeRef.episode} />}
+            {!!trailer && (
+              <Button size="lg" variant="secondary" icon={Film} onPress={() => Linking.openURL(trailer)}>
+                Trailer
+              </Button>
+            )}
+            {!isTV && !isDemo(session) && (
+              <Button size="lg" variant="secondary" icon={ExternalLink} onPress={() => Linking.openURL(webUrl(session, item.Id))}>
+                In Jellyfin öffnen
+              </Button>
+            )}
+          </MoreActions>
         </>
       }
     >

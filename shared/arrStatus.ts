@@ -38,7 +38,7 @@ export type ArrStatus = {
   entryId?: number
   /** Quality profile it is on, for "Profil ändern". */
   profileId?: number
-  /** Streamed when played (InfiniDysk) instead of loaded: the title has no "download" tag. */
+  /** Streamed when played (a streaming mount) instead of loaded: the title has no "download" tag. */
   onDemand?: boolean
   /** Why the queue entry has a problem, when Radarr/Sonarr say it. */
   reason?: ProblemReason
@@ -81,7 +81,7 @@ type Command = {
 
 /**
  * How titles reach Jellyfin: with a "download" tag through the client carrying that tag, without it through the
- * untagged one, which streams on demand (InfiniDysk). Without a tagged client everything is a download.
+ * untagged one, which streams on demand. Without a tagged client everything is a download.
  */
 export type Delivery = { downloadTag?: number; onDemandClients: string[] }
 

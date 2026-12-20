@@ -10,8 +10,9 @@ import { useLibraryMatch } from '@shared/hooks/useLibraryMatch'
 import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
 import { ArrStatusCard } from '@/components/media/ArrStatus'
-import { usePlayMissing } from '@/components/media/PlayMissing'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
+import { MoreActions } from '@/components/media/MoreActions'
+import { usePlayMissing } from '@/components/media/PlayMissing'
 import { RequestButton } from '@/components/media/RequestButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -93,25 +94,29 @@ export default function ExternalDetail() {
       actions={
         <>
           {match ? (
-            <Button size="lg" icon={Play} onPress={() => router.push(source === 'radarr' ? playHref(match.Id) : `/item/${match.Id}`)}>
+            <Button size="lg" icon={Play} preferredFocus onPress={() => router.push(source === 'radarr' ? playHref(match.Id) : `/item/${match.Id}`)}>
               {source === 'radarr' ? 'Abspielen' : 'Zur Serie'}
             </Button>
           ) : (
-            missing.actions
+            missing.button
           )}
-          {/* Films are requested through Abspielen and Andere Wahl; a series also in parts (seasons, episodes). */}
-          {(match || source === 'sonarr') && <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />}
-          <AddToFolder item={folderItem} variant="secondary" />
-          {item.imdbId && (
-            <Button
-              size="lg"
-              variant="secondary"
-              icon={ExternalLink}
-              onPress={() => Linking.openURL(`https://www.imdb.com/title/${item.imdbId}`)}
-            >
-              IMDb
-            </Button>
-          )}
+          {/* Rarer actions behind Optionen, so the page leads with Abspielen. A series is also requested in parts. */}
+          <MoreActions>
+            {!match && missing.otherChoice}
+            {(match || source === 'sonarr') && <RequestButton kind={source} id={id} title={item.title} inArr={item.inArr} />}
+            <AddToFolder item={folderItem} variant="secondary" />
+            {item.imdbId && (
+              <Button
+                size="lg"
+                variant="secondary"
+                icon={ExternalLink}
+                onPress={() => Linking.openURL(`https://www.imdb.com/title/${item.imdbId}`)}
+              >
+                IMDb
+              </Button>
+            )}
+          </MoreActions>
+          {!match && missing.sheet}
         </>
       }
     />

@@ -83,9 +83,16 @@ export function PlayStatusBox({ box, tag, release, onAction, actionBusy }: Props
       {box.message && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{box.message}</p>}
       {release && <p className="truncate text-xs text-muted-foreground">{release}</p>}
       {box.action && box.actionLabel && onAction && (
-        <Button size="sm" variant={problem ? 'default' : 'secondary'} disabled={actionBusy} onClick={() => onAction(box.action!)}>
-          {box.actionLabel}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant={problem ? 'default' : 'secondary'} disabled={actionBusy} onClick={() => onAction(box.action!)}>
+            {box.actionLabel}
+          </Button>
+          {box.secondary && (
+            <Button size="sm" variant="secondary" onClick={() => onAction(box.secondary!)}>
+              {box.secondaryLabel}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )

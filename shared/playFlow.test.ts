@@ -59,7 +59,7 @@ describe('playBox', () => {
     const preparing = playBox({ ...base, phase: 'downloading', progress: 0.42 })
     assert.deepEqual(pick(preparing), { step: 1, tone: 'busy', title: 'Wird bereitgestellt' })
     assert.equal(preparing.progress, 0.42)
-    assert.match(preparing.detail ?? '', /InfiniDysk prüft die Datei · 42 %/)
+    assert.match(preparing.detail ?? '', /Der On Demand Dienst prüft die Datei · 42 %/)
     assert.deepEqual(pick(playBox({ ...base, phase: 'importing' })), { step: 2, tone: 'busy', title: 'Wird in Jellyfin aufgenommen' })
     assert.deepEqual(pick(playBox({ ...base, phase: 'downloaded', fileAddedAt: base.now - 10_000 })), {
       step: 2,
@@ -106,7 +106,7 @@ describe('playBox', () => {
 
   it('offers Download when the On Demand client does not answer', () => {
     const box = playBox({ ...base, phase: 'warning', reason: 'clientUnavailable' })
-    assert.equal(box.title, 'InfiniDysk antwortet nicht')
+    assert.equal(box.title, 'Der On Demand Dienst antwortet nicht')
     assert.equal(box.action, 'download')
     assert.equal(playBox({ ...base, onDemand: false, phase: 'warning', reason: 'clientUnavailable' }).action, 'otherVersion')
   })
@@ -136,6 +136,19 @@ describe('playBox', () => {
     assert.equal(box.tone, 'problem')
     assert.equal(box.message, 'Not on your server(s)')
     assert.equal(box.action, 'otherVersion')
+  })
+})
+
+describe('playBox after a long wait', () => {
+  const waiting = { ...base, requested: true, phase: 'searching' as const }
+  it('asks to load instead once On Demand takes longer than 90 s', () => {
+    const box = playBox({ ...waiting, waitingSince: base.now - 91_000 })
+    assert.deepEqual([box.title, box.action, box.secondary], ['Das dauert gerade länger', 'download', 'wait'])
+  })
+  it('stays quiet before, for downloads and once the file is in Jellyfin', () => {
+    assert.equal(playBox({ ...waiting, waitingSince: base.now - 30_000 }).title, 'Wird gesucht')
+    assert.equal(playBox({ ...waiting, onDemand: false, waitingSince: 0 }).title, 'Wird gesucht')
+    assert.equal(playBox({ ...waiting, phase: 'importing', waitingSince: 0 }).title, 'Wird in Jellyfin aufgenommen')
   })
 })
 

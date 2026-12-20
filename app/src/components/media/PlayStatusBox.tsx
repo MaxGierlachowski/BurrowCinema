@@ -156,15 +156,16 @@ export function PlayStatusBox({ box, tag, release, onAction, actionBusy }: Props
         </Text>
       )}
       {box.action && box.actionLabel && onAction && (
-        <Button
-          size="sm"
-          variant={problem ? 'default' : 'secondary'}
-          loading={actionBusy}
-          onPress={() => onAction(box.action!)}
-          className="self-start"
-        >
-          {box.actionLabel}
-        </Button>
+        <View className="flex-row flex-wrap gap-2">
+          <Button size="sm" variant={problem ? 'default' : 'secondary'} loading={actionBusy} onPress={() => onAction(box.action!)}>
+            {box.actionLabel}
+          </Button>
+          {box.secondary && (
+            <Button size="sm" variant="secondary" onPress={() => onAction(box.secondary!)}>
+              {box.secondaryLabel}
+            </Button>
+          )}
+        </View>
       )}
     </Animated.View>
   )

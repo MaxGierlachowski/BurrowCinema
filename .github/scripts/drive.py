@@ -76,6 +76,18 @@ def tap_text(text, last=False):
     return True
 
 
+def option(text, swipes=3):
+    """An action of a title page behind Optionen: opens the options first when the action is not on screen."""
+    found = find(text)
+    if found:
+        return found[0]
+    button = find_scrolling('Optionen', swipes)
+    if button is not None:
+        tap(button)
+        time.sleep(1)
+    return find_scrolling(text, swipes)
+
+
 def wait_for(text, timeout=10):
     end = time.time() + timeout
     while time.time() < end:
@@ -296,8 +308,45 @@ def play(item, name):
     return since
 
 
+def allow_notifications():
+    for allow in ['Allow', 'Zulassen']:  # Android asks for notifications right after the login
+        if find(allow):
+            tap_text(allow)
+            time.sleep(2)
+
+
+def demo_mode():
+    """Demo ansehen on the login screen: the made-up library without a server, then Demo beenden back to the login."""
+    step('demo mode')
+    if not check('login offers Demo ansehen', tap_text('Demo ansehen')):
+        return
+    time.sleep(5)
+    allow_notifications()
+    check('demo signed in', wait_for(TAB_BAR, 30))
+    check('demo home shows Weiterschauen', wait_for('Weiterschauen', 15))
+    shot('demo-home')
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    node = find_scrolling('Fuchsbau')
+    if check('demo library has Fuchsbau', node is not None):
+        tap(node)
+        check('demo detail offers Abspielen', wait_for('Abspielen', 10))
+        shot('demo-detail')
+        to_tabs()
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    scroll_top()
+    tap_text('Einstellungen')
+    time.sleep(3)
+    end = find_scrolling('Demo beenden', 6)
+    if check('settings offer Demo beenden', end is not None):
+        tap(end)
+    check('back at the login after the demo', wait_for('Benutzername', 15))
+
+
 def login_and_tabs():
     update_prompt()
+    demo_mode()
     for index, value in enumerate(['http://10.0.2.2:8096', 'max', 'secret']):
         fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
         tap(fields[index])
@@ -338,7 +387,7 @@ def folder_sheets():
     time.sleep(5)
     step('detail Dune')
     # Bottom sheets: add the open title to a new folder, then open the folder actions.
-    tap_text('Zu Ordner hinzufügen')
+    tap(option('Zu Ordner hinzufügen'))
     # The sheet slides in; on a slow emulator its name field can take a while, so wait for it.
     for _ in range(10):
         field = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
@@ -579,6 +628,7 @@ def play_on_demand():
     time.sleep(5)
     hide_keyboard()
     time.sleep(1)
+    check('Radarr results without Nicht geladen', not find('Nicht geladen'), str(texts()[:20]))
     node = next((n for n in find('Oppenheimer') if n.get('class') != 'android.widget.EditText'), None)
     if not check('Oppenheimer in the Radarr results', node is not None):
         return
@@ -588,6 +638,7 @@ def play_on_demand():
     found = texts()
     check('Abspielen before the film is in Jellyfin', 'Abspielen' in found, str(found[:20]))
     check('line with the defaults', any('On Demand' in t and 'HD-1080p' in t for t in found), str(found[:20]))
+    check('rarer actions behind Optionen', 'Optionen' in found and 'Andere Wahl' not in found, str(found[:20]))
     if not check('Oppenheimer: Abspielen', tap_text('Abspielen')):
         return
     check('status box after the press', any(wait_for(t, 6) for t in ('Wird gesucht', 'Wird bereitgestellt', 'Wird in Jellyfin aufgenommen')))
@@ -599,8 +650,8 @@ def play_on_demand():
 
 
 def change_profile():
-    """Interstellar is in Radarr but not in Jellyfin: Andere Wahl switches its profile (the list opens on Ändern)."""
-    button = find_scrolling('Andere Wahl', 3)
+    """Interstellar is in Radarr but not in Jellyfin: Andere Wahl under Optionen switches its profile (the list opens on Ändern)."""
+    button = option('Andere Wahl')
     if not check('detail offers Andere Wahl for a movie already in Radarr', button is not None):
         return
     tap(button)
@@ -638,7 +689,7 @@ def library_requests():
         return
     tap(node)
     time.sleep(4)
-    button = find_scrolling('Profil ändern', 3)
+    button = option('Profil ändern')
     if check('Dune in Jellyfin offers Profil ändern', button is not None):
         tap(button)
         if check('Dune profile sheet lists HD-1080p', wait_for('HD-1080p', 8)):
@@ -681,7 +732,10 @@ def library_requests():
     card = find_scrolling('Staffel 2', 4)
     if not check('Severance shows season 2 from Sonarr', card is not None):
         return
-    check('season 2 is marked Nicht angefragt', 'Nicht angefragt' in texts())
+    # The label sits below the card and loads with the Sonarr seasons; with fewer buttons it can end just off screen.
+    check('season 2 is marked Nicht angefragt', wait_for('Nicht angefragt', 5) or find_scrolling('Nicht angefragt', 1) is not None)
+    again = find_scrolling('Staffel 2', 2)
+    card = card if again is None else again
     tap(card)
     if not check('season sheet offers Staffel anfragen', wait_for('Staffel anfragen', 8)):
         return
@@ -697,7 +751,7 @@ def library_requests():
 def series_episode_request():
     """Severance's request button picks single episodes: episode 1 of season 2 gets monitored and searched."""
     scroll_top()
-    button = find_scrolling('Anfragen', 3)
+    button = option('Anfragen')
     if not check('Severance offers Anfragen for the series', button is not None):
         return
     tap(button)
@@ -749,12 +803,12 @@ def pick_release(title, newest=None):
 def delete_file(name, key, file_id):
     """Dateien on the open detail page: the file is listed, chosen and deleted after the confirmation."""
     scroll_top()
-    button = find_scrolling('Dateien', 3)
+    button = option('Dateien')
     if not check('detail offers Dateien', button is not None, str(texts()[:20])):
         return
     # The status above the buttons can change right after the grab and move Dateien; tap again if the sheet did not open.
     for _ in range(2):
-        tap(find_scrolling('Dateien', 3))
+        tap(option('Dateien'))
         if wait_for(name, 10):
             break
     if not check(f'files sheet lists {name}', wait_for(name, 2), str(texts()[:20])):
@@ -774,7 +828,7 @@ def key_back():
 def episode_release():
     """The page of episode 2 (the player returns there) offers its own interactive search; the picked release is grabbed in Sonarr."""
     time.sleep(2)
-    button = find_scrolling('Version wählen', 3)
+    button = option('Version wählen')
     if not check('episode page offers Version wählen', button is not None, str(texts()[:20])):
         return
     tap(button)
@@ -789,7 +843,7 @@ def episode_release():
 def dune_release():
     """Interactive search for Dune: the picked release is sent to Radarr."""
     scroll_top()
-    button = find_scrolling('Profil ändern', 3)
+    button = option('Profil ändern')
     if not check('Dune offers Profil ändern again', button is not None):
         return
     tap(button)
@@ -800,7 +854,7 @@ def dune_release():
 def series_release():
     """Interactive search for all of Severance: each season is searched, the picked season 2 pack is grabbed."""
     scroll_top()
-    button = find_scrolling('Anfragen', 3)
+    button = option('Anfragen')
     if not check('Severance offers Anfragen again', button is not None):
         return
     tap(button)

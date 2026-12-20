@@ -19,6 +19,7 @@ import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
 import { fromJellyfin } from '@shared/folders'
 import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/format'
+import { isDemo } from '@shared/demo'
 import { getItem, getSeasons, imageUrl, personImageUrl, posterUrl, webUrl, type BaseItem } from '@shared/jellyfin'
 import { shouldAskRating } from '@shared/ratings'
 
@@ -151,11 +152,13 @@ export default function ItemDetail() {
           {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
           {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}
           {episodeRef && <FilesButton kind="sonarr" id={episodeRef.tvdbId} title={item.Name} episode={episodeRef.episode} />}
-          <Button asChild size="lg" variant="secondary">
-            <a href={webUrl(session, item.Id)} target="_blank" rel="noreferrer">
-              <ExternalLink /> In Jellyfin öffnen
-            </a>
-          </Button>
+          {!isDemo(session) && (
+            <Button asChild size="lg" variant="secondary">
+              <a href={webUrl(session, item.Id)} target="_blank" rel="noreferrer">
+                <ExternalLink /> In Jellyfin öffnen
+              </a>
+            </Button>
+          )}
         </>
       }
     >

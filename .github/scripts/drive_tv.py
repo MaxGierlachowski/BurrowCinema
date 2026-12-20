@@ -60,6 +60,7 @@ def login():
     if not focused():
         key('KEYCODE_DPAD_DOWN')  # some TVs only show focus after the first key
     check('a node is focused on the login screen', focused())
+    check('server step offers the demo', find('Ohne Server: Demo ansehen'))
     # The server field is the first input; typed keys reach a focused field without opening the keyboard.
     for _ in range(4):
         fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
@@ -137,8 +138,13 @@ def series_detail():
     if not sidebar('Serien'):
         return
     key('KEYCODE_DPAD_CENTER')
-    check('series detail shows Dateien', wait_for('Dateien', 20))
-    check('series detail shows the logo', bool(find('Severance')))
+    if check('series detail shows Optionen', wait_for('Optionen', 20)):
+        # Check the logo first: opening Optionen can scroll it out of view.
+        check('series detail shows the logo', bool(find('Severance')))
+        # Dateien and the other rare actions sit behind Optionen, next to Abspielen.
+        if check('focus Optionen', focus_to('Optionen', 'RIGHT', 6), str(focused())):
+            key('KEYCODE_DPAD_CENTER')
+            check('series detail shows Dateien', wait_for('Dateien', 5))
     time.sleep(5)  # artwork and the deferred rows are drawn by now
     check('app alive on the series detail', alive() and in_front())
     key('KEYCODE_BACK', pause=3)
