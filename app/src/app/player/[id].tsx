@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router'
-import { AppleTvPlayerScreen } from '@/components/player/AppleTvPlayer'
+import { Platform } from 'react-native'
+import { ApplePlayerScreen } from '@/components/player/ApplePlayerScreen'
 import { CastScreen } from '@/components/player/CastScreen'
 import { PlayerScreen } from '@/components/player/PlayerScreen'
 import { useCasting } from '@/lib/cast'
@@ -21,7 +22,8 @@ export default function PlayerRoute() {
   }
   // A new key per item: the next episode (router.replace) starts with fresh player state.
   // Connecting or disconnecting a Chromecast swaps the screens; the position goes along (lib/cast.tsx).
-  // Apple TV plays in Apple's own player.
-  if (isAppleTV) return <AppleTvPlayerScreen key={id} id={id} params={params} />
-  return casting ? <CastScreen key={id} id={id} params={params} /> : <PlayerScreen key={id} id={id} params={params} />
+  // Apple TV and iPhone play in Apple's own player.
+  if (isAppleTV) return <ApplePlayerScreen key={id} id={id} params={params} />
+  if (casting) return <CastScreen key={id} id={id} params={params} />
+  return Platform.OS === 'ios' ? <ApplePlayerScreen key={id} id={id} params={params} /> : <PlayerScreen key={id} id={id} params={params} />
 }

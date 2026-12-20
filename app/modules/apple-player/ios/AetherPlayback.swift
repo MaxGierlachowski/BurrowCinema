@@ -6,7 +6,8 @@ import UIKit
 /**
  AetherEngine under Apple's player UI: it reads the file from Jellyfin on the device, turns what AVPlayer cannot play
  (DTS, TrueHD, Matroska) into what it can and hands its AVPlayer to the controller, so the remote, info panel, track
- menus and Now Playing stay Apple's. It owns the TV's display switch (AetherEngine docs/guide.md, tvOS host setup).
+ menus and Now Playing stay Apple's. On Apple TV it owns the TV's display switch (AetherEngine docs/guide.md, tvOS
+ host setup).
  Picture subtitles (PGS, DVD, DVB) are drawn here over the video; text subtitles are renditions in the system menu.
  */
 @MainActor
@@ -54,7 +55,11 @@ final class AetherPlayback {
       file.url.map { ExternalSubtitleTrack(url: $0, name: file.label, language: file.language) }
     }
     options.initialSubtitleTrackID = record.subtitleStreamIndex >= 0 ? record.subtitleStreamIndex : nil
-    options.matchContentEnabled = controller.view.window?.avDisplayManager.isDisplayCriteriaMatchingEnabled ?? true
+    // Mirrors the TV's Match Content setting; false would tone-map HDR to SDR (AetherEngine docs/api.md, Display and
+    // HDR). The iPhone's display shows HDR itself, so it keeps the default.
+    #if os(tvOS)
+      options.matchContentEnabled = controller.view.window?.avDisplayManager.isDisplayCriteriaMatchingEnabled ?? true
+    #endif
     engine.setExternalMetadata(metadata)
     // The start position goes with the load: a seek right after it restarts the stream (device test 2026-12-17).
     let start = record.startSeconds > 0 ? record.startSeconds : nil

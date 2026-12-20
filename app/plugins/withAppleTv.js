@@ -16,7 +16,7 @@ const FILES = ['ContentProvider.swift', 'Info.plist', `${TARGET}.entitlements`]
 const appGroup = (config) => `group.${config.ios.bundleIdentifier}`
 
 // The tvOS version the app needs, set once in app.json (config-tv's tvosDeploymentTarget, which sets the app target).
-// 26.0 because the player engine's frameworks (modules/tv-player) declare it.
+// 26.0 because the player engine's frameworks (modules/apple-player) declare it.
 function deploymentTarget(config) {
   const tv = config.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === '@react-native-tvos/config-tv')
   const target = tv?.[1]?.tvosDeploymentTarget
@@ -37,7 +37,7 @@ const withAppleTvBundleEnv = (config) =>
     },
   ])
 
-// The Podfile's platform reads ios.deploymentTarget; pods (TvPlayer) may not need more than the app.
+// The Podfile's platform reads ios.deploymentTarget; pods (ApplePlayer) may not need more than the app.
 const withPodsDeploymentTarget = (config) =>
   withPodfileProperties(config, (mod) => {
     mod.modResults['ios.deploymentTarget'] = deploymentTarget(config)

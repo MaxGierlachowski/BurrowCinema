@@ -2,17 +2,17 @@ import { AVPLAYER_AUDIO, type DeviceCaps, type PlayerKind } from './deviceProfil
 import type { MediaSourceInfo, MediaStream } from './jellyfin'
 
 /**
- * The two players of the Apple TV app, both under Apple's player UI: Apple's own (AVPlayer) and AetherEngine, which
+ * The two players of the Apple TV and iPhone app, both under Apple's player UI: Apple's own (AVPlayer) and AetherEngine, which
  * reads the file on the device and hands AVPlayer what it can play. AetherEngine plays files directly that Apple's
  * player only gets converted by the server: DTS and TrueHD sound, picture subtitles, subtitles over HDR.
  * (Android picks between ExoPlayer and mpv: shared/deviceProfile.ts choosePlayer.)
  */
-export type AppleTvPlayer = Extract<PlayerKind, 'avplayer' | 'aether'>
+export type ApplePlayerKind = Extract<PlayerKind, 'avplayer' | 'aether'>
 
 /** Which player plays and why, in words for the info panel ("Technik") and the playback log. */
 export type PlayerChoice = { player: PlayerKind; reason: string }
 
-export const PLAYER_NAME: Record<AppleTvPlayer, string> = { avplayer: 'Apple-Player', aether: 'AetherEngine' }
+export const PLAYER_NAME: Record<ApplePlayerKind, string> = { avplayer: 'Apple-Player', aether: 'AetherEngine' }
 
 
 /** Picture subtitles; the server burns them into the picture for Apple's player. */
@@ -21,8 +21,8 @@ const PICTURE_SUBTITLES = new Set(['pgssub', 'pgs', 'hdmv_pgs_subtitle', 'dvdsub
 const codec = (stream?: MediaStream) => stream?.Codec?.toLowerCase() ?? ''
 
 /**
- * AetherEngine hands H.264 and HEVC (AV1 where the Apple TV decodes it) to the hardware decoder. Anything else it
- * decodes in software, too slow on an Apple TV for films, so that stays with the server's conversion.
+ * AetherEngine hands H.264 and HEVC (AV1 where the device decodes it) to the hardware decoder. Anything else it
+ * decodes in software into its own layer, which Apple's player UI cannot show, so that stays with the server's conversion.
  */
 export function engineDecodesVideo(source: MediaSourceInfo, caps: DeviceCaps) {
   const video = codec(source.MediaStreams?.find((m) => m.Type === 'Video'))
@@ -55,7 +55,7 @@ export type SelectedTracks = { audioStreamIndex?: number; subtitleStreamIndex?: 
  * the server to convert more than the container, and the video goes to the hardware decoder; otherwise Apple's
  * player, as before AetherEngine. A title AetherEngine cannot decode in hardware always goes to Apple's player.
  */
-export function chooseAppleTvPlayer(source: MediaSourceInfo, tracks: SelectedTracks, caps: DeviceCaps, setting: 'auto' | PlayerKind): PlayerChoice {
+export function chooseApplePlayer(source: MediaSourceInfo, tracks: SelectedTracks, caps: DeviceCaps, setting: 'auto' | PlayerKind): PlayerChoice {
   if (setting !== 'auto' && setting !== 'aether') return { player: 'avplayer', reason: 'Einstellung Immer Apple-Player' }
   if (!engineDecodesVideo(source, caps)) return { player: 'avplayer', reason: 'Video nur über den Server' }
   if (setting === 'aether') return { player: 'aether', reason: 'Einstellung Immer AetherEngine' }
