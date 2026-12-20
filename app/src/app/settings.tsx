@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner-native'
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
+import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
 import { NotificationsCard } from '@/components/draws/NotificationsCard'
@@ -135,6 +136,18 @@ function JellyfinCard() {
       },
     ])
 
+  if (isDemo(session)) {
+    return (
+      <Card>
+        <CardTitle>Demo Modus</CardTitle>
+        <CardDescription>Ausgedachte Filme und Serien, ohne Jellyfin Server. Änderungen gelten nur, bis die App geschlossen wird.</CardDescription>
+        <Button variant="secondary" size="lg" icon={LogOut} onPress={signOut} className="self-start">
+          Demo beenden
+        </Button>
+      </Card>
+    )
+  }
+
   return (
     <Card>
       <CardTitle>Jellyfin</CardTitle>
@@ -156,6 +169,7 @@ function JellyfinCard() {
 
 /** Opened from the gear in the library (phone) or the sidebar (TV), on the stack. */
 export default function Settings() {
+  const demo = isDemo(useSession())
   return (
     <Screen>
       {!isTV && <View className="h-12" />}
@@ -170,7 +184,7 @@ export default function Settings() {
             <View className="gap-4">
               <PlaybackSettingsCard />
               <JellyfinCard />
-              {!isTV && features.quickConnect && <TvConnectCard />}
+              {!isTV && features.quickConnect && !demo && <TvConnectCard />}
               <ArrCard kind="radarr" />
               <ArrCard kind="sonarr" />
               <DrawServerCard />

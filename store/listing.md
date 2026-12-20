@@ -10,6 +10,8 @@ steps are in `docs/google-play.md`.
 - Price: free, no ads, no in-app purchases
 - Default language: German (de-DE); the app UI is German only
 
+Review access: no account needed. Reviewers tap „Demo ansehen“ on the sign in screen (TV: „Ohne Server: Demo ansehen“), which shows a made-up library with playable clips. Screenshots can come from the demo too.
+
 Rules for the listing (Google Play policy on intellectual property): describe the app as a Jellyfin client; do not
 mention indexers, torrents or downloads of releases (the Play build hides the release list), and use screenshots with
 media you have the rights to show (for example the Blender open movies), never posters of commercial films.

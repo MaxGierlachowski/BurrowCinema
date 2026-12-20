@@ -32,8 +32,9 @@ zurückgesetzt werden.
 ## Angaben in der Play Console
 
 - **Datenschutzerklärung**: https://maxgierlachowski.github.io/BurrowCinema/privacy.html
-- **App Zugriff**: Anmeldung nötig. Für die Prüfung braucht Google Zugangsdaten zu einem Jellyfin Server (Adresse,
-  Benutzer, Passwort); für den internen Test wird nicht geprüft.
+- **App Zugriff**: Anmeldung nötig, aber ohne Zugangsdaten prüfbar. Hinweis für die Prüfung: „Auf dem Anmeldebildschirm
+  auf ‚Demo ansehen‘ tippen (auf dem TV: ‚Ohne Server: Demo ansehen‘). Die App startet dann mit ausgedachten Filmen und
+  Serien und zeigt alles, was ein angemeldeter Nutzer sieht. Beenden unter Einstellungen, Demo beenden.“
 - **Werbung**: keine.
 - **Datensicherheit**: Die App überträgt nichts an den Entwickler. Daten gehen nur an Server, die der Nutzer selbst
   einträgt (Jellyfin, optional BurrowCinema Server, Radarr, Sonarr). Je nach Auslegung von Google: „Keine Daten

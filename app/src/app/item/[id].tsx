@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Film, ListVideo, Play } from '
 import { useState } from 'react'
 import { Linking, View } from 'react-native'
 import { getArrSettings, type ArrKind } from '@shared/arr'
+import { isDemo } from '@shared/demo'
 import { fromJellyfin } from '@shared/folders'
 import { formatRating, formatRuntime, plural, streamSummary, ticksToMinutes } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
@@ -380,7 +381,7 @@ function ItemDetail({ id }: { id: string }) {
                 Trailer
               </Button>
             )}
-            {!isTV && (
+            {!isTV && !isDemo(session) && (
               <Button size="lg" variant="secondary" icon={ExternalLink} onPress={() => Linking.openURL(webUrl(session, item.Id))}>
                 In Jellyfin öffnen
               </Button>

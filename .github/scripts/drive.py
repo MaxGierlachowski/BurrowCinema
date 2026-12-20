@@ -308,8 +308,45 @@ def play(item, name):
     return since
 
 
+def allow_notifications():
+    for allow in ['Allow', 'Zulassen']:  # Android asks for notifications right after the login
+        if find(allow):
+            tap_text(allow)
+            time.sleep(2)
+
+
+def demo_mode():
+    """Demo ansehen on the login screen: the made-up library without a server, then Demo beenden back to the login."""
+    step('demo mode')
+    if not check('login offers Demo ansehen', tap_text('Demo ansehen')):
+        return
+    time.sleep(5)
+    allow_notifications()
+    check('demo signed in', wait_for(TAB_BAR, 30))
+    check('demo home shows Weiterschauen', wait_for('Weiterschauen', 15))
+    shot('demo-home')
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    node = find_scrolling('Fuchsbau')
+    if check('demo library has Fuchsbau', node is not None):
+        tap(node)
+        check('demo detail offers Abspielen', wait_for('Abspielen', 10))
+        shot('demo-detail')
+        to_tabs()
+    tap_text('Bibliothek', last=True)
+    time.sleep(3)
+    scroll_top()
+    tap_text('Einstellungen')
+    time.sleep(3)
+    end = find_scrolling('Demo beenden', 6)
+    if check('settings offer Demo beenden', end is not None):
+        tap(end)
+    check('back at the login after the demo', wait_for('Benutzername', 15))
+
+
 def login_and_tabs():
     update_prompt()
+    demo_mode()
     for index, value in enumerate(['http://10.0.2.2:8096', 'max', 'secret']):
         fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
         tap(fields[index])

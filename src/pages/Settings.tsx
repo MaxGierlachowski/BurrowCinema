@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
 import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
+import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
 
 function ArrCard({ kind }: { kind: ArrKind }) {
@@ -80,6 +81,7 @@ function McpCard() {
 
 export default function Settings() {
   const session = useSession()
+  const demo = isDemo(session)
   const { signOut } = useAuth()
 
   return (
@@ -88,14 +90,20 @@ export default function Settings() {
       <div className="space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Jellyfin</CardTitle>
+            <CardTitle>{demo ? 'Demo Modus' : 'Jellyfin'}</CardTitle>
             <CardDescription>
-              Angemeldet als <span className="text-foreground">{session.userName}</span> auf {session.server}
+              {demo ? (
+                'Ausgedachte Filme und Serien, ohne Jellyfin Server. Änderungen gelten nur bis zum Neuladen.'
+              ) : (
+                <>
+                  Angemeldet als <span className="text-foreground">{session.userName}</span> auf {session.server}
+                </>
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <PasswordDialog />
-            <Button variant="secondary" size="lg" onClick={signOut}><LogOut /> Abmelden</Button>
+            {!demo && <PasswordDialog />}
+            <Button variant="secondary" size="lg" onClick={signOut}><LogOut /> {demo ? 'Demo beenden' : 'Abmelden'}</Button>
           </CardContent>
         </Card>
         <ArrCard kind="radarr" />
