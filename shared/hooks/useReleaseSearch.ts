@@ -9,6 +9,7 @@ import {
   type RequestOptions,
   type SeriesScope,
 } from '../arr'
+import { t } from '../i18n'
 
 /** Long lists are cut, a TV would struggle with hundreds of rows and nobody scrolls that far. */
 const SHOWN = 100
@@ -16,11 +17,11 @@ const SHOWN = 100
 export type ReleaseSort = 'best' | 'newest' | 'quality' | 'size' | 'seeders'
 
 export const RELEASE_SORTS: { value: ReleaseSort; label: string }[] = [
-  { value: 'best', label: 'Empfohlen' },
-  { value: 'newest', label: 'Neueste' },
-  { value: 'quality', label: 'Qualität' },
-  { value: 'size', label: 'Größe' },
-  { value: 'seeders', label: 'Seeder' },
+  { value: 'best', label: t('Empfohlen') },
+  { value: 'newest', label: t('Neueste') },
+  { value: 'quality', label: t('Qualität') },
+  { value: 'size', label: t('Größe') },
+  { value: 'seeders', label: t('Seeder') },
 ]
 
 // Missing values sort last; equal ones keep Radarr's and Sonarr's own order.

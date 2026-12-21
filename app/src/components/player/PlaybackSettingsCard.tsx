@@ -11,54 +11,55 @@ import {
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Choice, type Option } from '@/components/ui/choice'
 import { isAppleTV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 const seconds = (values: number[], zero?: string): Option<number>[] =>
-  values.map((value) => ({ value, label: value === 0 && zero ? zero : `${value} s` }))
+  values.map((value) => ({ value, label: value === 0 && zero ? zero : t`${value} s` }))
 const ON_OFF: Option<boolean>[] = [
-  { value: true, label: 'An' },
-  { value: false, label: 'Aus' },
+  { value: true, label: t('An') },
+  { value: false, label: t('Aus') },
 ]
 const PLAYERS: Option<PlaybackSettings['player']>[] = [
-  { value: 'auto', label: 'Automatisch' },
+  { value: 'auto', label: t('Automatisch') },
   { value: 'exo', label: 'ExoPlayer' },
   { value: 'mpv', label: 'mpv' },
 ]
 const SEGMENT_ACTIONS: Option<SegmentAction>[] = [
-  { value: 'off', label: 'Aus' },
+  { value: 'off', label: t('Aus') },
   { value: 'button', label: 'Button' },
-  { value: 'auto', label: 'Automatisch' },
+  { value: 'auto', label: t('Automatisch') },
 ]
 const SEGMENTS: Option<MediaSegmentType>[] = [
   { value: 'Intro', label: 'Intro' },
-  { value: 'Outro', label: 'Abspann' },
-  { value: 'Recap', label: 'Rückblick' },
-  { value: 'Preview', label: 'Vorschau' },
-  { value: 'Commercial', label: 'Werbung' },
+  { value: 'Outro', label: t('Abspann') },
+  { value: 'Recap', label: t('Rückblick') },
+  { value: 'Preview', label: t('Vorschau') },
+  { value: 'Commercial', label: t('Werbung') },
 ]
 const APPLE_PLAYERS: Option<PlaybackSettings['player']>[] = [
-  { value: 'auto', label: 'Automatisch' },
-  { value: 'avplayer', label: 'Immer Apple-Player' },
-  { value: 'aether', label: 'Immer AetherEngine' },
+  { value: 'auto', label: t('Automatisch') },
+  { value: 'avplayer', label: t('Immer Apple-Player') },
+  { value: 'aether', label: t('Immer AetherEngine') },
 ]
 const APPLE_PLAYER_HINT: Partial<Record<PlaybackSettings['player'], string>> = {
   auto:
-    'AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.',
-  avplayer: 'Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.',
-  aether: 'AetherEngine spielt alles, was das Gerät in Hardware dekodiert. Zum Ausprobieren.',
+    t('AetherEngine spielt, was sonst der Server umwandeln müsste: DTS und TrueHD Ton, Bilduntertitel (Blu-ray), Untertitel bei HDR. Alles andere spielt der Apple-Player.'),
+  avplayer: t('Wie vor AetherEngine: der Server wandelt um, was der Apple-Player nicht abspielt. Wenn AetherEngine Probleme macht.'),
+  aether: t('AetherEngine spielt alles, was das Gerät in Hardware dekodiert. Zum Ausprobieren.'),
 }
 const ENGINE_AUDIO: Option<PlaybackSettings['engineAudio']>[] = [
-  { value: 'lossless', label: 'Verlustfrei' },
-  { value: 'compatible', label: 'Kompatibel' },
+  { value: 'lossless', label: t('Verlustfrei') },
+  { value: 'compatible', label: t('Kompatibel') },
 ]
 const ENGINE_AUDIO_HINT: Record<PlaybackSettings['engineAudio'], string> = {
-  lossless: 'Als FLAC in voller Qualität. Braucht einen AV Receiver oder eine Soundbar an eARC. Kommt nur Stereo an, Kompatibel wählen.',
-  compatible: 'Als Dolby Digital Plus 5.1. Für Soundbars an ARC und Fernseher ohne eARC.',
+  lossless: t('Als FLAC in voller Qualität. Braucht einen AV Receiver oder eine Soundbar an eARC. Kommt nur Stereo an, Kompatibel wählen.'),
+  compatible: t('Als Dolby Digital Plus 5.1. Für Soundbars an ARC und Fernseher ohne eARC.'),
 }
 const SUBTITLE_SIZES: Option<PlaybackSettings['subtitleSize']>[] = [
-  { value: 'small', label: 'Klein' },
-  { value: 'medium', label: 'Mittel' },
-  { value: 'large', label: 'Groß' },
-  { value: 'xlarge', label: 'Sehr groß' },
+  { value: 'small', label: t('Klein') },
+  { value: 'medium', label: t('Mittel') },
+  { value: 'large', label: t('Groß') },
+  { value: 'xlarge', label: t('Sehr groß') },
 ]
 
 /** "Wiedergabe" settings. Stored on this device only, because phone and TV need different values. */
@@ -68,8 +69,8 @@ export function PlaybackSettingsCard() {
 
   return (
     <Card>
-      <CardTitle>Wiedergabe</CardTitle>
-      <CardDescription>Gilt nur für dieses Gerät.</CardDescription>
+      <CardTitle>{t('Wiedergabe')}</CardTitle>
+      <CardDescription>{t('Gilt nur für dieses Gerät.')}</CardDescription>
       {Platform.OS === 'ios' && (
         <>
           <Choice
@@ -82,7 +83,7 @@ export function PlaybackSettingsCard() {
           {/* The choice is about soundbars and receivers on the TV; the iPhone plays lossless. */}
           {isAppleTV && settings.player !== 'avplayer' && (
             <Choice
-              label="Ton bei DTS und TrueHD"
+              label={t('Ton bei DTS und TrueHD')}
               hint={ENGINE_AUDIO_HINT[settings.engineAudio]}
               options={ENGINE_AUDIO}
               value={settings.engineAudio}
@@ -92,7 +93,7 @@ export function PlaybackSettingsCard() {
         </>
       )}
       <Choice
-        label="Maximale Bitrate"
+        label={t('Maximale Bitrate')}
         options={BITRATE_OPTIONS}
         value={settings.maxBitrate}
         onChange={(maxBitrate) => update({ maxBitrate })}
@@ -100,34 +101,34 @@ export function PlaybackSettingsCard() {
       {Platform.OS === 'android' && (
         <Choice
           label="Player"
-          hint="Automatisch nimmt ExoPlayer und für Formate, die das Gerät nicht selbst kann, mpv. So muss der Server fast nie umwandeln."
+          hint={t('Automatisch nimmt ExoPlayer und für Formate, die das Gerät nicht selbst kann, mpv. So muss der Server fast nie umwandeln.')}
           options={PLAYERS}
           value={settings.player}
           onChange={(player) => update({ player })}
         />
       )}
       <Choice
-        label="Beim Fortsetzen zurückspulen"
-        options={seconds([0, 5, 10, 15, 30], 'Aus')}
+        label={t('Beim Fortsetzen zurückspulen')}
+        options={seconds([0, 5, 10, 15, 30], t('Aus'))}
         value={settings.resumeRewindSeconds}
         onChange={(resumeRewindSeconds) => update({ resumeRewindSeconds })}
       />
       <Choice
-        label="Spulen um"
+        label={t('Spulen um')}
         options={seconds([5, 10, 15, 30])}
         value={settings.skipSeconds}
         onChange={(skipSeconds) => update({ skipSeconds })}
       />
       <Choice
-        label="Nächste Folge automatisch abspielen"
-        hint="Nur wenn es auch im Jellyfin Profil eingeschaltet ist."
+        label={t('Nächste Folge automatisch abspielen')}
+        hint={t('Nur wenn es auch im Jellyfin Profil eingeschaltet ist.')}
         options={ON_OFF}
         value={settings.autoPlayNext}
         onChange={(autoPlayNext) => update({ autoPlayNext })}
       />
       {settings.autoPlayNext && (
         <Choice
-          label="Countdown bis zur nächsten Folge"
+          label={t('Countdown bis zur nächsten Folge')}
           options={seconds([5, 10, 15, 30])}
           value={settings.autoPlayNextSeconds}
           onChange={(autoPlayNextSeconds) => update({ autoPlayNextSeconds })}
@@ -136,14 +137,14 @@ export function PlaybackSettingsCard() {
       {SEGMENTS.map((segment) => (
         <Choice
           key={segment.value}
-          label={`${segment.label} überspringen`}
+          label={t`${segment.label} überspringen`}
           options={SEGMENT_ACTIONS}
           value={settings.segmentActions[segment.value]}
           onChange={(action) => update({ segmentActions: { ...settings.segmentActions, [segment.value]: action } })}
         />
       ))}
       <Choice
-        label="Untertitelgröße"
+        label={t('Untertitelgröße')}
         options={SUBTITLE_SIZES}
         value={settings.subtitleSize}
         onChange={(subtitleSize) => update({ subtitleSize })}

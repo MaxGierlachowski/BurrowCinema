@@ -82,7 +82,8 @@ for (const locale of locales) {
 
 async function screenshots(localizationId, locale) {
   const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${localizationId}/appScreenshotSets`)).data
-  for (const [displayType, dir] of Object.entries(config.screenshots)) {
+  for (const [displayType, root] of Object.entries(config.screenshots)) {
+    const dir = `${root}/${locale}`
     if (!existsSync(dir)) continue
     const files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort()
     let set = sets.find((s) => s.attributes.screenshotDisplayType === displayType)

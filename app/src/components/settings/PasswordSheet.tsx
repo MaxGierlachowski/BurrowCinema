@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 type FieldProps = {
   label: string
@@ -56,7 +57,7 @@ export function PasswordSheet({ onClose }: { onClose: () => void }) {
     try {
       await changePassword(session, current, next)
       haptic.success()
-      toast.success('Passwort geändert')
+      toast.success(t('Passwort geändert'))
       onClose()
     } catch (err) {
       haptic.error()
@@ -70,18 +71,18 @@ export function PasswordSheet({ onClose }: { onClose: () => void }) {
     <Sheet
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Passwort ändern"
-      description="Gilt für deinen Jellyfin Account, also auch für alle anderen Jellyfin Apps."
+      title={t('Passwort ändern')}
+      description={t('Gilt für deinen Jellyfin Account, also auch für alle anderen Jellyfin Apps.')}
       footer={
         <Button size="lg" loading={saving} disabled={!!problem} onPress={save}>
-          Speichern
+          {t('Speichern')}
         </Button>
       }
     >
       <View className="gap-4">
-        <PasswordField label="Aktuelles Passwort" value={current} onChange={setCurrent} onSubmit={() => newRef.current?.focus()} />
-        <PasswordField ref={newRef} label="Neues Passwort" value={next} onChange={setNext} onSubmit={() => repeatRef.current?.focus()} />
-        <PasswordField ref={repeatRef} label="Neues Passwort wiederholen" value={repeat} onChange={setRepeat} onSubmit={save} last />
+        <PasswordField label={t('Aktuelles Passwort')} value={current} onChange={setCurrent} onSubmit={() => newRef.current?.focus()} />
+        <PasswordField ref={newRef} label={t('Neues Passwort')} value={next} onChange={setNext} onSubmit={() => repeatRef.current?.focus()} />
+        <PasswordField ref={repeatRef} label={t('Neues Passwort wiederholen')} value={repeat} onChange={setRepeat} onSubmit={save} last />
         {!!repeat && !!problem && <Text className="text-sm text-destructive">{problem}</Text>}
       </View>
     </Sheet>

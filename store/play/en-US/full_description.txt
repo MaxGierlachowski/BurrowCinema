@@ -1,4 +1,4 @@
-BurrowCinema is a lean client for your own Jellyfin server. Sign in with your Jellyfin account and watch your movies and shows on your phone or TV. The app is in German.
+BurrowCinema is a lean client for your own Jellyfin server. Sign in with your Jellyfin account and watch your movies and shows on your phone or TV. The app is available in English and German.
 
 YOUR LIBRARY
 • Continue watching, next up and recently added at a glance

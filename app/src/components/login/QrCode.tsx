@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import Svg, { Path, Rect } from 'react-native-svg'
 // The core encoder only, pure JavaScript; the package entry pulls in renderers for Node and the browser.
 import { create } from 'qrcode/lib/core/qrcode'
+import { t } from '@shared/i18n'
 
 const QUIET = 2 // light border in modules, scanners need it
 
@@ -20,7 +21,7 @@ export function QrCode({ value, size }: { value: string; size: number }) {
   }, [value])
 
   return (
-    <View accessibilityLabel="QR Code für Quick Connect" style={{ width: size, height: size }}>
+    <View accessibilityLabel={t('QR Code für Quick Connect')} style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`}>
         <Rect width={count} height={count} fill="#ffffff" />
         <Path d={path} fill="#000000" />

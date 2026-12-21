@@ -28,6 +28,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { isTV, TV, tvPageScrollProps } from '@/lib/tv'
 import { listen, voiceAvailable } from '@/lib/voice'
+import { t } from '@shared/i18n'
 
 function useDebounced(value: string, delay = 400) {
   const [debounced, setDebounced] = useState(value)
@@ -82,14 +83,14 @@ function VoiceButton({ onResult }: { onResult: (text: string) => void }) {
       size="icon-lg"
       icon={Mic}
       loading={busy}
-      accessibilityLabel="Sprachsuche"
+      accessibilityLabel={t('Sprachsuche')}
       onPress={async () => {
         setBusy(true)
         try {
           const text = await listen()
           if (text) onResult(text)
         } catch {
-          toast.error('Sprachsuche ist auf diesem Gerät nicht verfügbar')
+          toast.error(t('Sprachsuche ist auf diesem Gerät nicht verfügbar'))
         } finally {
           setBusy(false)
         }
@@ -110,7 +111,7 @@ function ArrSheet({
   onChange: () => void
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`${ARR_LABEL[kind]} verbinden`} description={ARR_HINT(kind)}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={t`${ARR_LABEL[kind]} verbinden`} description={ARR_HINT(kind)}>
       <ArrForm
         key={kind}
         kind={kind}
@@ -136,7 +137,7 @@ function MoreResults({ term }: { term: string }) {
     <>
       {!!episodes.data?.Items.length && (
         <Row
-          title="Folgen"
+          title={t('Folgen')}
           className="mt-8"
           data={episodes.data.Items}
           itemWidth={isTV ? TV.wide : 220}
@@ -146,7 +147,7 @@ function MoreResults({ term }: { term: string }) {
       )}
       {!!people.data?.length && (
         <Row
-          title="Personen"
+          title={t('Personen')}
           className="mt-8"
           data={people.data}
           itemWidth={isTV ? TV.person : 80}
@@ -161,19 +162,19 @@ function MoreResults({ term }: { term: string }) {
 function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; knownIds: Set<string> }) {
   const query = useQuery({ queryKey: ['arr-search', kind, term], queryFn: () => searchArr(kind, term) })
   const results = query.data?.filter((item) => !knownIds.has(item.id)) ?? []
-  const label = kind === 'radarr' ? 'Filme' : 'Serien'
+  const label = kind === 'radarr' ? t('Filme') : t('Serien')
 
   const card = (item: ArrItem) => (
     <PosterCard
       item={fromArr(item)}
       // Like on a streaming service, a title that is not there yet looks the same and plays on demand.
-      badge={item.inArr ? <ArrStatusBadge kind={kind} id={item.id} fallback="Angefragt" /> : undefined}
+      badge={item.inArr ? <ArrStatusBadge kind={kind} id={item.id} fallback={t('Angefragt')} /> : undefined}
     />
   )
   if (isTV && results.length) {
     return (
       <Row
-        title={`Weitere ${label}`}
+        title={t`Weitere ${label}`}
         data={results.slice(0, 24)}
         itemWidth={TV.poster}
         keyExtractor={(item) => item.id}
@@ -182,14 +183,14 @@ function ArrResults({ kind, term, knownIds }: { kind: ArrKind; term: string; kno
     )
   }
   return (
-    <Section title={`Weitere ${label}`}>
+    <Section title={t`Weitere ${label}`}>
       {query.isLoading && <Skeletons />}
       {query.isError && (
         <Text className="text-sm text-destructive">
           {ARR_LABEL[kind]}: {query.error.message}
         </Text>
       )}
-      {query.isSuccess && results.length === 0 && <Text className="text-sm text-muted-foreground">Keine weiteren Treffer.</Text>}
+      {query.isSuccess && results.length === 0 && <Text className="text-sm text-muted-foreground">{t('Keine weiteren Treffer.')}</Text>}
       <WrapGrid data={results.slice(0, 24)} keyExtractor={(item) => item.id} renderItem={card} />
     </Section>
   )
@@ -242,7 +243,7 @@ export default function Search() {
               <Input
                 value={input}
                 onChangeText={setInput}
-                placeholder="Filme und Serien suchen"
+                placeholder={t('Filme und Serien suchen')}
                 returnKeyType="search"
                 autoCorrect={false}
                 className="pl-11 pr-12"
@@ -256,7 +257,7 @@ export default function Search() {
                   variant="ghost"
                   size="icon"
                   icon={X}
-                  accessibilityLabel="Suche löschen"
+                  accessibilityLabel={t('Suche löschen')}
                   onPress={() => setInput('')}
                   className="absolute right-0.5"
                 />
@@ -270,11 +271,11 @@ export default function Search() {
           <View className="mt-8">
             <EmptyState
               icon={BurrowMark}
-              title="Was möchtest du finden?"
+              title={t('Was möchtest du finden?')}
               text={
                 <>
-                  Gesucht wird in deiner Jellyfin Bibliothek und, wenn eingerichtet, auch in{' '}
-                  <ArrLink kind="radarr" connected={!!arr.radarr} onPress={openArr} /> und{' '}
+                  {t('Gesucht wird in deiner Jellyfin Bibliothek und, wenn eingerichtet, auch in')}{' '}
+                  <ArrLink kind="radarr" connected={!!arr.radarr} onPress={openArr} /> {t('und')}{' '}
                   <ArrLink kind="sonarr" connected={!!arr.sonarr} onPress={openArr} />.
                 </>
               }
@@ -284,7 +285,7 @@ export default function Search() {
               <View className="mt-4 flex-row justify-center gap-3">
                 {(['radarr', 'sonarr'] as const).map((kind) => (
                   <Button key={kind} variant="secondary" icon={arr[kind] ? CheckCircle2 : undefined} onPress={() => openArr(kind)}>
-                    {`${ARR_LABEL[kind]} verbinden`}
+                    {t`${ARR_LABEL[kind]} verbinden`}
                   </Button>
                 ))}
               </View>
@@ -294,7 +295,7 @@ export default function Search() {
 
         {searching && library.isSuccess && isTV && items.length > 0 && (
           <Row
-            title="In deiner Bibliothek"
+            title={t('In deiner Bibliothek')}
             data={items}
             itemWidth={TV.poster}
             keyExtractor={(item) => item.Id}
@@ -302,8 +303,8 @@ export default function Search() {
           />
         )}
         {searching && library.isSuccess && (!isTV || items.length === 0) && (
-          <Section title="In deiner Bibliothek">
-            {items.length === 0 && <Text className="text-sm text-muted-foreground">Nichts gefunden.</Text>}
+          <Section title={t('In deiner Bibliothek')}>
+            {items.length === 0 && <Text className="text-sm text-muted-foreground">{t('Nichts gefunden.')}</Text>}
             <WrapGrid
               data={items}
               keyExtractor={(item) => item.Id}
@@ -314,9 +315,9 @@ export default function Search() {
         {searching && library.isSuccess && <MoreResults term={term} />}
         {searching && library.isError && (
           <View className="mt-8">
-            <EmptyState icon={BurrowMark} title="Suche fehlgeschlagen" text={library.error.message}>
+            <EmptyState icon={BurrowMark} title={t('Suche fehlgeschlagen')} text={library.error.message}>
               <Button variant="secondary" onPress={() => library.refetch()}>
-                Erneut versuchen
+                {t('Erneut versuchen')}
               </Button>
             </EmptyState>
           </View>
@@ -337,8 +338,8 @@ export default function Search() {
         {searching && !arr.radarr && !arr.sonarr && (
           <View className="mt-8 rounded-xl border border-border bg-card p-4">
             <Text className="text-sm text-muted-foreground">
-              Verbinde <ArrLink kind="radarr" connected={false} onPress={openArr} /> oder{' '}
-              <ArrLink kind="sonarr" connected={false} onPress={openArr} />, um auch Titel zu finden, die noch nicht heruntergeladen sind.
+              {t('Verbinde')} <ArrLink kind="radarr" connected={false} onPress={openArr} /> {t('oder')}{' '}
+              <ArrLink kind="sonarr" connected={false} onPress={openArr} />{t(', um auch Titel zu finden, die noch nicht heruntergeladen sind.')}
             </Text>
           </View>
         )}

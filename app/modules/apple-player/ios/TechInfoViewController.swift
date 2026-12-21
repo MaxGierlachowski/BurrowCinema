@@ -23,7 +23,7 @@ final class TechInfoViewController: UIViewController {
   init(rows: @escaping () -> [(String, String)]) {
     self.rows = rows
     super.init(nibName: nil, bundle: nil)
-    title = "Technik"
+    title = tr("Technik", "Tech info")
   }
 
   @available(*, unavailable)

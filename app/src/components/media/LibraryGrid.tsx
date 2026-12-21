@@ -18,26 +18,27 @@ import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
 import { Focusable, isTV, useFocusMemory } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 const SORTS: Record<SortKey, string> = {
-  DateCreated: 'Neu hinzugefügt',
+  DateCreated: t('Neu hinzugefügt'),
   SortName: 'Name',
-  ProductionYear: 'Erscheinungsjahr',
-  CommunityRating: 'Bewertung',
+  ProductionYear: t('Erscheinungsjahr'),
+  CommunityRating: t('Bewertung'),
 }
 
 const TYPES: { value: ItemType; label: string }[] = [
-  { value: 'Movie', label: 'Filme' },
-  { value: 'Series', label: 'Serien' },
+  { value: 'Movie', label: t('Filme') },
+  { value: 'Series', label: t('Serien') },
 ]
 
 type Status = 'all' | ItemFilter
 
 const STATUS: { value: Status; label: string }[] = [
-  { value: 'all', label: 'Alle' },
-  { value: 'IsUnplayed', label: 'Ungesehen' },
-  { value: 'IsPlayed', label: 'Gesehen' },
-  { value: 'IsFavorite', label: 'Favoriten' },
+  { value: 'all', label: t('Alle') },
+  { value: 'IsUnplayed', label: t('Ungesehen') },
+  { value: 'IsPlayed', label: t('Gesehen') },
+  { value: 'IsFavorite', label: t('Favoriten') },
 ]
 
 /** Empty string: all genres. */
@@ -139,7 +140,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
   const setGenre = (genre: string) => changePrefs({ genre })
 
   const genres = useQuery({ queryKey: ['genres', type], queryFn: () => getGenres(session, type), staleTime: 10 * 60_000 })
-  const genreOptions = [{ value: '', label: 'Alle Genres' }, ...(genres.data ?? []).map((name) => ({ value: name, label: name }))]
+  const genreOptions = [{ value: '', label: t('Alle Genres') }, ...(genres.data ?? []).map((name) => ({ value: name, label: name }))]
 
   const query = useInfiniteQuery({
     queryKey: ['items', type, sort, status, genre],
@@ -171,7 +172,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
       {isTV ? (
         <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} className="flex-[2]" />
       ) : (
-        <Picker title="Sortierung" value={sort} options={SORT_OPTIONS} onChange={(value) => setSort(value as SortKey)} />
+        <Picker title={t('Sortierung')} value={sort} options={SORT_OPTIONS} onChange={(value) => setSort(value as SortKey)} />
       )}
     </View>
   )
@@ -184,7 +185,7 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
 
   const header = (
     <View className={cn('px-1.5 pb-5', isTV ? 'gap-4' : 'gap-2')}>
-      <PageHeader title={title} subtitle={total !== undefined ? `${total} Titel` : undefined}>
+      <PageHeader title={title} subtitle={total !== undefined ? t`${total} Titel` : undefined}>
         {!rows && controls}
         {headerAction}
       </PageHeader>
@@ -200,9 +201,9 @@ export function LibraryGrid({ title, type, onTypeChange, rows, paddingBottom = 2
     </View>
   ) : (
     <View className="px-1.5">
-      {query.isError && <EmptyState icon={BurrowMark} title="Bibliothek konnte nicht geladen werden" text={query.error.message} />}
+      {query.isError && <EmptyState icon={BurrowMark} title={t('Bibliothek konnte nicht geladen werden')} text={query.error.message} />}
       {query.isSuccess && (
-        <EmptyState icon={BurrowMark} title={status === 'all' && !genre ? 'Der Bau ist noch leer' : 'Nichts passt zu diesem Filter'} />
+        <EmptyState icon={BurrowMark} title={status === 'all' && !genre ? t('Der Bau ist noch leer') : t('Nichts passt zu diesem Filter')} />
       )}
     </View>
   )

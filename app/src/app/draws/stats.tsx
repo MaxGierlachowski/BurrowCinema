@@ -10,12 +10,13 @@ import { Segmented } from '@/components/draws/Segmented'
 import { useManualRefresh } from '@/components/draws/useManualRefresh'
 import { EmptyState } from '@/components/EmptyState'
 import { Skeleton } from '@/components/ui/skeleton'
+import { t } from '@shared/i18n'
 
 type Kind = 'movie' | 'series'
 
 const KINDS: { value: Kind; label: string }[] = [
-  { value: 'movie', label: 'Filme' },
-  { value: 'series', label: 'Serien' },
+  { value: 'movie', label: t('Filme') },
+  { value: 'series', label: t('Serien') },
 ]
 
 const share = (r: VoteRow) => r.likes / r.votes
@@ -29,7 +30,7 @@ export default function DrawStats() {
 
   const rows: VoteRow[] = (query.data ?? [])
     .filter((r) => r.type === type)
-    .map(({ likes, votes, draws, ...item }) => ({ item, likes, votes, note: draws > 1 ? `${draws} Auslosungen` : undefined }))
+    .map(({ likes, votes, draws, ...item }) => ({ item, likes, votes, note: draws > 1 ? t`${draws} Auslosungen` : undefined }))
   const popular = [...rows].sort((a, b) => share(b) - share(a) || b.votes - a.votes).slice(0, 20)
   const unpopular = [...rows].sort((a, b) => share(a) - share(b) || b.votes - a.votes).slice(0, 10)
 
@@ -39,24 +40,24 @@ export default function DrawStats() {
       contentContainerStyle={padding}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.card} />}
     >
-      <BackHeader title="Statistik" subtitle="Über alle beendeten Auslosungen, an denen du beteiligt warst" />
+      <BackHeader title={t('Statistik')} subtitle={t('Über alle beendeten Auslosungen, an denen du beteiligt warst')} />
 
       <Segmented value={type} onChange={setType} options={KINDS} className="mb-6 w-60" />
 
       {query.isLoading && <Skeleton className="h-64 rounded-xl" />}
-      {query.isError && <EmptyState icon={BurrowMark} title="Statistik nicht verfügbar" text={query.error.message} />}
+      {query.isError && <EmptyState icon={BurrowMark} title={t('Statistik nicht verfügbar')} text={query.error.message} />}
       {query.isSuccess && rows.length === 0 && (
-        <EmptyState icon={BurrowMark} title="Noch keine Daten" text="Sobald eine Auslosung beendet ist, erscheinen hier die Favoriten." />
+        <EmptyState icon={BurrowMark} title={t('Noch keine Daten')} text={t('Sobald eine Auslosung beendet ist, erscheinen hier die Favoriten.')} />
       )}
 
       {rows.length > 0 && (
         <View className="gap-10">
           <View>
-            <SectionTitle>Am beliebtesten</SectionTitle>
+            <SectionTitle>{t('Am beliebtesten')}</SectionTitle>
             <VoteList rows={popular} />
           </View>
           <View>
-            <SectionTitle>Eher nicht</SectionTitle>
+            <SectionTitle>{t('Eher nicht')}</SectionTitle>
             <VoteList rows={unpopular} />
           </View>
         </View>

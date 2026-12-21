@@ -42,6 +42,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 function rankResults(draw: Draw): VoteRow[] {
   const votes = new Map(draw.results?.map((r) => [r.key, r]))
@@ -55,12 +56,12 @@ function rankResults(draw: Draw): VoteRow[] {
 /** Header of the result list: the titles everybody wants, then the heading of the ranking. */
 function ResultsHeader({ rows, selectedCount, onSpin }: { rows: VoteRow[]; selectedCount: number; onSpin: () => void }) {
   const unanimous = rows.filter((r) => r.unanimous)
-  if (!rows.length) return <EmptyState icon={BurrowMark} title="Keine Stimmen" text="In dieser Auslosung hat niemand geswiped." />
+  if (!rows.length) return <EmptyState icon={BurrowMark} title={t('Keine Stimmen')} text={t('In dieser Auslosung hat niemand geswiped.')} />
   return (
     <View className="gap-8">
       {unanimous.length > 0 && (
         <View>
-          <SectionTitle>Darauf haben alle Lust</SectionTitle>
+          <SectionTitle>{t('Darauf haben alle Lust')}</SectionTitle>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4" contentContainerClassName="gap-3 px-4">
             {unanimous.map(({ item }) => (
               <View key={item.key} className="w-32">
@@ -72,13 +73,13 @@ function ResultsHeader({ rows, selectedCount, onSpin }: { rows: VoteRow[]; selec
       )}
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-3">
-          <Text className="text-lg font-semibold">Rangliste</Text>
+          <Text className="text-lg font-semibold">{t('Rangliste')}</Text>
           <Button icon={Dices} disabled={selectedCount < 2} onPress={onSpin}>
-            {`Glücksrad (${selectedCount})`}
+            {t`Glücksrad (${selectedCount})`}
           </Button>
         </View>
         <Text className="mb-3 text-sm text-muted-foreground">
-          Markiere die Titel für das Glücksrad, vorausgewählt sind die mit den meisten Stimmen.
+          {t('Markiere die Titel für das Glücksrad, vorausgewählt sind die mit den meisten Stimmen.')}
         </Text>
       </View>
     </View>
@@ -98,7 +99,7 @@ function Swiping({ draw }: { draw: Draw }) {
       .then(() => queryClient.invalidateQueries({ queryKey: ['draws'] }))
       .catch((err: Error) => {
         rollback()
-        toast.error(`Nicht gespeichert: ${err.message}`)
+        toast.error(t`Nicht gespeichert: ${err.message}`)
       })
 
   const onSwipe = (item: DrawItem, like: boolean) => {
@@ -122,12 +123,12 @@ function Swiping({ draw }: { draw: Draw }) {
     return (
       <EmptyState
         icon={PartyPopper}
-        title="Alles bewertet"
-        text={`Du hast alle ${draw.items.length} Titel geswiped. Das Ergebnis gibt es, sobald die Auslosung endet (${formatDate(draw.endsAt)}).`}
+        title={t('Alles bewertet')}
+        text={t`Du hast alle ${draw.items.length} Titel geswiped. Das Ergebnis gibt es, sobald die Auslosung endet (${formatDate(draw.endsAt)}).`}
       >
         {history.length > 0 && (
           <Button variant="secondary" onPress={onUndo}>
-            Letzten Swipe zurücknehmen
+            {t('Letzten Swipe zurücknehmen')}
           </Button>
         )}
       </EmptyState>
@@ -152,14 +153,14 @@ function OwnerActions({ draw, onEnd, onDelete }: { draw: Draw; onEnd: () => void
   const confirmDelete = () => {
     setOpen(false)
     haptic.warning()
-    Alert.alert('Auslosung löschen?', `„${draw.title}“ und alle Stimmen werden für alle Teilnehmer entfernt.`, [
-      { text: 'Abbrechen', style: 'cancel' },
-      { text: 'Löschen', style: 'destructive', onPress: onDelete },
+    Alert.alert(t('Auslosung löschen?'), t`„${draw.title}“ und alle Stimmen werden für alle Teilnehmer entfernt.`, [
+      { text: t('Abbrechen'), style: 'cancel' },
+      { text: t('Löschen'), style: 'destructive', onPress: onDelete },
     ])
   }
   return (
     <>
-      <Button variant="secondary" size="icon-lg" icon={Ellipsis} accessibilityLabel="Aktionen" onPress={() => setOpen(true)} />
+      <Button variant="secondary" size="icon-lg" icon={Ellipsis} accessibilityLabel={t('Aktionen')} onPress={() => setOpen(true)} />
       <Sheet open={open} onOpenChange={setOpen} title={draw.title}>
         <View className="gap-2">
           {draw.status !== 'ended' && (
@@ -172,11 +173,11 @@ function OwnerActions({ draw, onEnd, onDelete }: { draw: Draw; onEnd: () => void
                 onEnd()
               }}
             >
-              Jetzt beenden
+              {t('Jetzt beenden')}
             </Button>
           )}
           <Button variant="destructive" size="lg" icon={Trash2} onPress={confirmDelete}>
-            Löschen
+            {t('Löschen')}
           </Button>
         </View>
       </Sheet>
@@ -230,11 +231,11 @@ export default function DrawDetail() {
   if (!draw) {
     return (
       <View className="flex-1 bg-background" style={padding}>
-        <BackHeader title="Auslosung" />
+        <BackHeader title={t('Auslosung')} />
         {query.isLoading ? (
           <Skeleton className="aspect-[2/3] w-full max-w-sm self-center rounded-2xl" />
         ) : (
-          <EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text={query.error?.message} />
+          <EmptyState icon={BurrowMark} title={t('Dieser Gang führt nirgendwohin')} text={query.error?.message} />
         )}
       </View>
     )
@@ -244,12 +245,12 @@ export default function DrawDetail() {
     <View>
       <BackHeader
         title={draw.title}
-        subtitle={`${describeStatus(draw)} · ${draw.sourceLabel} · ${TYPE_LABEL[draw.itemType]} · von ${draw.owner.name}`}
+        subtitle={t`${describeStatus(draw)} · ${draw.sourceLabel} · ${TYPE_LABEL[draw.itemType]} · von ${draw.owner.name}`}
       >
         {draw.isOwner && <OwnerActions draw={draw} onEnd={() => end.mutate()} onDelete={() => remove.mutate()} />}
       </BackHeader>
       {draw.status === 'scheduled' && (
-        <EmptyState icon={BurrowMark} title="Noch etwas Geduld" text={`Die Auslosung startet ${formatDate(draw.startsAt)}.`} />
+        <EmptyState icon={BurrowMark} title={t('Noch etwas Geduld')} text={t`Die Auslosung startet ${formatDate(draw.startsAt)}.`} />
       )}
       {draw.status === 'running' && <Swiping key={draw.id} draw={draw} />}
       {draw.status === 'ended' && <ResultsHeader rows={rows} selectedCount={selected.size} onSpin={() => setSpinning(true)} />}
@@ -258,7 +259,7 @@ export default function DrawDetail() {
 
   const footer = (
     <View className="mt-10">
-      <SectionTitle>Teilnehmer</SectionTitle>
+      <SectionTitle>{t('Teilnehmer')}</SectionTitle>
       <ParticipantList participants={draw.participants} total={draw.itemCount} />
     </View>
   )

@@ -9,6 +9,7 @@ import { MediaCard } from '@/components/media/MediaCard'
 import { PosterCard } from '@/components/PosterCard'
 import { qk } from '@/lib/queryKeys'
 import { isTV, TV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 /** What useFocusMemory returns: which card gets the TV focus back, and remembering the chosen one. */
 export type FocusMemory = { preferred: (key: string) => boolean; remember: (key: string) => void }
@@ -88,7 +89,7 @@ function LatestRow({ view, focus, tv }: { view: UserView; focus: FocusMemory; tv
   if (!data?.length) return null
   return (
     <Row
-      title={`Zuletzt hinzugefügt: ${view.Name}`}
+      title={t`Zuletzt hinzugefügt: ${view.Name}`}
       className={isTV ? 'mb-4' : 'mt-6'}
       snapOffset={tv.snapOffset}
       data={data}
@@ -120,8 +121,8 @@ export const HomeRows = memo(function HomeRows({ focus, onFocusItem, snapOffset 
 
   return (
     <View>
-      <WideRow title="Weiterschauen" rowKey="resume" items={resume.data} focus={focus} tv={tv} />
-      <WideRow title="Nächste Folgen" rowKey="next" items={nextUp.data} focus={focus} tv={tv} />
+      <WideRow title={t('Weiterschauen')} rowKey="resume" items={resume.data} focus={focus} tv={tv} />
+      <WideRow title={t('Nächste Folgen')} rowKey="next" items={nextUp.data} focus={focus} tv={tv} />
       {views.data?.map((view) => (
         <LatestRow key={view.Id} view={view} focus={focus} tv={tv} />
       ))}

@@ -1,7 +1,7 @@
 name: Store screenshots
 
-# Builds an x86_64 APK, opens the demo on an Android TV (1080p) and a phone emulator (1080x1920) and commits the screenshots
-# to the branch it runs on, for the Play store listing (store/graphics/tv, store/graphics/phone).
+# Builds an x86_64 APK, opens the demo on an Android TV (1080p) and a phone emulator (1080x1920) in German and English
+# and commits the screenshots to the branch it runs on, for the Play store listing (store/graphics/{tv,phone}/<locale>).
 on:
   workflow_dispatch:
 
@@ -31,7 +31,7 @@ jobs:
       - name: Build x86_64 release APK
         working-directory: app
         env:
-          EXPO_PUBLIC_RELEASE: '045'
+          EXPO_PUBLIC_RELEASE: '046'
         run: |
           npm ci
           npx expo prebuild --platform android --no-install
@@ -51,11 +51,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            adb install -r app/android/app/build/outputs/apk/release/app-release.apk
-            adb shell monkey -p app.burrowcinema -c android.intent.category.LEANBACK_LAUNCHER 1
-            sleep 20
-            cd .github/scripts && python3 tv_store_shots.py; mkdir -p ../../store/graphics/tv && for f in smoke-shot-tv-*.png; do mv "$f" "../../store/graphics/tv/${f#smoke-shot-}"; done
+          script: .github/scripts/store_shots.sh tv "$PWD/app/android/app/build/outputs/apk/release/app-release.apk"
       - name: Screenshots on a phone emulator (1080x1920, 9:16)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -69,13 +65,10 @@ jobs:
           script: |
             adb shell wm size 1080x1920
             adb shell wm density 420
-            adb install -r app/android/app/build/outputs/apk/release/app-release.apk
-            adb shell monkey -p app.burrowcinema -c android.intent.category.LAUNCHER 1
-            sleep 20
-            cd .github/scripts && python3 phone_store_shots.py; mkdir -p ../../store/graphics/phone && for f in smoke-shot-phone-*.png; do mv "$f" "../../store/graphics/phone/${f#smoke-shot-}"; done
+            .github/scripts/store_shots.sh phone "$PWD/app/android/app/build/outputs/apk/release/app-release.apk"
       - name: Commit screenshots
         run: |
-          ls -la store/graphics/tv store/graphics/phone
-          git add store/graphics/tv store/graphics/phone
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "TV Screenshots für den Store"
+          ls -R store/graphics/tv store/graphics/phone
+          git add -A store/graphics/tv store/graphics/phone
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Store Screenshots für Android, Deutsch und Englisch"
           git push

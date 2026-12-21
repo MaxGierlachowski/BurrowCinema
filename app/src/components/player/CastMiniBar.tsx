@@ -12,6 +12,7 @@ import { useCastPlayback } from '@/lib/castPlayback'
 import { haptic } from '@/lib/haptics'
 import { playHref } from '@/lib/routes'
 import { episodeCode } from './UpNextCard'
+import { t } from '@shared/i18n'
 
 /** Height of the Material bottom navigation (NativeTabs) above the system inset. */
 const TAB_BAR = 80
@@ -27,7 +28,7 @@ export function CastMiniBar() {
   const { item } = cast.current
   const poster = seriesPosterUrl(session, item, 120)
   const title = item.Type === 'Episode' ? (item.SeriesName ?? item.Name) : item.Name
-  const subtitle = item.Type === 'Episode' ? [episodeCode(item), item.Name].filter(Boolean).join(' · ') : 'Auf Chromecast'
+  const subtitle = item.Type === 'Episode' ? [episodeCode(item), item.Name].filter(Boolean).join(' · ') : t('Auf Chromecast')
   const progress = cast.duration > 0 ? Math.min(1, cast.position / cast.duration) : 0
   const bottom = (segments[0] === '(tabs)' ? TAB_BAR : 0) + insets.bottom + 8
 
@@ -35,7 +36,7 @@ export function CastMiniBar() {
     <View className="absolute inset-x-3" style={{ bottom }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}, Cast Steuerung öffnen`}
+        accessibilityLabel={t`${title}, Cast Steuerung öffnen`}
         onPress={() => {
           haptic.tap()
           router.push(playHref(item.Id))
@@ -59,7 +60,7 @@ export function CastMiniBar() {
             variant="ghost"
             size="icon"
             icon={cast.busy ? undefined : cast.paused ? Play : Pause}
-            accessibilityLabel={cast.paused ? 'Wiedergabe fortsetzen' : 'Wiedergabe pausieren'}
+            accessibilityLabel={cast.paused ? t('Wiedergabe fortsetzen') : t('Wiedergabe pausieren')}
             onPress={cast.togglePause}
             disabled={!cast.ours}
           >

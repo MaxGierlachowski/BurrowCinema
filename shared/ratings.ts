@@ -1,4 +1,5 @@
 import type { BaseItem } from './jellyfin'
+import { t } from './i18n'
 
 /**
  * Personal ratings: 1 to 5 stars, stored in Jellyfin as 2 to 10 (UserData.Rating) per user.
@@ -13,7 +14,7 @@ export const starsOf = (item?: BaseItem) => {
 
 export const ratingForStars = (stars: number) => stars * 2
 
-export const STAR_LABEL = ['Noch nicht bewertet', 'Schlecht', 'Geht so', 'Gut', 'Sehr gut', 'Großartig']
+export const STAR_LABEL = [t('Noch nicht bewertet'), t('Schlecht'), t('Geht so'), t('Gut'), t('Sehr gut'), t('Großartig')]
 
 /** Movies and seasons can be rated; a season counts as seen once all its episodes are. */
 export const isRateable = (item: BaseItem) => item.Type === 'Movie' || item.Type === 'Season'
@@ -23,6 +24,6 @@ export const shouldAskRating = (item: BaseItem) =>
   isRateable(item) && starsOf(item) === 0 && (item.UserData?.Played || (item.Type === 'Season' && item.UserData?.UnplayedItemCount === 0))
 
 export function ratingQuestion(item: BaseItem) {
-  if (item.Type === 'Season') return `Du hast ${item.Name} gesehen. Wie fandest du sie?`
-  return `Du hast ${item.Name} gesehen. Wie fandest du ihn?`
+  if (item.Type === 'Season') return t`Du hast ${item.Name} gesehen. Wie fandest du sie?`
+  return t`Du hast ${item.Name} gesehen. Wie fandest du ihn?`
 }

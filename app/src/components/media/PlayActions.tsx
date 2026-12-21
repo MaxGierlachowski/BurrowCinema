@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { playHref } from '@/lib/routes'
+import { t } from '@shared/i18n'
 
 type Props = {
   item: BaseItem
@@ -29,7 +30,7 @@ export function PlayActions({ item, mediaSourceId, preferredFocus, caption, summ
   const left = item.RunTimeTicks
     ? formatRuntime(ticksToMinutes(item.RunTimeTicks - (item.UserData?.PlaybackPositionTicks ?? 0)))
     : undefined
-  const line = [caption, resume && left && `Noch ${left}`, summary].filter(Boolean).join(' · ')
+  const line = [caption, resume && left && t`Noch ${left}`, summary].filter(Boolean).join(' · ')
   const play = (start: 'resume' | 'beginning') => router.push(playHref(item.Id, { start, mediaSourceId }))
 
   return (
@@ -43,11 +44,11 @@ export function PlayActions({ item, mediaSourceId, preferredFocus, caption, summ
         </View>
       )}
       <Button size="lg" icon={Play} preferredFocus={preferredFocus} onPress={() => play(resume ? 'resume' : 'beginning')}>
-        {resume ? 'Fortsetzen' : 'Abspielen'}
+        {resume ? t('Fortsetzen') : t('Abspielen')}
       </Button>
       {resume && (
         <Button size="lg" variant="secondary" icon={RotateCcw} onPress={() => play('beginning')}>
-          Von vorne
+          {t('Von vorne')}
         </Button>
       )}
     </>

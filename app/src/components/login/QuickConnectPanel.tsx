@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { isTV, useBackHandler } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 const POLL_MS = 1000
 const CODE_LIFETIME_MS = 10 * 60_000
@@ -19,7 +20,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const quickConnectLink = (server: string, code: string) => `${normalizeUrl(server)}/web/#/quickconnect?code=${code}`
 
 export function errorText(err: unknown) {
-  return err instanceof TypeError ? 'Server nicht erreichbar. Stimmt die Adresse?' : (err as Error).message
+  return err instanceof TypeError ? t('Server nicht erreichbar. Stimmt die Adresse?') : (err as Error).message
 }
 
 /**
@@ -38,7 +39,7 @@ export function useQuickConnect(server: string, onSignedIn: (s: Session) => void
   useEffect(() => {
     let active = true
     const run = async () => {
-      if (!(await quickConnectEnabled(server))) throw new Error('Quick Connect ist auf dem Server ausgeschaltet.')
+      if (!(await quickConnectEnabled(server))) throw new Error(t('Quick Connect ist auf dem Server ausgeschaltet.'))
       const started = await initiateQuickConnect(server)
       if (!active) return
       setCode(started.code)
@@ -52,7 +53,7 @@ export function useQuickConnect(server: string, onSignedIn: (s: Session) => void
           return
         }
       }
-      throw new Error('Der Code ist abgelaufen. Bitte starte Quick Connect neu.')
+      throw new Error(t('Der Code ist abgelaufen. Bitte starte Quick Connect neu.'))
     }
     run().catch((err) => active && setError(errorText(err)))
     return () => {
@@ -88,7 +89,7 @@ export function QuickConnectCode({ quick, size }: { quick: ReturnType<typeof use
         </Text>
         <View className="flex-row items-center gap-2">
           <ActivityIndicator size="small" color={colors.mutedForeground} />
-          <Text className="text-sm text-muted-foreground">Warte auf Bestätigung</Text>
+          <Text className="text-sm text-muted-foreground">{t('Warte auf Bestätigung')}</Text>
         </View>
       </View>
     </View>
@@ -114,18 +115,17 @@ export function QuickConnectPanel({
     <Card>
       <CardTitle>Quick Connect</CardTitle>
       <CardDescription>
-        Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in
-        Jellyfin unter Quick Connect ein, oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden.
+        {t('Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in Jellyfin unter Quick Connect ein, oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden.')}
       </CardDescription>
       <QuickConnectCode quick={quick} size={180} />
       <View className="flex-row gap-3">
         {!!quick.error && (
           <Button size="lg" className="flex-1" preferredFocus onPress={quick.retry}>
-            Erneut versuchen
+            {t('Erneut versuchen')}
           </Button>
         )}
         <Button variant="secondary" size="lg" className="flex-1" preferredFocus={!quick.error} onPress={onCancel}>
-          Abbrechen
+          {t('Abbrechen')}
         </Button>
       </View>
     </Card>

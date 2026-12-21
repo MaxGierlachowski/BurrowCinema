@@ -10,6 +10,7 @@ final class RemoteUITests: XCTestCase {
 
   override func setUp() {
     continueAfterFailure = true
+    app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]  // the checks look for the German texts
   }
 
   func shot(_ name: String) {

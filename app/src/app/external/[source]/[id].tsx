@@ -17,6 +17,7 @@ import { RequestButton } from '@/components/media/RequestButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { playHref } from '@/lib/routes'
+import { t } from '@shared/i18n'
 
 export default function ExternalDetail() {
   const { source = 'radarr', id = '' } = useLocalSearchParams<{ source: ArrKind; id: string }>()
@@ -43,9 +44,9 @@ export default function ExternalDetail() {
     const saved = folders.flatMap((f) => f.items).find((i) => i.key === `${source}:${id}`)
     return (
       <DetailMessage>
-        <EmptyState icon={CloudOff} title={saved?.title ?? 'Titel nicht verfügbar'} text={error?.message}>
+        <EmptyState icon={CloudOff} title={saved?.title ?? t('Titel nicht verfügbar')} text={error?.message}>
           <Button variant="secondary" onPress={() => router.navigate('/settings')}>
-            Einstellungen öffnen
+            {t('Einstellungen öffnen')}
           </Button>
         </EmptyState>
       </DetailMessage>
@@ -62,7 +63,7 @@ export default function ExternalDetail() {
       poster={item.poster}
       meta={[
         item.year?.toString(),
-        source === 'radarr' ? formatRuntime(item.runtime) : item.seasonCount ? plural(item.seasonCount, 'Staffel', 'Staffeln') : undefined,
+        source === 'radarr' ? formatRuntime(item.runtime) : item.seasonCount ? plural(item.seasonCount, t('Staffel'), t('Staffeln')) : undefined,
         item.network,
         formatRating(item.rating),
       ]}
@@ -71,7 +72,7 @@ export default function ExternalDetail() {
       badges={
         <>
           {/* Missing titles have Abspielen instead; the status box says what happens. */}
-          {match && <Badge variant="default">In Jellyfin</Badge>}
+          {match && <Badge variant="default">{t('In Jellyfin')}</Badge>}
           {inFolders.map((f) => (
             <Badge key={f.id} variant="secondary">
               {f.name}
@@ -95,7 +96,7 @@ export default function ExternalDetail() {
         <>
           {match ? (
             <Button size="lg" icon={Play} preferredFocus onPress={() => router.push(source === 'radarr' ? playHref(match.Id) : `/item/${match.Id}`)}>
-              {source === 'radarr' ? 'Abspielen' : 'Zur Serie'}
+              {source === 'radarr' ? t('Abspielen') : t('Zur Serie')}
             </Button>
           ) : (
             missing.button

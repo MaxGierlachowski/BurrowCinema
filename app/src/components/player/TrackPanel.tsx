@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable, FocusGuide, isTV, TV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 export type PanelOption = { value: string; label: string; hint?: string }
 
@@ -34,7 +35,7 @@ export function TrackPanel({ title, options, value, onSelect, onClose }: Props) 
     >
       <View className="flex-row items-center justify-between pr-2 pl-5">
         <Text className="text-lg font-semibold">{title}</Text>
-        <Button variant="ghost" size="icon" icon={X} accessibilityLabel="Schließen" onPress={onClose} />
+        <Button variant="ghost" size="icon" icon={X} accessibilityLabel={t('Schließen')} onPress={onClose} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: insets.bottom + 16 }}>
         {options.map((option) => {

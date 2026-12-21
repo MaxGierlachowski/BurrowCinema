@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 const ICON: Record<ArrPhase, LucideIcon> = {
   none: Download,
@@ -47,7 +48,7 @@ const ICON: Record<ArrPhase, LucideIcon> = {
 const isProblem = (phase: ArrPhase) => phase === 'warning' || phase === 'failed'
 
 /** Small status on posters (search results, folders). Shows the fallback until Radarr/Sonarr answered. */
-export function ArrStatusBadge({ kind, id, fallback = 'Nicht geladen' }: { kind: ArrKind; id: string; fallback?: string }) {
+export function ArrStatusBadge({ kind, id, fallback = t('Nicht geladen') }: { kind: ArrKind; id: string; fallback?: string }) {
   const status = useArrStatus(kind, id)
   const label = status && status.phase !== 'none' ? status.label : fallback
   const variant = status && isProblem(status.phase) ? 'destructive' : status?.phase === 'downloading' ? 'default' : 'secondary'
@@ -106,7 +107,7 @@ function StatusCard({ kind, id, status }: { kind: ArrKind; id: string; status: A
       )}
       {canSearch(status) && (
         <Button variant="secondary" icon={Search} loading={search.isPending} onPress={() => search.mutate()} className="self-start">
-          Jetzt suchen
+          {t('Jetzt suchen')}
         </Button>
       )}
     </View>

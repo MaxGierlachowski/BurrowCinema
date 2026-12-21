@@ -27,21 +27,22 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Focusable, isTV, tvPageScrollProps } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 type Tab = 'active' | 'wanted' | 'history'
 const TABS: { value: Tab; label: string }[] = [
-  { value: 'active', label: 'Aktiv' },
-  { value: 'wanted', label: 'Wartet' },
-  { value: 'history', label: 'Verlauf' },
+  { value: 'active', label: t('Aktiv') },
+  { value: 'wanted', label: t('Wartet') },
+  { value: 'history', label: t('Verlauf') },
 ]
 
 const EVENT: Record<Exclude<HistoryEvent, 'other'>, { label: string; icon: LucideIcon; problem?: boolean }> = {
-  grabbed: { label: 'Gefunden, Download gestartet', icon: Download },
-  imported: { label: 'Importiert', icon: CheckCircle2 },
-  failed: { label: 'Download fehlgeschlagen', icon: XCircle, problem: true },
-  deleted: { label: 'Datei gelöscht', icon: FileX },
-  renamed: { label: 'Umbenannt', icon: PenLine },
-  ignored: { label: 'Ignoriert', icon: SearchX },
+  grabbed: { label: t('Gefunden, Download gestartet'), icon: Download },
+  imported: { label: t('Importiert'), icon: CheckCircle2 },
+  failed: { label: t('Download fehlgeschlagen'), icon: XCircle, problem: true },
+  deleted: { label: t('Datei gelöscht'), icon: FileX },
+  renamed: { label: t('Umbenannt'), icon: PenLine },
+  ignored: { label: t('Ignoriert'), icon: SearchX },
 }
 
 const open = (row: DownloadRow) => row.externalId && router.push(`/external/${row.kind}/${row.externalId}` as Href)
@@ -106,9 +107,9 @@ function Loading() {
 
 function Problem({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <EmptyState icon={XCircle} title="Radarr oder Sonarr nicht erreichbar" text={error.message}>
+    <EmptyState icon={XCircle} title={t('Radarr oder Sonarr nicht erreichbar')} text={error.message}>
       <Button variant="secondary" onPress={retry}>
-        Erneut versuchen
+        {t('Erneut versuchen')}
       </Button>
     </EmptyState>
   )
@@ -123,24 +124,24 @@ function Active() {
     return (
       <EmptyState
         icon={Download}
-        title="Gerade lädt nichts"
-        text="Angefragte Titel tauchen hier auf, sobald Radarr oder Sonarr sie suchen oder laden."
+        title={t('Gerade lädt nichts')}
+        text={t('Angefragte Titel tauchen hier auf, sobald Radarr oder Sonarr sie suchen oder laden.')}
       />
     )
   }
   return (
     <View className="gap-6">
       {searches.rows.length > 0 && (
-        <Group title="Wird gesucht">
+        <Group title={t('Wird gesucht')}>
           {searches.rows.map((row) => (
             <Row key={row.key} row={row}>
-              <Line icon={Search} text={`${ARR_LABEL[row.kind]} sucht nach Releases`} />
+              <Line icon={Search} text={t`${ARR_LABEL[row.kind]} sucht nach Releases`} />
             </Row>
           ))}
         </Group>
       )}
       {queue.rows.length > 0 && (
-        <Group title="Warteschlange">
+        <Group title={t('Warteschlange')}>
           {queue.rows.map((row) => {
             const { status } = row
             const problem = status.phase === 'warning' || status.phase === 'failed'
@@ -166,14 +167,14 @@ function Wanted() {
   if (wanted.isLoading) return <Loading />
   if (wanted.error) return <Problem error={wanted.error} retry={wanted.refetch} />
   if (!wanted.rows.length)
-    return <EmptyState icon={CheckCircle2} title="Nichts offen" text="Alles, was Radarr und Sonarr überwachen, ist geladen." />
+    return <EmptyState icon={CheckCircle2} title={t('Nichts offen')} text={t('Alles, was Radarr und Sonarr überwachen, ist geladen.')} />
   return (
     <View className="gap-1">
       {wanted.rows.map((row) => (
         <Row key={row.key} row={row}>
           <Line
             icon={row.unreleased ? CalendarClock : SearchX}
-            text={row.unreleased ? 'Noch nicht erschienen' : 'Noch nicht gefunden'}
+            text={row.unreleased ? t('Noch nicht erschienen') : t('Noch nicht gefunden')}
             meta={ARR_LABEL[row.kind]}
           />
         </Row>
@@ -186,7 +187,7 @@ function History() {
   const history = useHistoryRows()
   if (history.isLoading) return <Loading />
   if (history.error) return <Problem error={history.error} retry={history.refetch} />
-  if (!history.rows.length) return <EmptyState icon={Download} title="Noch kein Verlauf" />
+  if (!history.rows.length) return <EmptyState icon={Download} title={t('Noch kein Verlauf')} />
   return (
     <View className="gap-1">
       {history.rows.map((row) => {
@@ -220,9 +221,9 @@ export default function Downloads() {
       <Screen>
         <View className="px-4">
           <PageHeader title="Downloads" />
-          <EmptyState icon={Download} title="Radarr oder Sonarr verbinden" text="Dann siehst du hier, was gesucht und geladen wird.">
+          <EmptyState icon={Download} title={t('Radarr oder Sonarr verbinden')} text={t('Dann siehst du hier, was gesucht und geladen wird.')}>
             <Button variant="secondary" icon={Settings} onPress={() => router.push('/settings' as Href)}>
-              Einstellungen öffnen
+              {t('Einstellungen öffnen')}
             </Button>
           </EmptyState>
         </View>
@@ -241,7 +242,7 @@ export default function Downloads() {
           title="Downloads"
           subtitle={configuredKinds()
             .map((k) => ARR_LABEL[k])
-            .join(' und ')}
+            .join(t(' und '))}
         />
         <Segmented value={tab} onChange={setTab} options={TABS} className="mb-5" />
         {tab === 'active' && <Active />}

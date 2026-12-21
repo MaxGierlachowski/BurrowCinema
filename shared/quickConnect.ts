@@ -1,6 +1,7 @@
 import { authHeader, JellyfinError, sessionFromAuth, type Session } from './jellyfin'
 import { emitUnauthorized, query } from './platform'
 import { normalizeUrl } from './storage'
+import { t } from './i18n'
 
 /** Quick Connect: the TV shows a code, a signed in device (phone or Jellyfin web) confirms it. */
 export type QuickConnectCode = { code: string; secret: string }
@@ -11,8 +12,8 @@ async function call<T>(server: string, path: string, init: RequestInit = {}): Pr
     ...init,
     headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
   })
-  if (res.status === 401) throw new JellyfinError(401, 'Quick Connect ist auf dem Server ausgeschaltet.')
-  if (!res.ok) throw new JellyfinError(res.status, `Quick Connect fehlgeschlagen (${res.status})`)
+  if (res.status === 401) throw new JellyfinError(401, t('Quick Connect ist auf dem Server ausgeschaltet.'))
+  if (!res.ok) throw new JellyfinError(res.status, t`Quick Connect fehlgeschlagen (${res.status})`)
   return res.json()
 }
 
@@ -54,11 +55,11 @@ export async function authorizeQuickConnect(s: Session, code: string) {
     headers: { 'Content-Type': 'application/json', Authorization: authHeader(s.token) },
   })
   if (res.ok) return
-  if (res.status === 404) throw new Error('Code ungültig oder abgelaufen')
+  if (res.status === 404) throw new Error(t('Code ungültig oder abgelaufen'))
   if (res.status === 401) {
-    if (!(await quickConnectEnabled(s.server))) throw new Error('Quick Connect ist auf dem Server ausgeschaltet.')
+    if (!(await quickConnectEnabled(s.server))) throw new Error(t('Quick Connect ist auf dem Server ausgeschaltet.'))
     emitUnauthorized()
-    throw new JellyfinError(401, 'Sitzung abgelaufen, bitte neu anmelden')
+    throw new JellyfinError(401, t('Sitzung abgelaufen, bitte neu anmelden'))
   }
-  throw new JellyfinError(res.status, `Quick Connect fehlgeschlagen (${res.status})`)
+  throw new JellyfinError(res.status, t`Quick Connect fehlgeschlagen (${res.status})`)
 }

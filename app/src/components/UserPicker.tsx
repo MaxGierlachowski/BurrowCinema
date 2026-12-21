@@ -12,6 +12,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable, tvScale } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 function Checkbox({ checked }: { checked: boolean }) {
   return (
@@ -36,7 +37,7 @@ export function UserPicker({ selected, onToggle }: { selected: Record<string, st
           <View className="absolute top-0 bottom-0 left-3 z-10 justify-center" pointerEvents="none">
             <Icon as={Search} color="mutedForeground" size={16} />
           </View>
-          <Input value={search} onChangeText={setSearch} placeholder="Jellyfin Benutzer suchen" className="pl-9" autoCorrect={false} />
+          <Input value={search} onChangeText={setSearch} placeholder={t('Jellyfin Benutzer suchen')} className="pl-9" autoCorrect={false} />
         </View>
       )}
       <ScrollView
@@ -45,8 +46,8 @@ export function UserPicker({ selected, onToggle }: { selected: Record<string, st
         className="rounded-xl border border-border"
         contentContainerClassName="gap-1 p-1"
       >
-        {users.isLoading && <Text className="p-3 text-sm text-muted-foreground">Lade Benutzer …</Text>}
-        {users.isSuccess && visible.length === 0 && <Text className="p-3 text-sm text-muted-foreground">Niemand gefunden.</Text>}
+        {users.isLoading && <Text className="p-3 text-sm text-muted-foreground">{t('Lade Benutzer …')}</Text>}
+        {users.isSuccess && visible.length === 0 && <Text className="p-3 text-sm text-muted-foreground">{t('Niemand gefunden.')}</Text>}
         {visible.map((user) => {
           const image = userImageUrl(session, user)
           return (

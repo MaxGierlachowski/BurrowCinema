@@ -51,6 +51,7 @@ import { features } from '@/lib/features'
 import { qk } from '@/lib/queryKeys'
 import { itemHref, playHref, seasonHref } from '@/lib/routes'
 import { Focusable, FocusFrame, isTV, TV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 /** Gap between a card's artwork and its text; on TV it leaves room for the focus ring. */
 const CARD_TEXT = isTV ? TV.focusRoom - 4 : 6
@@ -73,7 +74,7 @@ function MissingSeason({
   season: ReturnType<typeof useSonarrSeasons>[number]
 }) {
   const session = useSession()
-  const name = `Staffel ${season.seasonNumber}`
+  const name = t`Staffel ${season.seasonNumber}`
   return (
     <RequestButton
       kind="sonarr"
@@ -81,7 +82,7 @@ function MissingSeason({
       title={series.Name}
       season={season.seasonNumber}
       trigger={(open) => (
-        <Focusable accessibilityLabel={`${name} anfragen`} onPress={open} focusStyle="none">
+        <Focusable accessibilityLabel={t`${name} anfragen`} onPress={open} focusStyle="none">
           {({ focused }) => (
             <>
               <FocusFrame artwork focused={focused} className="aspect-[2/3] border border-white/5">
@@ -120,7 +121,7 @@ function Seasons({ series }: { series: BaseItem }) {
 
   return (
     <Row
-      title={plural(entries.length, 'Staffel', 'Staffeln')}
+      title={plural(entries.length, t('Staffel'), t('Staffeln'))}
       data={entries}
       itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(entry) => entry.season?.Id ?? `sonarr-${entry.number}`}
@@ -145,7 +146,7 @@ function JellyfinSeason({ series, season }: { series: BaseItem; season: BaseItem
           </Text>
           <View className="flex-row items-center gap-2">
             {season.ChildCount !== undefined && (
-              <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, 'Folge', 'Folgen')}</Text>
+              <Text className="text-xs text-muted-foreground">{plural(season.ChildCount, t('Folge'), t('Folgen'))}</Text>
             )}
             <StarsBadge item={season} />
           </View>
@@ -162,7 +163,7 @@ function Cast({ item }: { item: BaseItem }) {
 
   return (
     <Row
-      title="Besetzung"
+      title={t('Besetzung')}
       data={actors}
       itemWidth={isTV ? TV.person : 80}
       keyExtractor={(person) => person.Id + person.Role}
@@ -177,7 +178,7 @@ function Similar({ item }: { item: BaseItem }) {
   if (!data.length) return null
   return (
     <Row
-      title="Ähnliche Titel"
+      title={t('Ähnliche Titel')}
       data={data}
       itemWidth={isTV ? TV.poster : 112}
       keyExtractor={(similar) => similar.Id}
@@ -208,7 +209,7 @@ function NextEpisode({ episode }: { episode: BaseItem }) {
   const code = episodeCode(episode)
   return (
     <View className="mt-10">
-      <Text className="mb-3 text-lg font-semibold">Nächste Folge</Text>
+      <Text className="mb-3 text-lg font-semibold">{t('Nächste Folge')}</Text>
       <View className="flex-row gap-3">
         <Focusable accessibilityLabel={episode.Name} onPress={() => router.push(itemHref(episode.Id))} focusStyle="none" className="w-40">
           {({ focused }) => <Thumb item={episode} focused={focused} />}
@@ -229,7 +230,7 @@ function NextEpisode({ episode }: { episode: BaseItem }) {
               className="mt-1 self-start"
               onPress={() => router.push(playHref(episode.Id, { start: shouldOfferResume(episode) ? 'resume' : 'beginning' }))}
             >
-              Abspielen
+              {t('Abspielen')}
             </Button>
           )}
         </View>
@@ -251,17 +252,17 @@ function EpisodeNav({ episode }: { episode: BaseItem }) {
     <View className="mt-8 flex-row flex-wrap gap-2">
       {data?.previous && (
         <Button variant="secondary" icon={ChevronLeft} onPress={() => router.replace(itemHref(data.previous!.Id))}>
-          Vorherige Folge
+          {t('Vorherige Folge')}
         </Button>
       )}
       {data?.next && (
         <Button variant="secondary" icon={ChevronRight} onPress={() => router.replace(itemHref(data.next!.Id))}>
-          Nächste Folge
+          {t('Nächste Folge')}
         </Button>
       )}
       {!!episode.SeasonId && !!seriesId && (
         <Button variant="secondary" icon={ListVideo} onPress={() => router.push(seasonHref(episode.SeasonId!, seriesId))}>
-          Alle Folgen
+          {t('Alle Folgen')}
         </Button>
       )}
     </View>
@@ -290,10 +291,10 @@ function ItemDetail({ id }: { id: string }) {
   if (!item) {
     return (
       <DetailMessage>
-        <EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text={error?.message ?? 'Titel nicht gefunden'}>
+        <EmptyState icon={BurrowMark} title={t('Dieser Gang führt nirgendwohin')} text={error?.message ?? t('Titel nicht gefunden')}>
           {error && (
             <Button variant="secondary" preferredFocus onPress={() => refetch()}>
-              Erneut versuchen
+              {t('Erneut versuchen')}
             </Button>
           )}
         </EmptyState>
@@ -337,14 +338,14 @@ function ItemDetail({ id }: { id: string }) {
         isSeries ? undefined : formatRuntime(ticksToMinutes(item.RunTimeTicks)),
         item.OfficialRating,
         formatRating(item.CommunityRating),
-        director && `Regie: ${director}`,
+        director && t`Regie: ${director}`,
       ]}
       genres={item.Genres}
       tagline={item.Taglines?.[0]}
       overview={item.Overview}
       badges={
         <>
-          <Badge>{isSeries ? 'Serie' : isEpisode ? 'Folge' : 'Film'}</Badge>
+          <Badge>{isSeries ? t('Serie') : isEpisode ? t('Folge') : t('Film')}</Badge>
           {inFolders.map((f) => (
             <Badge key={f.id} variant="secondary">
               {f.name}
@@ -383,7 +384,7 @@ function ItemDetail({ id }: { id: string }) {
             )}
             {!isTV && !isDemo(session) && (
               <Button size="lg" variant="secondary" icon={ExternalLink} onPress={() => Linking.openURL(webUrl(session, item.Id))}>
-                In Jellyfin öffnen
+                {t('In Jellyfin öffnen')}
               </Button>
             )}
           </MoreActions>

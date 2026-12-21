@@ -2,6 +2,7 @@ import { LogOut, Pencil, Trash2, Users } from 'lucide-react-native'
 import { View } from 'react-native'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
+import { t } from '@shared/i18n'
 
 type Props = {
   title: string
@@ -26,15 +27,15 @@ export function FolderActionsSheet({ title, open, onOpenChange, onRename, onDele
     <Sheet open={open} onOpenChange={onOpenChange} title={title}>
       <View className="gap-2">
         <Button variant="secondary" size="lg" icon={Pencil} onPress={run(onRename)}>
-          Umbenennen
+          {t('Umbenennen')}
         </Button>
         {owner && (
           <Button variant="secondary" size="lg" icon={Users} onPress={run(onShare)}>
-            Teilen
+            {t('Teilen')}
           </Button>
         )}
         <Button variant="destructive" size="lg" icon={owner ? Trash2 : LogOut} onPress={run(onDelete)}>
-          {owner ? (shared ? 'Für alle löschen' : 'Löschen') : 'Ordner verlassen'}
+          {owner ? (shared ? t('Für alle löschen') : t('Löschen')) : t('Ordner verlassen')}
         </Button>
       </View>
     </Sheet>

@@ -8,6 +8,7 @@ import { getSettings, updateSettings } from '../userSettings'
 import { useArrActivity, useArrStatus, useRefreshArrStatus } from './useArrStatus'
 import { useSession } from './useAuth'
 import { useLibraryMatch } from './useLibraryMatch'
+import { t } from '../i18n'
 
 /** A film (TMDB id) or one episode of a series (TVDB id) that is not in Jellyfin yet. */
 export type PlayTarget =
@@ -97,7 +98,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
         download: choice.download ?? settings.download,
       }
       if (!chosen.qualityProfileId || !chosen.rootFolderPath)
-        throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} hat kein Profil oder keinen Ordner`)
+        throw new Error(t`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} hat kein Profil oder keinen Ordner`)
       updateSettings({ lastRequest: { ...getSettings().lastRequest, [kind]: chosen } }).catch(() => undefined)
       const before = await getArrEntry(kind, id)
       let added: PlayRequest['added']
@@ -107,7 +108,7 @@ export function usePlayFlow(target: PlayTarget, { screen, onReady }: { screen: S
       } else {
         const episodes = await getSonarrEpisodes(id, chosen)
         const episode = episodes.find((e) => e.seasonNumber === target.season && e.episodeNumber === target.episode)
-        if (!episode) throw new Error(`Sonarr kennt Folge ${target.episode} von Staffel ${target.season} nicht`)
+        if (!episode) throw new Error(t`Sonarr kennt Folge ${target.episode} von Staffel ${target.season} nicht`)
         await requestSeries(id, { kind: 'episodes', episodeIds: [episode.id] }, chosen)
         added = before ? { episodeId: episode.id } : { entryId: (await getArrEntry('sonarr', id))!.id }
       }
@@ -217,7 +218,7 @@ function useTargetStatus(target: PlayTarget, configured: boolean, fast: boolean)
   })
   if (target.kind === 'radarr') return film
   if (episode.data === undefined || !activity.data) return undefined
-  if (episode.data === null || !episode.data.episode) return { phase: 'none', label: 'Noch nicht in Sonarr', active: false }
+  if (episode.data === null || !episode.data.episode) return { phase: 'none', label: t('Noch nicht in Sonarr'), active: false }
   return episodeStatus(episode.data.series, episode.data.episode, activity.data, episode.data.fileAddedAt)
 }
 

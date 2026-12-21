@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 const THRESHOLD = 100
 const FLING_VELOCITY = 900
@@ -50,7 +51,7 @@ const feedback = (like: boolean) => (like ? haptic.success() : haptic.tap())
 const crossed = () => haptic.select()
 
 function CardFace({ item }: { item: DrawItem }) {
-  const meta = [item.year, item.type === 'series' ? 'Serie' : 'Film', item.rating && `★ ${item.rating.toFixed(1)}`].filter(Boolean).join(' · ')
+  const meta = [item.year, item.type === 'series' ? t('Serie') : t('Film'), item.rating && `★ ${item.rating.toFixed(1)}`].filter(Boolean).join(' · ')
   return (
     <View className="size-full overflow-hidden rounded-2xl border border-white/10 bg-muted">
       <Poster src={item.poster} title={item.title} />
@@ -63,7 +64,7 @@ function CardFace({ item }: { item: DrawItem }) {
           <Text className="text-sm text-white/75">{meta}</Text>
           {item.source !== 'jellyfin' && (
             <Badge variant="secondary" className="bg-white/15">
-              Nicht geladen
+              {t('Nicht geladen')}
             </Badge>
           )}
         </View>
@@ -174,7 +175,7 @@ function DeckCard({ item, isTop, screenWidth, drag, onDecide, ref }: DeckCardPro
     <GestureDetector gesture={pan}>
       <Animated.View className="absolute inset-0" style={style}>
         <CardFace item={item} />
-        {isTop && <Stamp label="WILL ICH" color={colors.like} side="left" x={x} />}
+        {isTop && <Stamp label={t('WILL ICH')} color={colors.like} side="left" x={x} />}
         {isTop && <Stamp label="NÖ" color={colors.destructive} side="right" x={x} />}
       </Animated.View>
     </GestureDetector>
@@ -216,11 +217,11 @@ export function SwipeDeck({ items, onSwipe, onUndo, canUndo }: Props) {
       </View>
 
       <View className="flex-row items-center gap-5">
-        <Button size="icon-lg" variant="secondary" haptics={false} accessibilityLabel="Gerade nicht" onPress={() => card.current?.fly(false)}>
+        <Button size="icon-lg" variant="secondary" haptics={false} accessibilityLabel={t('Gerade nicht')} onPress={() => card.current?.fly(false)}>
           <Icon as={X} color="destructive" size={26} />
         </Button>
-        <Button size="icon" variant="ghost" icon={Undo2} accessibilityLabel="Rückgängig" disabled={!canUndo} onPress={onUndo} className="rounded-full" />
-        <Button size="icon-lg" haptics={false} accessibilityLabel="Will ich sehen" onPress={() => card.current?.fly(true)}>
+        <Button size="icon" variant="ghost" icon={Undo2} accessibilityLabel={t('Rückgängig')} disabled={!canUndo} onPress={onUndo} className="rounded-full" />
+        <Button size="icon-lg" haptics={false} accessibilityLabel={t('Will ich sehen')} onPress={() => card.current?.fly(true)}>
           <Icon as={Heart} color="primaryForeground" fill={colors.primaryForeground} size={26} />
         </Button>
       </View>

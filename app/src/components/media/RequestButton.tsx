@@ -27,12 +27,13 @@ import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 /** On Demand streams the title when it is played; Download sets the "download" tag, so it gets loaded. */
 function DeliveryChoice({ download, onChange }: { download: boolean; onChange: (download: boolean) => void }) {
   return (
     <View className="gap-1">
-      <Text className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Bereitstellung</Text>
+      <Text className="px-1 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Bereitstellung')}</Text>
       <View className="flex-row gap-2">
         <Button variant={download ? 'secondary' : 'default'} size="lg" icon={Cloud} className="flex-1" onPress={() => onChange(false)}>
           On Demand
@@ -45,7 +46,7 @@ function DeliveryChoice({ download, onChange }: { download: boolean; onChange: (
   )
 }
 
-const formatSpace = (bytes?: number) => (bytes ? `${(bytes / 1024 ** 4).toFixed(1)} TB frei` : undefined)
+const formatSpace = (bytes?: number) => (bytes ? t`${(bytes / 1024 ** 4).toFixed(1)} TB frei` : undefined)
 
 type Props = {
   kind: ArrKind
@@ -129,14 +130,14 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
   })
   const episodeId = episodes.data?.find((e) => e.seasonNumber === episode?.season && e.episodeNumber === episode.number)?.id
   const ready = !!profileId && (change || !!folderPath) && (!series || parts.ready) && (!episode || !!episodeId)
-  const episodeName = episode && `Folge ${episode.number} von Staffel ${episode.season}`
+  const episodeName = episode && t`Folge ${episode.number} von Staffel ${episode.season}`
   const what = series
     ? parts.what
     : episodeName
-      ? `${episodeName} von ${title}`
+      ? t`${episodeName} von ${title}`
       : season === undefined
         ? title
-        : `Staffel ${season} von ${title}`
+        : t`Staffel ${season} von ${title}`
   const scope: SeriesScope | undefined = series
     ? parts.scope
     : episodeId
@@ -170,10 +171,10 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
       const reprofiled = change && (!series || parts.kind === 'all')
       toast.success(
         release
-          ? `${label} lädt die gewählte Version von ${title}`
+          ? t`${label} lädt die gewählte Version von ${title}`
           : reprofiled
-            ? `${label} sucht ${what} jetzt mit ${profileName}`
-            : `${what} wurde in ${label} angefragt`,
+            ? t`${label} sucht ${what} jetzt mit ${profileName}`
+            : t`${what} wurde in ${label} angefragt`,
       )
       close()
       queryClient.invalidateQueries({ queryKey: ['arr-item', kind, id] })
@@ -188,31 +189,31 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
   })
 
   const sheetTitle = picking
-    ? 'Version wählen'
+    ? t('Version wählen')
     : play
-      ? 'Andere Wahl'
+      ? t('Andere Wahl')
       : episode
-        ? 'Folge anfragen'
+        ? t('Folge anfragen')
         : season !== undefined
-          ? `Staffel ${season} anfragen`
+          ? t`Staffel ${season} anfragen`
           : series
-            ? 'Serie anfragen'
+            ? t('Serie anfragen')
             : change
-              ? 'Qualitätsprofil ändern'
-              : `${kind === 'radarr' ? 'Film' : 'Serie'} anfragen`
+              ? t('Qualitätsprofil ändern')
+              : t`${kind === 'radarr' ? t('Film') : t('Serie')} anfragen`
   const description = picking
-    ? `${what} mit ${profileName}, ${chosen.download ? 'Download' : 'On Demand'}. Gelb markierte Versionen würde ${label} selbst nicht nehmen, laden kannst du sie trotzdem.`
+    ? t`${what} mit ${profileName}, ${chosen.download ? 'Download' : 'On Demand'}. Gelb markierte Versionen würde ${label} selbst nicht nehmen, laden kannst du sie trotzdem.`
     : play
-      ? `Gilt nur für ${what}. Die Standards änderst du in den Einstellungen unter Abspielen.`
+      ? t`Gilt nur für ${what}. Die Standards änderst du in den Einstellungen unter Abspielen.`
       : episode
-        ? `${label} sucht ${what} neu, oder du wählst unten eine Version selbst. Das Profil gilt für die ganze Serie.`
+        ? t`${label} sucht ${what} neu, oder du wählst unten eine Version selbst. Das Profil gilt für die ganze Serie.`
         : season !== undefined
-          ? `${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
+          ? t`${label} lädt Staffel ${season} von ${title}. Das Profil gilt für die ganze Serie.`
           : series
-            ? `Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
+            ? t`Wähle, was von ${title} geladen werden soll. ${label} sucht sofort, das Profil gilt für die ganze Serie.`
             : change
-              ? `${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
-              : `${title} wird in ${label} hinzugefügt und sofort gesucht.`
+              ? t`${title} bekommt das gewählte Profil und ${label} sucht sofort erneut. Eine vorhandene Datei ersetzt ${label}, wenn das neue Profil sie als Verbesserung sieht.`
+              : t`${title} wird in ${label} hinzugefügt und sofort gesucht.`
 
   return (
     <>
@@ -220,19 +221,19 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
         trigger(() => setOpen(true))
       ) : play ? (
         <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOpen(true)}>
-          Andere Wahl
+          {t('Andere Wahl')}
         </Button>
       ) : episode ? (
         <Button size="lg" variant="secondary" icon={releasePicking ? ListFilter : Download} onPress={() => setOpen(true)}>
-          {releasePicking ? 'Version wählen' : 'Folge neu suchen'}
+          {releasePicking ? t('Version wählen') : t('Folge neu suchen')}
         </Button>
       ) : change && !series ? (
         <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOpen(true)}>
-          Profil ändern
+          {t('Profil ändern')}
         </Button>
       ) : (
         <Button size="lg" variant={change ? 'secondary' : 'default'} icon={Download} onPress={() => setOpen(true)}>
-          Anfragen
+          {t('Anfragen')}
         </Button>
       )}
       <Sheet
@@ -252,10 +253,10 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
                 disabled={!releases.release}
                 onPress={() => request.mutate(releases.release)}
               >
-                Diese Version laden
+                {t('Diese Version laden')}
               </Button>
               <Button size="lg" variant="secondary" icon={ArrowLeft} onPress={() => setPicking(false)}>
-                Zurück
+                {t('Zurück')}
               </Button>
             </View>
           ) : (
@@ -270,19 +271,19 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
               >
                 {play
                   ? chosen.download
-                    ? 'Herunterladen'
-                    : 'Abspielen'
+                    ? t('Herunterladen')
+                    : t('Abspielen')
                   : episode
-                    ? 'Folge neu suchen'
+                    ? t('Folge neu suchen')
                     : season !== undefined
-                      ? 'Staffel anfragen'
+                      ? t('Staffel anfragen')
                       : change && !series
-                        ? 'Profil ändern und suchen'
-                        : 'Jetzt anfragen'}
+                        ? t('Profil ändern und suchen')
+                        : t('Jetzt anfragen')}
               </Button>
               {releasePicking && (
                 <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
-                  Version wählen
+                  {t('Version wählen')}
                 </Button>
               )}
             </View>
@@ -300,7 +301,7 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
             {options.isError && <Text className="text-sm text-destructive">{options.error.message}</Text>}
             {profiles.length > 0 && (
               <OptionList
-                title="Qualitätsprofil"
+                title={t('Qualitätsprofil')}
                 value={profileId}
                 onChange={setProfile}
                 collapsed={!!play}
@@ -310,7 +311,7 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
             {profiles.length > 0 && <DeliveryChoice download={chosen.download} onChange={setDownload} />}
             {!change && folders.length > 1 && (
               <OptionList
-                title="Speicherort"
+                title={t('Speicherort')}
                 value={folderPath}
                 onChange={setFolder}
                 options={folders.map((f) => ({ value: f.path, label: f.path, hint: formatSpace(f.freeSpace) }))}
@@ -327,25 +328,25 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
 function SeriesParts({ parts }: { parts: ReturnType<typeof useSeriesRequest> }) {
   return (
     <>
-      <OptionList title="Was anfragen" options={SCOPE_OPTIONS} value={parts.kind} onChange={parts.setKind} />
+      <OptionList title={t('Was anfragen')} options={SCOPE_OPTIONS} value={parts.kind} onChange={parts.setKind} />
       {parts.kind === 'seasons' &&
         (parts.seasonsLoading ? (
           <Skeleton className="h-32 rounded-lg" />
         ) : (
-          <CheckList title="Staffeln" options={parts.seasons} values={parts.chosenSeasons} onToggle={parts.toggleSeason} />
+          <CheckList title={t('Staffeln')} options={parts.seasons} values={parts.chosenSeasons} onToggle={parts.toggleSeason} />
         ))}
       {parts.kind === 'episodes' && (
         <>
           {parts.addsForEpisodes && (
             <Text className="px-1 text-xs text-muted-foreground">
-              Damit Sonarr die Folgen kennt, wird die Serie dafür ohne Download hinzugefügt.
+              {t('Damit Sonarr die Folgen kennt, wird die Serie dafür ohne Download hinzugefügt.')}
             </Text>
           )}
-          <OptionList title="Staffel" options={parts.seasons} value={parts.shownSeason} onChange={parts.showSeason} />
+          <OptionList title={t('Staffel')} options={parts.seasons} value={parts.shownSeason} onChange={parts.showSeason} />
           {parts.episodesLoading && <Skeleton className="h-32 rounded-lg" />}
           {parts.episodesError && <Text className="text-sm text-destructive">{parts.episodesError}</Text>}
           {parts.episodes.length > 0 && (
-            <CheckList title="Folgen" options={parts.episodes} values={parts.chosenEpisodes} onToggle={parts.toggleEpisode} />
+            <CheckList title={t('Folgen')} options={parts.episodes} values={parts.chosenEpisodes} onToggle={parts.toggleEpisode} />
           )}
         </>
       )}

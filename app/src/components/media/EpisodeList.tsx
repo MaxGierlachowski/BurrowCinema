@@ -12,6 +12,7 @@ import { haptic } from '@/lib/haptics'
 import { itemHref, playHref } from '@/lib/routes'
 import { Focusable, isTV, TV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 /** The episode to continue with: one in progress, else the first unwatched, else the first. */
 export function nextEpisodeOf(episodes: BaseItem[]) {
@@ -36,7 +37,7 @@ function EpisodeRow({ episode, preferredFocus }: { episode: BaseItem; preferredF
           <Thumb item={episode} className={isTV ? 'w-52' : 'w-36'} />
           <View className="min-w-0 flex-1 justify-center gap-0.5">
             <View className="flex-row gap-2">
-              {number !== undefined && <Text className="text-xs text-muted-foreground">Folge {number}</Text>}
+              {number !== undefined && <Text className="text-xs text-muted-foreground">{t('Folge')} {number}</Text>}
               {runtime && <Text className="text-xs text-muted-foreground">{runtime}</Text>}
             </View>
             <Text className="font-medium" numberOfLines={2}>
@@ -55,7 +56,7 @@ function EpisodeRow({ episode, preferredFocus }: { episode: BaseItem; preferredF
           variant="ghost"
           size="icon"
           icon={Play}
-          accessibilityLabel={number !== undefined ? `Folge ${number} abspielen` : 'Folge abspielen'}
+          accessibilityLabel={number !== undefined ? t`Folge ${number} abspielen` : t('Folge abspielen')}
           onPress={() => router.push(playHref(episode.Id, { start: shouldOfferResume(episode) ? 'resume' : 'beginning' }))}
         />
       )}

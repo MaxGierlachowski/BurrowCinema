@@ -26,6 +26,7 @@ import { isTV } from '@/lib/tv'
 // Auslosung: defines the background task at module level, registers it and opens tapped notifications.
 import { useDrawNotifications } from '@/lib/backgroundTask'
 import { useUpdateCheck } from '@/lib/appUpdate'
+import { t } from '@shared/i18n'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -45,11 +46,11 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   }, [])
   return (
     <View className="flex-1 justify-center gap-4 bg-background px-6">
-      <Text className="text-2xl font-bold">Etwas ist schiefgelaufen</Text>
+      <Text className="text-2xl font-bold">{t('Etwas ist schiefgelaufen')}</Text>
       <Text selectable className="text-sm text-muted-foreground">
         {error.message}
       </Text>
-      <Button onPress={retry}>Erneut versuchen</Button>
+      <Button onPress={retry}>{t('Erneut versuchen')}</Button>
     </View>
   )
 }

@@ -18,6 +18,7 @@ import { features } from '@/lib/features'
 import { qk } from '@/lib/queryKeys'
 import { itemHref } from '@/lib/routes'
 import { Focusable } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 export default function SeasonScreen() {
   const { id = '', seriesId: seriesParam } = useLocalSearchParams<{ id: string; seriesId?: string }>()
@@ -31,10 +32,10 @@ export default function SeasonScreen() {
   if (!season.data) {
     return (
       <DetailMessage>
-        <EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text={season.error?.message ?? 'Staffel nicht gefunden'}>
+        <EmptyState icon={BurrowMark} title={t('Dieser Gang führt nirgendwohin')} text={season.error?.message ?? t('Staffel nicht gefunden')}>
           {season.error && (
             <Button variant="secondary" preferredFocus onPress={() => season.refetch()}>
-              Erneut versuchen
+              {t('Erneut versuchen')}
             </Button>
           )}
         </EmptyState>
@@ -60,7 +61,7 @@ export default function SeasonScreen() {
       }
       backdrop={(show && backdropUrl(session, show, BACKDROP)) ?? backdropUrl(session, season.data, BACKDROP)}
       poster={seriesPosterUrl(session, season.data, 500) ?? (show && seriesPosterUrl(session, show, 500))}
-      meta={[list.length ? plural(list.length, 'Folge', 'Folgen') : undefined, season.data.ProductionYear?.toString()]}
+      meta={[list.length ? plural(list.length, t('Folge'), t('Folgen')) : undefined, season.data.ProductionYear?.toString()]}
       overview={season.data.Overview ?? show?.Overview}
       actions={next ? <PlayActions item={next} caption={episodeCode(next)} preferredFocus /> : undefined}
     >

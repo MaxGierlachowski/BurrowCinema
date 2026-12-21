@@ -6,6 +6,7 @@ import { formatClock } from '@/lib/player/time'
 import { isTV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import type { ControlsProps } from './types'
+import { t } from '@shared/i18n'
 
 function useNow(intervalMs = 15_000) {
   const [now, setNow] = useState(() => new Date())
@@ -25,7 +26,7 @@ export function Clock({ position, duration, rate }: Pick<ControlsProps, 'positio
       <Text className={cn('font-semibold text-foreground', isTV ? 'text-xl' : 'text-base')}>{formatClock(now)}</Text>
       {remaining > 0 && (
         <Text className={cn('text-foreground/70', isTV ? 'text-base' : 'text-xs')}>
-          Endet um {formatClock(new Date(now.getTime() + remaining * 1000))}
+          {t('Endet um')} {formatClock(new Date(now.getTime() + remaining * 1000))}
         </Text>
       )}
     </View>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { SheetInput } from '@/components/ui/sheet-input'
+import { t } from '@shared/i18n'
 
 type Props = {
   title: string
@@ -41,7 +42,7 @@ export function NameSheet({ title, confirmLabel, initial = '', open, onOpenChang
         autoFocus
         value={name}
         onChangeText={setName}
-        placeholder="Name des Ordners"
+        placeholder={t('Name des Ordners')}
         returnKeyType="done"
         onSubmitEditing={submit}
       />

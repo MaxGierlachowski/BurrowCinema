@@ -6,13 +6,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 const PACKAGE = 'app.burrowcinema'
 const WEBSITE = 'https://github.com/MaxGierlachowski/BurrowCinema'
-const images = {
+// Screenshots per language (store/graphics/phone/de-DE, …), the rest is the same for every language.
+const images = (locale) => ({
   icon: ['store/graphics/icon-512.png'],
   featureGraphic: ['store/graphics/feature-graphic.png'],
-  phoneScreenshots: pngs('store/graphics/phone'),
-  tvScreenshots: pngs('store/graphics/tv'),
+  phoneScreenshots: pngs(`store/graphics/phone/${locale}`),
+  tvScreenshots: pngs(`store/graphics/tv/${locale}`),
   tvBanner: ['store/graphics/tv-banner-1280.png'],
-}
+})
 const locales = readdirSync('store/play', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
 const text = (locale, name) => readFileSync(`store/play/${locale}/${name}.txt`, 'utf8').trim()
 
@@ -62,15 +63,16 @@ for (const language of locales) {
     shortDescription: text(language, 'short_description'),
     fullDescription: text(language, 'full_description'),
   })
-  for (const [type, files] of Object.entries(images)) {
-    if (!files.length) continue
+  const files = images(language)
+  for (const [type, paths] of Object.entries(files)) {
+    if (!paths.length) continue
     await api('DELETE', `${editUrl}/listings/${language}/${type}`)
-    for (const file of files) {
+    for (const file of paths) {
       const upload = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}/edits/${edit.id}/listings/${language}/${type}?uploadType=media`
       await api('POST', upload, readFileSync(file), 'image/png')
     }
   }
-  console.log(`Listing ${language}: ${Object.entries(images).map(([t, f]) => `${t} ${f.length}`).join(', ')}`)
+  console.log(`Listing ${language}: ${Object.entries(files).map(([type, paths]) => `${type} ${paths.length}`).join(', ')}`)
 }
 
 await api('POST', `${editUrl}:commit?changesNotSentForReview=true`)

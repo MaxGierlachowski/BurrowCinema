@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
 import type { FolderItem } from '@shared/folders'
-import { plural } from '@shared/format'
 import { useFolders } from '@shared/hooks/useFolders'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -13,6 +12,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 function FolderRow({ name, count, active, onPress }: { name: string; count: number; active: boolean; onPress: () => void }) {
   return (
@@ -43,34 +43,34 @@ export function AddToFolder({ item, variant = 'default' }: { item: FolderItem; v
     if (!name.trim()) return
     create(name.trim(), [item])
     haptic.success()
-    toast.success(`„${name.trim()}“ angelegt`)
+    toast.success(t`„${name.trim()}“ angelegt`)
     setName('')
   }
 
   return (
     <>
       <Button size="lg" variant={variant} icon={count ? Check : FolderPlus} onPress={() => setOpen(true)}>
-        {count ? `In ${plural(count, 'Ordner', 'Ordnern')}` : 'Zu Ordner hinzufügen'}
+        {count ? count === 1 ? t('In 1 Ordner') : t`In ${count} Ordnern` : t('Zu Ordner hinzufügen')}
       </Button>
       <Sheet
         open={open}
         onOpenChange={setOpen}
-        title="Ordner auswählen"
+        title={t('Ordner auswählen')}
         description={item.title}
         footer={
           <View className="flex-row gap-2">
             <View className="flex-1">
-              <SheetInput value={name} onChangeText={setName} placeholder="Neuer Ordner" returnKeyType="done" onSubmitEditing={onCreate} />
+              <SheetInput value={name} onChangeText={setName} placeholder={t('Neuer Ordner')} returnKeyType="done" onSubmitEditing={onCreate} />
             </View>
             <Button size="lg" variant="secondary" icon={Plus} haptics={false} disabled={!name.trim()} onPress={onCreate}>
-              Anlegen
+              {t('Anlegen')}
             </Button>
           </View>
         }
       >
         <View className="gap-1">
           {folders.length === 0 && (
-            <Text className="py-4 text-center text-sm text-muted-foreground">Noch keine Ordner. Leg unten den ersten an.</Text>
+            <Text className="py-4 text-center text-sm text-muted-foreground">{t('Noch keine Ordner. Leg unten den ersten an.')}</Text>
           )}
           {folders.map((folder) => (
             <FolderRow

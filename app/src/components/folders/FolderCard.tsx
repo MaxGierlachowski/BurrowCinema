@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 function Cover({ item }: { item?: FolderItem }) {
   return <View className="flex-1 overflow-hidden">{item && <Poster src={item.poster} title={item.title} />}</View>
@@ -57,7 +58,7 @@ export const FolderCard = memo(function FolderCard({ folder }: { folder: Folder 
           <Text className="font-medium" style={{ marginTop: isTV ? TV.focusRoom - 4 * tvScale : 8 }} numberOfLines={1}>
             {folder.name}
           </Text>
-          <Text className="text-xs text-muted-foreground">{plural(folder.items.length, 'Titel', 'Titel')}</Text>
+          <Text className="text-xs text-muted-foreground">{plural(folder.items.length, t('Titel'), t('Titel'))}</Text>
           {sharing && (
             <View className="mt-0.5 flex-row items-center gap-1">
               <Icon as={Users} color="primary" size={12} />

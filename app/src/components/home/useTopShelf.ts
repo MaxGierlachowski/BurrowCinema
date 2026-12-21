@@ -6,6 +6,7 @@ import { episodeCode, progressPercent } from '@/components/media/MediaCard'
 import { isAppleTV } from '@/lib/tv'
 import { TopShelf, type TopShelfItem } from '../../../modules/top-shelf'
 import { useNextUp, useResume } from './HomeRows'
+import { t } from '@shared/i18n'
 
 const MAX_ITEMS = 10
 
@@ -35,8 +36,8 @@ export function useTopShelf() {
     if (!TopShelf || !resume.data || !nextUp.data) return
     const resumeIds = new Set(resume.data.map((item) => item.Id))
     const sections = [
-      { title: 'Weiterschauen', items: resume.data },
-      { title: 'Nächste Folgen', items: nextUp.data.filter((item) => !resumeIds.has(item.Id)) },
+      { title: t('Weiterschauen'), items: resume.data },
+      { title: t('Nächste Folgen'), items: nextUp.data.filter((item) => !resumeIds.has(item.Id)) },
     ]
     TopShelf.setSections(
       sections

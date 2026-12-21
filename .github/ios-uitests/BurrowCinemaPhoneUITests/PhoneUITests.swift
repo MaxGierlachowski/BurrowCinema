@@ -26,7 +26,11 @@ final class PhoneUITests: XCTestCase {
     add(tree)
   }
 
+  /// SHOT_LANG (TEST_RUNNER_SHOT_LANG) en starts the app in English, otherwise German, the language the tests look for.
+  var english: Bool { environment["SHOT_LANG"] == "en" }
+
   func launch() {
+    app.launchArguments = english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
     app.launch()
     sleep(5)
   }
@@ -130,8 +134,8 @@ final class PhoneUITests: XCTestCase {
       return false
     }
     launch()
-    let demo = app.buttons["Demo ansehen"]
-    XCTAssertTrue(demo.waitForExistence(timeout: 30), "login has no Demo ansehen")
+    let demo = app.buttons[english ? "Try the demo" : "Demo ansehen"]
+    XCTAssertTrue(demo.waitForExistence(timeout: 30), "login has no demo button")
     demo.tap()
     sleep(6)
     app.tap()  // lets the interruption monitor answer the notification prompt

@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 export function Initials({ name, className }: { name: string; className?: string }) {
   return (
@@ -76,11 +77,11 @@ export const VoteRowItem = memo(function VoteRowItem({ row, index, selected, onT
             <Text className="shrink font-medium" numberOfLines={1}>
               {item.title}
             </Text>
-            {unanimous && <Badge className="shrink-0">Alle wollen</Badge>}
+            {unanimous && <Badge className="shrink-0">{t('Alle wollen')}</Badge>}
           </View>
           <ProgressBar value={share} />
           <Text className="text-xs text-muted-foreground">
-            {Math.round(share * 100)} % · {likes} von {votes} wollen{note ? ` · ${note}` : ''}
+            {t`${Math.round(share * 100)} % · ${likes} von ${votes} wollen`}{note ? ` · ${note}` : ''}
           </Text>
         </View>
       </Pressable>
@@ -88,7 +89,7 @@ export const VoteRowItem = memo(function VoteRowItem({ row, index, selected, onT
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: !!selected }}
-          accessibilityLabel={`${item.title} für das Glücksrad`}
+          accessibilityLabel={t`${item.title} für das Glücksrad`}
           hitSlop={8}
           onPress={() => {
             haptic.select()
@@ -129,7 +130,7 @@ export function BackHeader({ title, subtitle, children }: { title: string; subti
         variant="ghost"
         size="icon-lg"
         icon={ArrowLeft}
-        accessibilityLabel="Zurück"
+        accessibilityLabel={t('Zurück')}
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/draws'))}
         className="-ml-3 shrink-0"
       />

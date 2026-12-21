@@ -138,7 +138,7 @@ final class PhoneChrome: PlayerChrome {
     menuButton.showsMenuAsPrimaryAction = true
     // A menu opening upwards from the bottom would list its items (and chapters) in reverse.
     menuButton.preferredMenuElementOrder = .fixed
-    menuButton.accessibilityLabel = "Mehr"
+    menuButton.accessibilityLabel = tr("Mehr", "More")
     menuButton.alpha = 0
     menuButton.isUserInteractionEnabled = false
     menuButton.addAction(UIAction { [weak self] _ in self?.menuOpen = true }, for: .menuActionTriggered)
@@ -184,11 +184,11 @@ final class PhoneChrome: PlayerChrome {
       )
     }
     if !chapters.isEmpty {
-      items.append(UIMenu(title: "Kapitel", image: UIImage(systemName: "list.bullet"), children: chapters.map { chapter in
+      items.append(UIMenu(title: tr("Kapitel", "Chapters"), image: UIImage(systemName: "list.bullet"), children: chapters.map { chapter in
         UIAction(title: chapter.title, subtitle: Self.clock(chapter.startSeconds)) { [weak self] _ in self?.seek(chapter.startSeconds) }
       }))
     }
-    items.append(UIAction(title: "Technik", image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.showTechnik() })
+    items.append(UIAction(title: tr("Technik", "Tech info"), image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.showTechnik() })
     menuButton.menu = UIMenu(children: items)
   }
 
@@ -267,7 +267,7 @@ private final class UpNextCard: UIVisualEffectView {
     isUserInteractionEnabled = false
 
     let caption = Self.label(style: .caption1, color: .secondaryLabel)
-    caption.text = "Nächste Folge"
+    caption.text = tr("Nächste Folge", "Next episode")
     title.font = .preferredFont(forTextStyle: .headline)
     title.textColor = .label
     title.numberOfLines = 2
@@ -281,13 +281,13 @@ private final class UpNextCard: UIVisualEffectView {
     preview.layer.cornerRadius = 8
 
     let play = UIButton(configuration: .filled())
-    play.configuration?.title = "Abspielen"
+    play.configuration?.title = tr("Abspielen", "Play")
     play.configuration?.image = UIImage(systemName: "play.fill")
     play.configuration?.imagePadding = 6
     play.configuration?.cornerStyle = .capsule
     play.addAction(UIAction { [weak self] _ in self?.onPlay?() }, for: .primaryActionTriggered)
     let decline = UIButton(configuration: .gray())
-    decline.configuration?.title = "Abspann ansehen"
+    decline.configuration?.title = tr("Abspann ansehen", "Watch credits")
     decline.configuration?.cornerStyle = .capsule
     decline.addAction(UIAction { [weak self] _ in self?.onDecline?() }, for: .primaryActionTriggered)
 

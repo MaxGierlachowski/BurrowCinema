@@ -13,6 +13,7 @@ import { Poster } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 const R = 100
 
@@ -49,7 +50,7 @@ export function SpinWheel({ items, onClose }: { items: DrawItem[]; onClose: () =
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View className="flex-1 items-center justify-center gap-8 bg-black/90 px-6">
-        <Button variant="ghost" size="icon" icon={X} accessibilityLabel="Schließen" onPress={onClose} className="absolute top-12 right-3" />
+        <Button variant="ghost" size="icon" icon={X} accessibilityLabel={t('Schließen')} onPress={onClose} className="absolute top-12 right-3" />
         <View style={{ width: size, height: size }}>
           <Animated.View style={[{ width: size, height: size }, wheelStyle]}>
             <Svg width={size} height={size} viewBox={`0 0 ${2 * R} ${2 * R}`}>
@@ -95,7 +96,7 @@ export function SpinWheel({ items, onClose }: { items: DrawItem[]; onClose: () =
                   <Poster src={winner.poster} title={winner.title} />
                 </View>
                 <View className="max-w-56">
-                  <Text className="text-sm text-primary">Heute schaut ihr</Text>
+                  <Text className="text-sm text-primary">{t('Heute schaut ihr')}</Text>
                   <Text className="text-2xl font-bold tracking-tight" numberOfLines={2}>
                     {winner.title}
                   </Text>
@@ -113,14 +114,14 @@ export function SpinWheel({ items, onClose }: { items: DrawItem[]; onClose: () =
                   Details
                 </Button>
                 <Button variant="secondary" icon={RotateCw} onPress={spin}>
-                  Nochmal drehen
+                  {t('Nochmal drehen')}
                 </Button>
               </View>
             </Animated.View>
           ) : (
             <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
               <Dices size={18} color={colors.mutedForeground} />
-              <Text className="text-muted-foreground">Das Rad dreht sich …</Text>
+              <Text className="text-muted-foreground">{t('Das Rad dreht sich …')}</Text>
             </Animated.View>
           )}
         </View>

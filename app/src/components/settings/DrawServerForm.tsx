@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
-export const DRAW_SERVER_HINT = 'Adresse des BurrowCinema Servers, der die Auslosungen für alle speichert.'
+export const DRAW_SERVER_HINT = t('Adresse des BurrowCinema Servers, der die Auslosungen für alle speichert.')
 
 type Props = { onChange?: (connected: boolean) => void; InputComponent?: ComponentType<TextInputProps> }
 
@@ -22,21 +23,21 @@ export function DrawServerForm({ onChange, InputComponent = Input }: Props) {
     setTesting(true)
     try {
       await testDrawServer(target)
-      await setDrawServer(target).catch(() => toast.warning('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar'))
+      await setDrawServer(target).catch(() => toast.warning(t('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar')))
       setUrl(target)
       haptic.success()
-      toast.success('Auslosung Server verbunden')
+      toast.success(t('Auslosung Server verbunden'))
       onChange?.(true)
     } catch (err) {
       haptic.error()
-      toast.error(`Server: ${err instanceof TypeError ? 'nicht erreichbar' : (err as Error).message}`)
+      toast.error(t`Server: ${err instanceof TypeError ? t('nicht erreichbar') : (err as Error).message}`)
     } finally {
       setTesting(false)
     }
   }
 
   const disconnect = () => {
-    setDrawServer(null).catch(() => toast.warning('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar'))
+    setDrawServer(null).catch(() => toast.warning(t('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar')))
     setUrl('')
     onChange?.(false)
   }
@@ -44,16 +45,16 @@ export function DrawServerForm({ onChange, InputComponent = Input }: Props) {
   return (
     <View className="gap-4">
       <View>
-        <Label>Adresse</Label>
+        <Label>{t('Adresse')}</Label>
         <InputComponent value={url} onChangeText={setUrl} placeholder="burrow.example.com" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       </View>
       <View className="flex-row gap-2">
         <Button loading={testing} disabled={!url} onPress={connect}>
-          {saved ? 'Erneut testen' : 'Verbinden'}
+          {saved ? t('Erneut testen') : t('Verbinden')}
         </Button>
         {saved && (
           <Button variant="ghost" onPress={disconnect}>
-            Trennen
+            {t('Trennen')}
           </Button>
         )}
       </View>

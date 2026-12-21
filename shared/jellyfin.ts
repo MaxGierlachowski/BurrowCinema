@@ -1,6 +1,7 @@
 import { demoImageUrl, demoRequest, isDemo } from './demo'
 import { emitUnauthorized, getPlatform, query, uuid } from './platform'
 import { load, normalizeUrl, save } from './storage'
+import { t } from './i18n'
 
 export type Session = { server: string; token: string; userId: string; userName: string }
 
@@ -186,7 +187,7 @@ export class JellyfinError extends Error {
 export async function request<T>(s: Session, path: string, init: RequestInit = {}): Promise<T> {
   if (isDemo(s)) {
     const { status, body } = demoRequest(path, init)
-    if (status >= 400) throw new JellyfinError(status, `Jellyfin antwortet mit ${status}`)
+    if (status >= 400) throw new JellyfinError(status, t`Jellyfin antwortet mit ${status}`)
     return body as T
   }
   const res = await fetch(s.server + path, {
@@ -195,9 +196,9 @@ export async function request<T>(s: Session, path: string, init: RequestInit = {
   })
   if (res.status === 401) {
     emitUnauthorized()
-    throw new JellyfinError(401, 'Sitzung abgelaufen, bitte neu anmelden')
+    throw new JellyfinError(401, t('Sitzung abgelaufen, bitte neu anmelden'))
   }
-  if (!res.ok) throw new JellyfinError(res.status, `Jellyfin antwortet mit ${res.status}`)
+  if (!res.ok) throw new JellyfinError(res.status, t`Jellyfin antwortet mit ${res.status}`)
   return res.status === 204 ? (undefined as T) : res.json()
 }
 
@@ -208,8 +209,8 @@ export async function login(serverInput: string, username: string, password: str
     headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
     body: JSON.stringify({ Username: username, Pw: password }),
   })
-  if (res.status === 401) throw new Error('Benutzername oder Passwort ist falsch')
-  if (!res.ok) throw new Error(`Login fehlgeschlagen (${res.status})`)
+  if (res.status === 401) throw new Error(t('Benutzername oder Passwort ist falsch'))
+  if (!res.ok) throw new Error(t`Login fehlgeschlagen (${res.status})`)
   return sessionFromAuth(server, await res.json())
 }
 
@@ -267,7 +268,7 @@ export async function getGenres(s: Session, type: ItemType) {
 async function getItemWithFields(s: Session, id: string, fields: string) {
   const params = query({ userId: s.userId, ids: id, Fields: fields })
   const { Items } = await request<ItemsResponse>(s, `/Items?${params}`)
-  if (!Items[0]) throw new Error('Titel nicht gefunden')
+  if (!Items[0]) throw new Error(t('Titel nicht gefunden'))
   return Items[0]
 }
 
@@ -372,7 +373,7 @@ export async function changePassword(s: Session, current: string, next: string) 
       throw err
     })
   } catch (err) {
-    if (err instanceof JellyfinError && err.status === 403) throw new Error('Das aktuelle Passwort stimmt nicht')
+    if (err instanceof JellyfinError && err.status === 403) throw new Error(t('Das aktuelle Passwort stimmt nicht'))
     throw err
   }
 }

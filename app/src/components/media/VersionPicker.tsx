@@ -4,6 +4,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 type Props = { sources?: MediaSourceInfo[]; value?: string; onChange: (id: string) => void }
 
@@ -13,7 +14,7 @@ export function VersionPicker({ sources = [], value, onChange }: Props) {
   const selected = value ?? sources[0].Id
   return (
     <View className="w-full gap-2">
-      <Text className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Version</Text>
+      <Text className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Version')}</Text>
       <View className="flex-row flex-wrap gap-2">
         {sources.map((source, i) => {
           const active = source.Id === selected
@@ -29,7 +30,7 @@ export function VersionPicker({ sources = [], value, onChange }: Props) {
               className={cn('min-h-11 justify-center rounded-lg border border-input px-3', active && 'border-primary bg-primary/15')}
             >
               <Text className="text-sm font-medium" numberOfLines={1}>
-                {source.Name || `Version ${i + 1}`}
+                {source.Name || t`Version ${i + 1}`}
               </Text>
             </Focusable>
           )

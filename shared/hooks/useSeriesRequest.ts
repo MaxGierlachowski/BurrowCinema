@@ -1,19 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { getSonarrEpisodes, getSonarrSeasons, type RequestOptions, type SeriesScope } from '../arr'
+import { t } from '../i18n'
 
 export type ScopeKind = SeriesScope['kind']
 
 export const SCOPE_OPTIONS: { value: ScopeKind; label: string }[] = [
-  { value: 'all', label: 'Ganze Serie' },
-  { value: 'seasons', label: 'Staffeln wählen' },
-  { value: 'episodes', label: 'Folgen wählen' },
+  { value: 'all', label: t('Ganze Serie') },
+  { value: 'seasons', label: t('Staffeln wählen') },
+  { value: 'episodes', label: t('Folgen wählen') },
 ]
 
 const toggle = <T>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
 
 const seasonHint = (stats?: { episodeFileCount?: number; totalEpisodeCount?: number }) =>
-  stats?.totalEpisodeCount ? `${stats.episodeFileCount ?? 0} von ${stats.totalEpisodeCount} da` : undefined
+  stats?.totalEpisodeCount ? t`${stats.episodeFileCount ?? 0} von ${stats.totalEpisodeCount} da` : undefined
 
 /**
  * The part of the request sheet that says what of a series to request. Episodes need the series in Sonarr,
@@ -42,9 +43,9 @@ export function useSeriesRequest(tvdbId: string, title: string, open: boolean, o
   const ready = kind === 'all' || (kind === 'seasons' ? seasons.length > 0 : episodeIds.length > 0)
   const what =
     kind === 'seasons'
-      ? `${sorted.length === 1 ? 'Staffel' : 'Staffeln'} ${sorted.join(', ')} von ${title}`
+      ? t`${sorted.length === 1 ? t('Staffel') : t('Staffeln')} ${sorted.join(', ')} von ${title}`
       : kind === 'episodes'
-        ? `${episodeIds.length === 1 ? 'Eine Folge' : `${episodeIds.length} Folgen`} von ${title}`
+        ? t`${episodeIds.length === 1 ? t('Eine Folge') : t`${episodeIds.length} Folgen`} von ${title}`
         : title
 
   return {
@@ -54,7 +55,7 @@ export function useSeriesRequest(tvdbId: string, title: string, open: boolean, o
     ready,
     what,
     /** Seasons with how much of them is there, for the season list and the season picker of the episodes. */
-    seasons: seasonList.map((s) => ({ value: s.seasonNumber, label: `Staffel ${s.seasonNumber}`, hint: seasonHint(s.statistics) })),
+    seasons: seasonList.map((s) => ({ value: s.seasonNumber, label: t`Staffel ${s.seasonNumber}`, hint: seasonHint(s.statistics) })),
     seasonsLoading: seasonQuery.isLoading,
     chosenSeasons: seasons,
     toggleSeason: (n: number) => setSeasons((list) => toggle(list, n)),
@@ -62,8 +63,8 @@ export function useSeriesRequest(tvdbId: string, title: string, open: boolean, o
     showSeason: setEpisodeSeason,
     episodes: episodes.map((e) => ({
       value: e.id,
-      label: `F${e.episodeNumber}${e.title ? ` · ${e.title}` : ''}`,
-      hint: e.hasFile ? 'Vorhanden' : undefined,
+      label: t`F${e.episodeNumber}${e.title ? ` · ${e.title}` : ''}`,
+      hint: e.hasFile ? t('Vorhanden') : undefined,
     })),
     episodesLoading: episodeQuery.isLoading,
     episodesError: episodeQuery.error?.message,

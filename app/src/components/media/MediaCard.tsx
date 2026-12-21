@@ -12,11 +12,12 @@ import { quickPlay } from '@/lib/quickPlay'
 import { itemHref, personHref } from '@/lib/routes'
 import { CardTitle, Focusable, FocusFrame, isTV, TV, tvScale } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 /** "S1:F2" for episodes, undefined otherwise. */
 export function episodeCode(item: BaseItem) {
   if (item.Type !== 'Episode' || item.IndexNumber === undefined) return undefined
-  return `S${item.ParentIndexNumber ?? 1}:F${item.IndexNumber}`
+  return t`S${item.ParentIndexNumber ?? 1}:F${item.IndexNumber}`
 }
 
 /** Watched share in percent while an item is in progress, otherwise undefined. */
@@ -42,7 +43,7 @@ export function Thumb({ item, className, focused }: { item: BaseItem; className?
     <FocusFrame artwork focused={!!focused} radius={12} className={cn('aspect-video border border-border', className)}>
       <Poster src={thumbUrl(session, item, 600)} title={item.SeriesName ?? item.Name} />
       {item.UserData?.Played && (
-        <View accessibilityLabel="Gesehen" className="absolute top-1.5 right-1.5 rounded-full bg-black/60">
+        <View accessibilityLabel={t('Gesehen')} className="absolute top-1.5 right-1.5 rounded-full bg-black/60">
           <Icon as={CheckCircle2} size={18} color="primary" />
         </View>
       )}
@@ -56,9 +57,9 @@ function spokenLabel(item: BaseItem, title: string) {
   const percent = progressPercent(item)
   const episode =
     item.Type === 'Episode' && item.IndexNumber !== undefined
-      ? `Staffel ${item.ParentIndexNumber ?? 1}, Folge ${item.IndexNumber}, ${item.Name}`
+      ? t`Staffel ${item.ParentIndexNumber ?? 1}, Folge ${item.IndexNumber}, ${item.Name}`
       : item.ProductionYear?.toString()
-  const watched = item.UserData?.Played ? 'gesehen' : percent !== undefined ? `${Math.round(percent)} % gesehen` : undefined
+  const watched = item.UserData?.Played ? 'gesehen' : percent !== undefined ? t`${Math.round(percent)} % gesehen` : undefined
   return [title, episode, watched].filter(Boolean).join(', ')
 }
 

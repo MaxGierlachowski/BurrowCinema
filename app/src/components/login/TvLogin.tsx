@@ -13,16 +13,17 @@ import { Label } from '@/components/ui/label'
 import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { TV, tvScale, useBackHandler } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 type Step = 'server' | 'quick' | 'password'
 
 const INTRO: Record<Step, { title: string; text: string }> = {
-  server: { title: 'Willkommen', text: 'Gib die Adresse deines Jellyfin Servers ein.' },
+  server: { title: t('Willkommen'), text: t('Gib die Adresse deines Jellyfin Servers ein.') },
   quick: {
-    title: 'Mit dem Handy anmelden',
-    text: 'Scanne den QR Code und tippe in Jellyfin auf Autorisieren. Oder gib den Code in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden ein.',
+    title: t('Mit dem Handy anmelden'),
+    text: t('Scanne den QR Code und tippe in Jellyfin auf Autorisieren. Oder gib den Code in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden ein.'),
   },
-  password: { title: 'Mit Passwort anmelden', text: 'Mit deinem Jellyfin Benutzernamen und Passwort.' },
+  password: { title: t('Mit Passwort anmelden'), text: t('Mit deinem Jellyfin Benutzernamen und Passwort.') },
 }
 
 /** The TV sign in: one screen without scrolling, the steps one after another, the back key goes one step back. */
@@ -85,10 +86,10 @@ function ServerStep({ server, onChange, onNext, onDemo }: { server: string; onCh
         />
       </View>
       <Button size="lg" disabled={!server.trim()} onPress={next}>
-        Weiter
+        {t('Weiter')}
       </Button>
       <Button variant="ghost" size="lg" onPress={onDemo}>
-        Ohne Server: Demo ansehen
+        {t('Ohne Server: Demo ansehen')}
       </Button>
     </Card>
   )
@@ -111,14 +112,14 @@ function QuickStep({
       <QuickConnectCode quick={quick} size={150 * tvScale} />
       {!!quick.error && (
         <Button size="lg" preferredFocus onPress={quick.retry}>
-          Erneut versuchen
+          {t('Erneut versuchen')}
         </Button>
       )}
       <Button variant="secondary" size="lg" preferredFocus={!quick.error} onPress={onPassword}>
-        Mit Passwort anmelden
+        {t('Mit Passwort anmelden')}
       </Button>
       <Button variant="ghost" size="lg" onPress={onServer}>
-        Server ändern
+        {t('Server ändern')}
       </Button>
     </Card>
   )
@@ -145,7 +146,7 @@ function PasswordStep({ server, onSignedIn, onBack }: { server: string; onSigned
   return (
     <Card>
       <View>
-        <Label>Benutzername</Label>
+        <Label>{t('Benutzername')}</Label>
         <Input
           value={username}
           onChangeText={setUsername}
@@ -157,7 +158,7 @@ function PasswordStep({ server, onSignedIn, onBack }: { server: string; onSigned
         />
       </View>
       <View>
-        <Label>Passwort</Label>
+        <Label>{t('Passwort')}</Label>
         <Input
           ref={passwordRef}
           value={password}
@@ -172,10 +173,10 @@ function PasswordStep({ server, onSignedIn, onBack }: { server: string; onSigned
       {!!error && <Text className="text-sm text-destructive">{error}</Text>}
       <View className="flex-row gap-3">
         <Button size="lg" className="flex-1" loading={loading} disabled={!username} onPress={submit}>
-          Anmelden
+          {t('Anmelden')}
         </Button>
         <Button variant="secondary" size="lg" className="flex-1" onPress={onBack}>
-          Zurück
+          {t('Zurück')}
         </Button>
       </View>
     </Card>

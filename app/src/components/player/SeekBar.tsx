@@ -6,6 +6,7 @@ import { clamp, formatTime } from '@/lib/player/time'
 import { Focusable, isTV } from '@/lib/tv'
 import { cn } from '@/lib/utils'
 import { TrickplayPreview } from './TrickplayPreview'
+import { t } from '@shared/i18n'
 
 type Props = {
   position: number
@@ -55,7 +56,7 @@ export function SeekBar({ position, duration, chapters, pending, trickplay, onSe
   )
 
   const a11y = {
-    accessibilityLabel: 'Position',
+    accessibilityLabel: t('Position'),
     accessibilityRole: 'adjustable' as const,
     accessibilityValue: { min: 0, max: Math.round(duration), now: Math.round(shown), text: formatTime(shown) },
     accessibilityActions: [{ name: 'increment' as const }, { name: 'decrement' as const }],

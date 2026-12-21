@@ -18,6 +18,7 @@ import { feature, useFeatured } from '@/lib/featured'
 import { features } from '@/lib/features'
 import { itemHref, playHref } from '@/lib/routes'
 import { TV, tvScale, useScreenVisible } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 /** The first title to continue, otherwise the newest movie. */
 export function useHeroItem(): BaseItem | undefined {
@@ -158,7 +159,7 @@ export function FeaturedInfo({
                 router.push(playHref(hero.Id, { start: resume ? 'resume' : 'beginning' }))
               }}
             >
-              {resume ? 'Fortsetzen' : 'Abspielen'}
+              {resume ? t('Fortsetzen') : t('Abspielen')}
             </Button>
           )}
           <Button

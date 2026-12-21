@@ -12,6 +12,7 @@ import {
 } from './jellyfin'
 import { query } from './platform'
 import { load, save } from './storage'
+import { t } from './i18n'
 
 export const TICKS_PER_SECOND = 10_000_000
 export const ticksToSeconds = (ticks = 0) => ticks / TICKS_PER_SECOND
@@ -67,15 +68,15 @@ export type ResolvedPlayback = {
 }
 
 const ERROR_TEXT: Record<string, string> = {
-  NotAllowed: 'Wiedergabe ist für dieses Konto nicht erlaubt',
-  NoCompatibleStream: 'Kein abspielbarer Stream gefunden',
-  RateLimitExceeded: 'Zu viele gleichzeitige Wiedergaben',
+  NotAllowed: t('Wiedergabe ist für dieses Konto nicht erlaubt'),
+  NoCompatibleStream: t('Kein abspielbarer Stream gefunden'),
+  RateLimitExceeded: t('Zu viele gleichzeitige Wiedergaben'),
 }
 
 export class PlaybackError extends Error {
   code: string
   constructor(code: string, message?: string) {
-    super(message ?? ERROR_TEXT[code] ?? 'Wiedergabe fehlgeschlagen')
+    super(message ?? ERROR_TEXT[code] ?? t('Wiedergabe fehlgeschlagen'))
     this.code = code
   }
 }
@@ -277,7 +278,7 @@ export function needsRenegotiation(
   return notInFile(change.subtitleStreamIndex) || burnedIn(change.subtitleStreamIndex) || burnedIn(current.subtitleStreamIndex)
 }
 
-export const streamLabel = (stream: MediaStream) => stream.DisplayTitle ?? stream.Language ?? `Spur ${stream.Index}`
+export const streamLabel = (stream: MediaStream) => stream.DisplayTitle ?? stream.Language ?? t`Spur ${stream.Index}`
 
 export type ProgressReport = {
   itemId: string
@@ -338,11 +339,11 @@ export type MediaSegmentType = 'Intro' | 'Outro' | 'Recap' | 'Preview' | 'Commer
 export type MediaSegment = { Id: string; ItemId: string; Type: MediaSegmentType | 'Unknown'; StartTicks: number; EndTicks: number }
 
 export const SEGMENT_LABEL: Record<MediaSegmentType, string> = {
-  Intro: 'Intro überspringen',
-  Outro: 'Abspann überspringen',
-  Recap: 'Rückblick überspringen',
-  Preview: 'Vorschau überspringen',
-  Commercial: 'Werbung überspringen',
+  Intro: t('Intro überspringen'),
+  Outro: t('Abspann überspringen'),
+  Recap: t('Rückblick überspringen'),
+  Preview: t('Vorschau überspringen'),
+  Commercial: t('Werbung überspringen'),
 }
 
 const SEGMENT_TYPES = Object.keys(SEGMENT_LABEL) as MediaSegmentType[]

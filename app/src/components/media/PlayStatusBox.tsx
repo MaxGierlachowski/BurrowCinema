@@ -17,8 +17,9 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
-const STEPS = ['Suchen', 'Bereitstellen', 'Jellyfin']
+const STEPS = [t('Suchen'), t('Bereitstellen'), 'Jellyfin']
 // docs/tv-design.md: transform and opacity only, ease out.
 const EASE = Easing.bezier(0.2, 0, 0, 1)
 

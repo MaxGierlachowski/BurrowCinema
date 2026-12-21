@@ -1,15 +1,16 @@
 import * as IntentLauncher from 'expo-intent-launcher'
 import { Platform } from 'react-native'
+import { locale, t } from '@shared/i18n'
 
 /** Voice input through the system recognizer (Google on Android TV): no microphone permission or extra module. */
 export const voiceAvailable = Platform.OS === 'android'
 
 /** Opens the system's voice input and returns what was said, or null when cancelled or not available. */
-export async function listen(prompt = 'Was möchtest du sehen?'): Promise<string | null> {
+export async function listen(prompt = t('Was möchtest du sehen?')): Promise<string | null> {
   const result = await IntentLauncher.startActivityAsync('android.speech.action.RECOGNIZE_SPEECH', {
     extra: {
       'android.speech.extra.LANGUAGE_MODEL': 'web_search',
-      'android.speech.extra.LANGUAGE': 'de-DE',
+      'android.speech.extra.LANGUAGE': locale(),
       'android.speech.extra.PROMPT': prompt,
       'android.speech.extra.MAX_RESULTS': 1,
     },

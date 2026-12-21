@@ -13,10 +13,11 @@ import { feature } from '@/lib/featured'
 import { qk } from '@/lib/queryKeys'
 import { libraryHref } from '@/lib/routes'
 import { Focusable, FocusGuide, TV, tvScrollProps, useFocusMemory, type ViewRef } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 const LIBRARIES = [
-  { type: 'Movie', label: 'Alle Filme', icon: Clapperboard },
-  { type: 'Series', label: 'Alle Serien', icon: Tv },
+  { type: 'Movie', label: t('Alle Filme'), icon: Clapperboard },
+  { type: 'Series', label: t('Alle Serien'), icon: Tv },
 ] as const
 
 // The hero takes the focus once per app start; afterwards the remembered card wins.
@@ -77,7 +78,7 @@ export function TvHome() {
             <HomeRows focus={focus} onFocusItem={onFocusItem} snapOffset={0} />
           </View>
           <View scrollSnapOffset={0} collapsable={false} style={{ paddingHorizontal: TV.safeX }}>
-            <Text className="text-xl font-semibold">Bibliotheken</Text>
+            <Text className="text-xl font-semibold">{t('Bibliotheken')}</Text>
             <View className="flex-row" style={{ gap: TV.gap, paddingVertical: TV.focusRoom }}>
               {LIBRARIES.map(({ type, label, icon }) => (
                 <LibraryTile

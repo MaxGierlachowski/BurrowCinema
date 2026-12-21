@@ -3,6 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { isChristmasSeason } from '@shared/season'
 import { Text } from '@/components/ui/text'
+import { t } from '@shared/i18n'
 
 const FLIGHT_MS = 9000
 const FLAKES = 18
@@ -40,6 +41,8 @@ function Flake({ index, t, width, height }: { index: number; t: SharedValue<numb
   )
 }
 
+const SLEIGH_LABEL = t('Weihnachtsschlitten')
+
 /** One crossing: reindeer, sled and Santa fly right to left and leave snowflakes behind. */
 function Flight({ onDone }: { onDone: () => void }) {
   const { width, height } = useWindowDimensions()
@@ -59,7 +62,7 @@ function Flight({ onDone }: { onDone: () => void }) {
       {Array.from({ length: FLAKES }, (_, i) => (
         <Flake key={i} index={i} t={t} width={width} height={height} />
       ))}
-      <Animated.View accessibilityLabel="Weihnachtsschlitten" style={[styles.item, styles.sleigh, sleigh]}>
+      <Animated.View accessibilityLabel={SLEIGH_LABEL} style={[styles.item, styles.sleigh, sleigh]}>
         <Text style={styles.emoji}>🦌🦌</Text>
         <View>
           <Text style={[styles.emoji, styles.santa]}>🎅</Text>

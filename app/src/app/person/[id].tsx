@@ -13,8 +13,9 @@ import { PosterCard, PosterGridSkeleton } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { qk } from '@/lib/queryKeys'
+import { locale, t } from '@shared/i18n'
 
-const born = (date?: string) => (date ? `Geboren ${new Date(date).toLocaleDateString('de-DE')}` : undefined)
+const born = (date?: string) => (date ? t`Geboren ${new Date(date).toLocaleDateString(locale())}` : undefined)
 
 /** A person with biography and their movies and series in the library. */
 export default function PersonScreen() {
@@ -27,10 +28,10 @@ export default function PersonScreen() {
   if (!person.data) {
     return (
       <DetailMessage>
-        <EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text={person.error?.message ?? 'Person nicht gefunden'}>
+        <EmptyState icon={BurrowMark} title={t('Dieser Gang führt nirgendwohin')} text={person.error?.message ?? t('Person nicht gefunden')}>
           {person.error && (
             <Button variant="secondary" preferredFocus onPress={() => person.refetch()}>
-              Erneut versuchen
+              {t('Erneut versuchen')}
             </Button>
           )}
         </EmptyState>
@@ -43,17 +44,17 @@ export default function PersonScreen() {
     <DetailLayout
       title={person.data.Name}
       poster={posterUrl(session, person.data, 500)}
-      meta={[born(person.data.PremiereDate), list.length ? plural(list.length, 'Titel', 'Titel') : undefined]}
+      meta={[born(person.data.PremiereDate), list.length ? plural(list.length, t('Titel'), t('Titel')) : undefined]}
       overview={person.data.Overview}
     >
       <View className="mt-10">
-        <Text className="mb-3 text-lg font-semibold">In deiner Bibliothek</Text>
+        <Text className="mb-3 text-lg font-semibold">{t('In deiner Bibliothek')}</Text>
         {items.isLoading && (
           <View className="-mx-4">
             <PosterGridSkeleton count={6} />
           </View>
         )}
-        {items.isSuccess && list.length === 0 && <Text className="text-sm text-muted-foreground">Keine Titel mit dieser Person.</Text>}
+        {items.isSuccess && list.length === 0 && <Text className="text-sm text-muted-foreground">{t('Keine Titel mit dieser Person.')}</Text>}
         {/* The first title takes the TV focus; a person page has no play button. */}
         <WrapGrid
           data={list}

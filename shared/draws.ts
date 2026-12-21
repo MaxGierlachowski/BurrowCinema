@@ -3,6 +3,7 @@ import { authHeader, type Session } from './jellyfin'
 import { normalizeUrl } from './storage'
 import { getPlatform } from './platform'
 import { getSettings, updateSettings } from './userSettings'
+import { locale, t } from './i18n'
 
 export type DrawStatus = 'scheduled' | 'running' | 'ended'
 
@@ -62,20 +63,20 @@ export function rememberBundledServer() {
 
 export async function testDrawServer(url: string) {
   const res = await fetch(`${normalizeUrl(url)}/api/health`)
-  if (!res.ok) throw new Error(`Fehler ${res.status}`)
+  if (!res.ok) throw new Error(t`Fehler ${res.status}`)
 }
 
 /** Call to the BurrowCinema server (draws, shared folders), signed in with the Jellyfin token. */
 export async function api<T>(s: Session, path: string, init: RequestInit = {}): Promise<T> {
   const server = getDrawServer()
-  if (!server) throw new Error('Der Auslosung Server ist auf diesem Gerät nicht eingerichtet')
+  if (!server) throw new Error(t('Der Auslosung Server ist auf diesem Gerät nicht eingerichtet'))
   const res = await fetch(`${server}/api${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', Authorization: authHeader(s.token) },
   })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(body?.message ?? `Fehler ${res.status}`)
+    throw new Error(body?.message ?? t`Fehler ${res.status}`)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
@@ -114,29 +115,30 @@ export function shuffleFor<T>(items: T[], seedText: string) {
   return result
 }
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const dateFormat = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export const formatDate = (ms: number) => dateFormat.format(ms)
 
 const UNITS: [limit: number, size: number, one: string, many: string][] = [
-  [60, 1, 'Minute', 'Minuten'],
-  [48 * 60, 60, 'Stunde', 'Stunden'],
-  [Infinity, 24 * 60, 'Tag', 'Tagen'],
+  [60, 1, t('Minute'), t('Minuten')],
+  [48 * 60, 60, t('Stunde'), t('Stunden')],
+  [Infinity, 24 * 60, t('Tag'), t('Tagen')],
 ]
 
 /** "in 3 Stunden", "vor 2 Tagen"; written by hand because Hermes lacks Intl.RelativeTimeFormat. */
 export function formatRelative(ms: number) {
   const minutes = Math.round((ms - Date.now()) / 60_000)
-  if (minutes === 0) return 'jetzt'
+  if (minutes === 0) return t('jetzt')
   const [, size, one, many] = UNITS.find(([limit]) => Math.abs(minutes) < limit)!
   const n = Math.round(Math.abs(minutes) / size)
-  return `${minutes > 0 ? 'in' : 'vor'} ${n} ${n === 1 ? one : many}`
+  const unit = n === 1 ? one : many
+  return minutes > 0 ? t`in ${n} ${unit}` : t`vor ${n} ${unit}`
 }
 
 export function describeStatus(draw: DrawSummary) {
-  if (draw.status === 'running') return `Endet ${formatRelative(draw.endsAt)}`
-  if (draw.status === 'scheduled') return `Startet ${formatRelative(draw.startsAt)}`
-  return `Beendet ${formatDate(draw.endsAt)}`
+  if (draw.status === 'running') return t`Endet ${formatRelative(draw.endsAt)}`
+  if (draw.status === 'scheduled') return t`Startet ${formatRelative(draw.startsAt)}`
+  return t`Beendet ${formatDate(draw.endsAt)}`
 }
 
-export const TYPE_LABEL: Record<DrawItemType, string> = { Movie: 'Filme', Series: 'Serien', 'Movie,Series': 'Filme und Serien' }
+export const TYPE_LABEL: Record<DrawItemType, string> = { Movie: t('Filme'), Series: t('Serien'), 'Movie,Series': t('Filme und Serien') }

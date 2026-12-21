@@ -2,6 +2,7 @@ import type { ArrItem } from './arr'
 import { api } from './draws'
 import { getCustomPref, posterUrl, setCustomPref, type BaseItem, type Session } from './jellyfin'
 import { load, save } from './storage'
+import { t } from './i18n'
 
 export type MediaSource = 'jellyfin' | 'radarr' | 'sonarr'
 
@@ -85,9 +86,9 @@ export const isFolderOwner = (folder: Folder, userId: string) => !folder.shared 
 export function sharingLabel(folder: Folder, userId: string) {
   if (!folder.shared) return undefined
   const { owner, members } = folder.shared
-  if (owner.id !== userId) return `Von ${owner.name} geteilt`
+  if (owner.id !== userId) return t`Von ${owner.name} geteilt`
   const others = members.filter((m) => m.id !== userId).map((m) => m.name)
-  return others.length ? `Geteilt mit ${others.join(', ')}` : undefined
+  return others.length ? t`Geteilt mit ${others.join(', ')}` : undefined
 }
 
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) })

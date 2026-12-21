@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { registerBackgroundCheck } from '@/lib/backgroundTask'
 import { getPermission, requestPermission } from '@/lib/notifications'
+import { t } from '@shared/i18n'
 
 /** Permission state of the system notifications, refreshed when the user comes back from the system settings. */
 function usePermission() {
@@ -34,17 +35,17 @@ export function NotificationsCard() {
 
   return (
     <Card>
-      <CardTitle>Benachrichtigungen</CardTitle>
-      <CardDescription>Einladungen zu Auslosungen, Start und Ende</CardDescription>
+      <CardTitle>{t('Benachrichtigungen')}</CardTitle>
+      <CardDescription>{t('Einladungen zu Auslosungen, Start und Ende')}</CardDescription>
       <View className="flex-row items-center gap-3">
         <Icon as={granted ? BellRing : blocked ? BellOff : Bell} color={granted ? 'primary' : 'mutedForeground'} size={18} />
         <Text className="flex-1 text-sm text-muted-foreground">
-          {!status ? 'Wird geprüft' : granted ? 'Erlaubt' : blocked ? 'In den Systemeinstellungen blockiert' : 'Noch nicht erlaubt'}
+          {!status ? t('Wird geprüft') : granted ? t('Erlaubt') : blocked ? t('In den Systemeinstellungen blockiert') : t('Noch nicht erlaubt')}
         </Text>
       </View>
       {status && !granted && (
         <Button variant="secondary" onPress={blocked ? () => Linking.openSettings() : allow}>
-          {blocked ? 'Systemeinstellungen öffnen' : 'Benachrichtigungen erlauben'}
+          {blocked ? t('Systemeinstellungen öffnen') : t('Benachrichtigungen erlauben')}
         </Button>
       )}
     </Card>

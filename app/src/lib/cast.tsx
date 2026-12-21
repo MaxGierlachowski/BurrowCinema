@@ -4,6 +4,7 @@ import { CastContext, CastButton as GoogleCastButton, CastState } from 'react-na
 import { colors } from '@shared/theme'
 import { ignore } from './player/time'
 import { isTV } from './tv'
+import { t } from '@shared/i18n'
 
 /**
  * One cast state for the whole app. The library attaches its native state listener only on a lifecycle resume
@@ -46,7 +47,7 @@ export const useCasting: () => boolean = isTV
 export function CastButton() {
   if (isTV) return null
   // The native button centers its icon, so the full 44 dp are tappable.
-  return <GoogleCastButton accessibilityLabel="Auf Chromecast abspielen" style={{ width: 44, height: 44, tintColor: colors.foreground }} />
+  return <GoogleCastButton accessibilityLabel={t('Auf Chromecast abspielen')} style={{ width: 44, height: 44, tintColor: colors.foreground }} />
 }
 
 /**
