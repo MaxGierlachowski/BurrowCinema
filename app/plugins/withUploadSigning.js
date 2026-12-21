@@ -1,13 +1,15 @@
 const { withAppBuildGradle } = require('expo/config-plugins')
 
 // Google Play rejects builds signed with the debug key. When the Play workflow sets BC_UPLOAD_STORE_FILE, release
-// builds are signed with the upload key; without it (GitHub APKs) they keep the debug key, so installed apps update.
+// builds are signed with the shared upload key (PKCS12); without it (GitHub APKs) they keep the debug key, so
+// installed apps update.
 const UPLOAD = `
         upload {
             storeFile file(System.getenv('BC_UPLOAD_STORE_FILE') ?: 'debug.keystore')
-            storePassword System.getenv('BC_UPLOAD_KEY_PASSWORD')
-            keyAlias 'upload'
-            keyPassword System.getenv('BC_UPLOAD_KEY_PASSWORD')
+            storeType 'pkcs12'
+            storePassword System.getenv('BC_UPLOAD_STORE_PASSWORD')
+            keyAlias System.getenv('BC_UPLOAD_KEY_ALIAS') ?: 'upload'
+            keyPassword System.getenv('BC_UPLOAD_KEY_PASSWORD') ?: System.getenv('BC_UPLOAD_STORE_PASSWORD')
         }`
 
 const RELEASE = `        release {

@@ -1,11 +1,9 @@
 name: Store screenshots
 
 # Builds an x86_64 APK, opens the demo on an Android TV (1080p) and a phone emulator (1080x1920) and commits the screenshots
-# to this branch, for the Play store listing.
+# to the branch it runs on, for the Play store listing (store/graphics/tv, store/graphics/phone).
 on:
-  push:
-    branches: [claude/project-thread-ipkmap]
-    paths: [.github/workflows/store-shots.yml, .github/scripts/*_store_shots.py]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -57,7 +55,7 @@ jobs:
             adb install -r app/android/app/build/outputs/apk/release/app-release.apk
             adb shell monkey -p app.burrowcinema -c android.intent.category.LEANBACK_LAUNCHER 1
             sleep 20
-            cd .github/scripts && python3 tv_store_shots.py; mkdir -p ../../store/graphics/tv && mv smoke-shot-tv-*.png ../../store/graphics/tv/
+            cd .github/scripts && python3 tv_store_shots.py; mkdir -p ../../store/graphics/tv && for f in smoke-shot-tv-*.png; do mv "$f" "../../store/graphics/tv/${f#smoke-shot-}"; done
       - name: Screenshots on a phone emulator (1080x1920, 9:16)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -74,7 +72,7 @@ jobs:
             adb install -r app/android/app/build/outputs/apk/release/app-release.apk
             adb shell monkey -p app.burrowcinema -c android.intent.category.LAUNCHER 1
             sleep 20
-            cd .github/scripts && python3 phone_store_shots.py; mkdir -p ../../store/graphics/phone && mv smoke-shot-phone-*.png ../../store/graphics/phone/
+            cd .github/scripts && python3 phone_store_shots.py; mkdir -p ../../store/graphics/phone && for f in smoke-shot-phone-*.png; do mv "$f" "../../store/graphics/phone/${f#smoke-shot-}"; done
       - name: Commit screenshots
         run: |
           ls -la store/graphics/tv store/graphics/phone

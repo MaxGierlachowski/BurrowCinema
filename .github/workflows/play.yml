@@ -3,11 +3,12 @@ name: Google Play
 # Builds the Google Play version (an app bundle without the own updater, signed with the upload key) and, once a
 # service account is set up, uploads it to the internal test track. Started by hand under Actions.
 #
-# Secrets (Settings, Secrets and variables, Actions):
-#   PLAY_UPLOAD_KEYSTORE        the upload key (.jks) as base64
-#   PLAY_UPLOAD_KEY_PASSWORD    its password
-#   PLAY_SERVICE_ACCOUNT_JSON   optional: JSON key of a service account with release rights in the Play Console.
-#                               Without it the bundle is only kept as an artifact, for the first upload by hand.
+# Secrets (Settings, Secrets and variables, Actions), shared by all apps of the account:
+#   ANDROID_KEYSTORE_BASE64     the upload key (PKCS12) as base64
+#   ANDROID_KEYSTORE_PASSWORD   its store password (the key password is the same)
+#   ANDROID_KEY_ALIAS           the key alias (upload)
+#   ANDROID_KEY_PASSWORD        the key password
+#   PLAY_SERVICE_ACCOUNT_JSON   service account with release rights; without it the bundle is only kept as an artifact.
 
 on:
   workflow_dispatch:
@@ -16,10 +17,10 @@ on:
         description: Release number, for example 028. Becomes the version code, so it has to grow with every upload.
         required: true
       status:
-        description: draft until the app had its first release in the Play Console, then completed.
+        description: completed rolls the release out to the internal testers, draft only stores it.
         type: choice
-        options: [draft, completed]
-        default: draft
+        options: [completed, draft]
+        default: completed
 
 permissions:
   contents: read
@@ -44,15 +45,14 @@ jobs:
 
       - name: Upload key
         env:
-          KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
-          PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo "::error::PLAY_UPLOAD_KEYSTORE and PLAY_UPLOAD_KEY_PASSWORD are missing in the repository secrets"
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is missing in the repository secrets"
             exit 1
           fi
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          echo "BC_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
+          echo "BC_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
@@ -74,7 +74,9 @@ jobs:
       - name: Build app bundle
         working-directory: app/android
         env:
-          BC_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          BC_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BC_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          BC_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Check bundle
@@ -83,6 +85,11 @@ jobs:
           signer=$(keytool -printcert -jarfile "$aab" | grep -m1 'Owner:')
           echo "Signed by $signer, $(du -h "$aab" | cut -f1)"
           case "$signer" in *"Android Debug"*) echo "::error::Bundle is signed with the debug key"; exit 1 ;; esac
+          # SHA-256 of the shared upload key of the account
+          expected=B1:89:55:61:EE:04:8A:97:46:43:99:C8:E5:62:08:DE:4B:1A:B0:1F:50:EF:C3:C9:E1:92:57:F8:66:C7:B9:15
+          sha=$(keytool -printcert -jarfile "$aab" | grep -m1 'SHA256:' | awk '{print $2}')
+          echo "Upload key SHA-256: $sha"
+          [ "$sha" = "$expected" ] || { echo "::error::Bundle is not signed with the shared upload key"; exit 1; }
           mv "$aab" "android/BurrowCinema-${{ inputs.release }}.aab"
 
       - uses: actions/upload-artifact@v4
