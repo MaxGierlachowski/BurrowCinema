@@ -4,6 +4,7 @@ import { colors } from '@shared/theme'
 import { useUserDataToggle } from '@/components/media/WatchedButton'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { t } from '@shared/i18n'
 
 export function FavoriteButton({ item }: { item: BaseItem }) {
   const { value, toggle } = useUserDataToggle(item, 'IsFavorite', setFavorite)
@@ -13,7 +14,7 @@ export function FavoriteButton({ item }: { item: BaseItem }) {
       variant="secondary"
       className="w-12 px-0"
       haptics={false}
-      accessibilityLabel={value ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}
+      accessibilityLabel={value ? t('Aus Favoriten entfernen') : t('Zu Favoriten hinzufügen')}
       accessibilityRole="togglebutton"
       accessibilityState={{ checked: value }}
       onPress={toggle}

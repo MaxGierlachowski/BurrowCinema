@@ -1,11 +1,12 @@
 import { View } from 'react-native'
 import type { ResolvedPlayback } from '@shared/playback'
 import { Text } from '@/components/ui/text'
+import { t } from '@shared/i18n'
 
 const METHOD: Record<ResolvedPlayback['playMethod'], string> = {
-  DirectPlay: 'Direkte Wiedergabe',
-  DirectStream: 'Direkter Stream',
-  Transcode: 'Transkodierung',
+  DirectPlay: t('Direkte Wiedergabe'),
+  DirectStream: t('Direkter Stream'),
+  Transcode: t('Transkodierung'),
 }
 
 const join = (...parts: (string | number | undefined)[]) => parts.filter(Boolean).join(' · ')
@@ -18,13 +19,13 @@ export function StatsOverlay({ playback }: { playback: ResolvedPlayback }) {
   const video = streams.find((m) => m.Type === 'Video')
   const audio = playback.audioStreams.find((m) => m.Index === playback.audioStreamIndex) ?? playback.audioStreams[0]
   const rows: [string, string | undefined][] = [
-    ['Wiedergabe', METHOD[playback.playMethod]],
+    [t('Wiedergabe'), METHOD[playback.playMethod]],
     ['Player', playback.player === 'mpv' ? 'mpv' : 'ExoPlayer'],
     ['Container', mediaSource.Container],
     ['Video', video && join(video.Codec?.toUpperCase(), video.Width && `${video.Width}×${video.Height}`, video.VideoRangeType)],
-    ['Audio', audio && join(audio.Codec?.toUpperCase(), audio.ChannelLayout ?? (audio.Channels && `${audio.Channels} Kanäle`))],
+    ['Audio', audio && join(audio.Codec?.toUpperCase(), audio.ChannelLayout ?? (audio.Channels && t`${audio.Channels} Kanäle`))],
     ['Bitrate', mbit(mediaSource.Bitrate)],
-    ['Gründe', playback.transcodeReasons.join(', ') || undefined],
+    [t('Gründe'), playback.transcodeReasons.join(', ') || undefined],
   ]
   return (
     <View pointerEvents="none" className="gap-0.5 rounded-xl bg-black/75 p-3">

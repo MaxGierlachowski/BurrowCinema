@@ -4,6 +4,7 @@
  */
 import type { ArrKind } from './arr'
 import type { ArrPhase } from './arrStatus'
+import { t } from './i18n.ts'
 
 /** What the screen can show: 4K or Full HD and below. */
 export type ScreenClass = 'uhd' | 'hd'
@@ -157,12 +158,12 @@ export const JELLYFIN_GRACE_MS = 2 * 60_000
 export const SLOW_MS = 90_000
 
 const ACTION_LABEL: Record<BoxAction, string> = {
-  pickVersion: 'Version selbst wählen',
-  otherVersion: 'Andere Version',
-  lowerQuality: 'Niedrigere Qualität',
-  download: 'Stattdessen herunterladen',
-  refreshJellyfin: 'Jellyfin-Bibliothek aktualisieren',
-  wait: 'Weiter warten',
+  pickVersion: t('Version selbst wählen'),
+  otherVersion: t('Andere Version'),
+  lowerQuality: t('Niedrigere Qualität'),
+  download: t('Stattdessen herunterladen'),
+  refreshJellyfin: t('Jellyfin-Bibliothek aktualisieren'),
+  wait: t('Weiter warten'),
 }
 
 const withAction = (box: PlayBox, action: BoxAction, label = ACTION_LABEL[action]): PlayBox => ({ ...box, action, actionLabel: label })
@@ -180,10 +181,10 @@ export function playBox(input: BoxInput): PlayBox {
   return {
     ...box,
     tone: 'problem',
-    title: 'Das dauert gerade länger',
-    detail: 'Ganz laden dauert länger, danach läuft es ohne Wartezeit',
+    title: t('Das dauert gerade länger'),
+    detail: t('Ganz laden dauert länger, danach läuft es ohne Wartezeit'),
     action: 'download',
-    actionLabel: 'Stattdessen laden',
+    actionLabel: t('Stattdessen laden'),
     secondary: 'wait',
     secondaryLabel: ACTION_LABEL.wait,
   }
@@ -191,36 +192,36 @@ export function playBox(input: BoxInput): PlayBox {
 
 function stateBox(input: BoxInput): PlayBox {
   const { kind, phase, onDemand } = input
-  const what = kind === 'radarr' ? 'den Film' : 'die Folge'
+  const what = kind === 'radarr' ? t('den Film') : t('die Folge')
   const service = kind === 'radarr' ? 'Radarr' : 'Sonarr'
 
-  if (input.inJellyfin) return { step: 3, tone: 'ready', title: 'Bereit' }
+  if (input.inJellyfin) return { step: 3, tone: 'ready', title: t('Bereit') }
 
   switch (phase) {
     case 'searching':
       return input.failedAttempts
         ? withAction(
-            { step: 0, tone: 'busy', title: 'Version war defekt, nächste wird probiert', detail: describeFailure(input) },
+            { step: 0, tone: 'busy', title: t('Version war defekt, nächste wird probiert'), detail: describeFailure(input) },
             'pickVersion',
           )
-        : { step: 0, tone: 'busy', title: 'Wird gesucht', detail: `${service} fragt die Indexer` }
+        : { step: 0, tone: 'busy', title: t('Wird gesucht'), detail: t`${service} fragt die Indexer` }
     case 'queued':
     case 'paused':
     case 'downloading':
     case 'extracting':
-      if (!onDemand) return { step: 1, tone: 'busy', title: input.label ?? 'Lädt', detail: input.detail, progress: input.progress }
+      if (!onDemand) return { step: 1, tone: 'busy', title: input.label ?? t('Lädt'), detail: input.detail, progress: input.progress }
       return {
         step: 1,
         tone: 'busy',
-        title: 'Wird bereitgestellt',
-        detail: ['Der On Demand Dienst prüft die Datei', percent(input.progress)].filter(Boolean).join(' · '),
+        title: t('Wird bereitgestellt'),
+        detail: [t('Der On Demand Dienst prüft die Datei'), percent(input.progress)].filter(Boolean).join(' · '),
         progress: input.progress,
       }
     case 'pending':
     case 'importing':
       return onDemand
-        ? { step: 2, tone: 'busy', title: 'Wird in Jellyfin aufgenommen', detail: `${service} übernimmt die Datei` }
-        : { step: 2, tone: 'busy', title: input.label ?? 'Wird importiert', detail: input.detail }
+        ? { step: 2, tone: 'busy', title: t('Wird in Jellyfin aufgenommen'), detail: t`${service} übernimmt die Datei` }
+        : { step: 2, tone: 'busy', title: input.label ?? t('Wird importiert'), detail: input.detail }
     case 'downloaded':
     case 'partial':
       if (input.fileAddedAt !== undefined && input.now - input.fileAddedAt > JELLYFIN_GRACE_MS) {
@@ -228,62 +229,62 @@ function stateBox(input: BoxInput): PlayBox {
           return {
             step: 2,
             tone: 'problem',
-            title: `Jellyfin hat ${what} noch nicht`,
-            detail: 'Ein Jellyfin-Admin kann die Bibliothek aktualisieren',
+            title: t`Jellyfin hat ${what} noch nicht`,
+            detail: t('Ein Jellyfin-Admin kann die Bibliothek aktualisieren'),
           }
         }
         return withAction(
           {
             step: 2,
             tone: 'problem',
-            title: `Jellyfin hat ${what} noch nicht`,
-            detail: `${service} hat die Datei, die Bibliothek prüfen?`,
+            title: t`Jellyfin hat ${what} noch nicht`,
+            detail: t`${service} hat die Datei, die Bibliothek prüfen?`,
           },
           'refreshJellyfin',
         )
       }
-      return { step: 2, tone: 'busy', title: 'Wird in Jellyfin aufgenommen', detail: 'Jellyfin sieht die Datei gleich' }
+      return { step: 2, tone: 'busy', title: t('Wird in Jellyfin aufgenommen'), detail: t('Jellyfin sieht die Datei gleich') }
     case 'warning':
       if (input.reason === 'clientUnavailable') {
         const box: PlayBox = {
           step: 1,
           tone: 'problem',
-          title: onDemand ? 'Der On Demand Dienst antwortet nicht' : 'Der Download-Client antwortet nicht',
-          detail: `${service} versucht es weiter`,
+          title: onDemand ? t('Der On Demand Dienst antwortet nicht') : t('Der Download-Client antwortet nicht'),
+          detail: t`${service} versucht es weiter`,
         }
         return onDemand ? withAction(box, 'download') : withAction(box, 'otherVersion')
       }
       if (input.reason === 'importBlocked') {
         return withAction(
-          { step: 1, tone: 'problem', title: `${service} kann die Datei nicht übernehmen`, message: input.detail },
+          { step: 1, tone: 'problem', title: t`${service} kann die Datei nicht übernehmen`, message: input.detail },
           'otherVersion',
         )
       }
-      return withAction({ step: 1, tone: 'problem', title: 'Problem mit dieser Version', message: input.detail }, 'otherVersion')
+      return withAction({ step: 1, tone: 'problem', title: t('Problem mit dieser Version'), message: input.detail }, 'otherVersion')
     case 'failed':
-      return withAction({ step: 1, tone: 'problem', title: 'Version war defekt', message: input.detail }, 'otherVersion')
+      return withAction({ step: 1, tone: 'problem', title: t('Version war defekt'), message: input.detail }, 'otherVersion')
     case 'missing':
     case 'none':
-      if (!input.requested) return { step: 0, tone: 'busy', title: 'Wird angefragt' }
+      if (!input.requested) return { step: 0, tone: 'busy', title: t('Wird angefragt') }
       if (input.lowerProfileName) {
         return withAction(
-          { step: 0, tone: 'problem', title: notFound(input), detail: `${service} sucht regelmäßig weiter` },
+          { step: 0, tone: 'problem', title: notFound(input), detail: t`${service} sucht regelmäßig weiter` },
           'lowerQuality',
-          `In ${input.lowerProfileName} abspielen`,
+          t`In ${input.lowerProfileName} abspielen`,
         )
       }
-      return withAction({ step: 0, tone: 'problem', title: notFound(input), detail: `${service} sucht regelmäßig weiter` }, 'pickVersion')
+      return withAction({ step: 0, tone: 'problem', title: notFound(input), detail: t`${service} sucht regelmäßig weiter` }, 'pickVersion')
     case 'unreleased':
-      return { tone: 'info', title: 'Noch nicht erschienen', detail: input.detail }
+      return { tone: 'info', title: t('Noch nicht erschienen'), detail: input.detail }
     case 'unmonitored':
-      return withAction({ step: 0, tone: 'problem', title: 'Nicht überwacht', detail: input.detail }, 'pickVersion')
+      return withAction({ step: 0, tone: 'problem', title: t('Nicht überwacht'), detail: input.detail }, 'pickVersion')
   }
 }
 
-const notFound = (input: BoxInput) => (input.profileName ? `Keine Version in ${input.profileName} gefunden` : 'Keine Version gefunden')
+const notFound = (input: BoxInput) => (input.profileName ? t`Keine Version in ${input.profileName} gefunden` : t('Keine Version gefunden'))
 
 function describeFailure({ failedAttempts = 0, lastFailure }: BoxInput) {
-  const attempt = `Versuch ${failedAttempts + 1}`
+  const attempt = t`Versuch ${failedAttempts + 1}`
   return lastFailure ? `${attempt} · ${lastFailure}` : attempt
 }
 

@@ -2,6 +2,7 @@ import type { ArrKind, ArrSettings, RequestOptions } from './arr'
 import type { PlayDefaults } from './playFlow'
 import { getCustomPref, setCustomPref, type Session } from './jellyfin'
 import { load, save } from './storage'
+import { t } from './i18n'
 
 /** Settings that follow the Jellyfin user to every device. */
 export type UserSettings = {
@@ -64,7 +65,7 @@ export function clearSettings() {
 
 /** Saves locally right away, then in the Jellyfin profile. Rejects if the profile could not be updated. */
 export async function updateSettings(change: Partial<UserSettings>) {
-  if (!current) throw new Error('Nicht angemeldet')
+  if (!current) throw new Error(t('Nicht angemeldet'))
   current.settings = { ...current.settings, ...change }
   save(cacheKey(current.session), current.settings)
   await setCustomPref(current.session, PREF_KEY, JSON.stringify(current.settings), PREF_DOC)

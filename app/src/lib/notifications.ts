@@ -5,6 +5,7 @@ import { Platform } from 'react-native'
 import type { DrawSummary } from '@shared/draws'
 import { load, save } from '@shared/storage'
 import { isTV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 const CHANNEL = 'draws'
 const ASKED_KEY = 'bc.notifications.asked'
@@ -34,8 +35,8 @@ export async function ensureChannel() {
   if (Platform.OS !== 'android') return
   const { setNotificationChannelAsync, AndroidImportance } = await notifications()
   await setNotificationChannelAsync(CHANNEL, {
-    name: 'Auslosungen',
-    description: 'Einladungen, Start und Ende von Auslosungen',
+    name: t('Auslosungen'),
+    description: t('Einladungen, Start und Ende von Auslosungen'),
     importance: AndroidImportance.HIGH,
   })
 }
@@ -78,11 +79,11 @@ export async function scheduleDrawReminders(draws: DrawSummary[]) {
   for (const draw of draws) {
     if (draw.status === 'scheduled' && draw.startsAt > now) {
       wanted.add(startId(draw.id))
-      await scheduleAt(startId(draw.id), draw.startsAt, `Auslosung startet: ${draw.title}`, 'Jetzt swipen und mitentscheiden', draw.id)
+      await scheduleAt(startId(draw.id), draw.startsAt, t`Auslosung startet: ${draw.title}`, t('Jetzt swipen und mitentscheiden'), draw.id)
     }
     if (draw.status !== 'ended' && draw.endsAt > now) {
       wanted.add(endId(draw.id))
-      await scheduleAt(endId(draw.id), draw.endsAt, draw.title, 'Auslosung beendet: Ergebnis ansehen', draw.id)
+      await scheduleAt(endId(draw.id), draw.endsAt, draw.title, t('Auslosung beendet: Ergebnis ansehen'), draw.id)
     }
   }
   const { getAllScheduledNotificationsAsync, cancelScheduledNotificationAsync } = await notifications()
@@ -106,7 +107,7 @@ export async function notifyInvitation(draw: DrawSummary) {
   const { scheduleNotificationAsync } = await notifications()
   await scheduleNotificationAsync({
     identifier: `draw-invite-${draw.id}`,
-    content: { title: `Neue Auslosung von ${draw.owner.name}: ${draw.title}`, body: 'Jetzt swipen und mitentscheiden', data: urlData(draw.id) },
+    content: { title: t`Neue Auslosung von ${draw.owner.name}: ${draw.title}`, body: t('Jetzt swipen und mitentscheiden'), data: urlData(draw.id) },
     trigger: { channelId: CHANNEL },
   })
 }

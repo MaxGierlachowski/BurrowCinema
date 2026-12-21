@@ -22,11 +22,12 @@ import { Text } from '@/components/ui/text'
 import { registerBackgroundCheck } from '@/lib/backgroundTask'
 import { haptic } from '@/lib/haptics'
 import { askOnce, onDrawsFetched } from '@/lib/notifications'
+import { t } from '@shared/i18n'
 
 const SECTIONS: { status: DrawStatus; title: string }[] = [
-  { status: 'running', title: 'Laufend' },
-  { status: 'scheduled', title: 'Geplant' },
-  { status: 'ended', title: 'Beendet' },
+  { status: 'running', title: t('Laufend') },
+  { status: 'scheduled', title: t('Geplant') },
+  { status: 'ended', title: t('Beendet') },
 ]
 
 /** Up to three posters fanned out like a hand of cards. */
@@ -68,8 +69,8 @@ function DrawCard({ draw, userId }: { draw: DrawSummary; userId: string }) {
         </Text>
         <Text className="text-sm text-muted-foreground">{describeStatus(draw)}</Text>
         <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-          {plural(draw.itemCount, 'Titel', 'Titel')} · {TYPE_LABEL[draw.itemType]} ·{' '}
-          {plural(draw.participants.length, 'Person', 'Personen')}
+          {plural(draw.itemCount, t('Titel'), t('Titel'))} · {TYPE_LABEL[draw.itemType]} ·{' '}
+          {plural(draw.participants.length, t('Person'), t('Personen'))}
         </Text>
         {draw.status === 'running' && <ProgressBar value={draw.itemCount ? mine / draw.itemCount : 0} className="mt-2" />}
       </View>
@@ -82,9 +83,9 @@ function ConnectServer({ onConnected }: { onConnected: () => void }) {
   return (
     <>
       <Button size="lg" icon={Server} onPress={() => setOpen(true)}>
-        Server verbinden
+        {t('Server verbinden')}
       </Button>
-      <Sheet open={open} onOpenChange={setOpen} title="Auslosung Server verbinden" description={DRAW_SERVER_HINT}>
+      <Sheet open={open} onOpenChange={setOpen} title={t('Auslosung Server verbinden')} description={DRAW_SERVER_HINT}>
         <DrawServerForm
           InputComponent={SheetInput}
           onChange={() => {
@@ -128,11 +129,11 @@ export default function Draws() {
   if (!server) {
     return (
       <Screen className="px-4">
-        <PageHeader title="Auslosung" />
+        <PageHeader title={t('Auslosung')} />
         <EmptyState
           icon={BurrowMark}
-          title="Gemeinsam aussuchen"
-          text="Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den BurrowCinema Server."
+          title={t('Gemeinsam aussuchen')}
+          text={t('Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den BurrowCinema Server.')}
         >
           <ConnectServer onConnected={() => setServer(getDrawServer())} />
         </EmptyState>
@@ -154,17 +155,17 @@ export default function Draws() {
           />
         }
       >
-        <PageHeader title="Auslosung" subtitle="Swipen und gemeinsam entscheiden">
+        <PageHeader title={t('Auslosung')} subtitle={t('Swipen und gemeinsam entscheiden')}>
           <View className="flex-row gap-2">
             <Button
               size="icon-lg"
               variant="secondary"
               icon={ChartColumn}
-              accessibilityLabel="Statistik"
+              accessibilityLabel={t('Statistik')}
               onPress={() => router.push('/draws/stats')}
             />
             <Button size="lg" icon={Plus} onPress={newDraw}>
-              Neu
+              {t('Neu')}
             </Button>
           </View>
         </PageHeader>
@@ -176,11 +177,11 @@ export default function Draws() {
             ))}
           </View>
         )}
-        {query.isError && <EmptyState icon={BurrowMark} title="Server nicht erreichbar" text={query.error.message} />}
+        {query.isError && <EmptyState icon={BurrowMark} title={t('Server nicht erreichbar')} text={query.error.message} />}
         {query.isSuccess && draws.length === 0 && (
-          <EmptyState icon={BurrowMark} title="Noch keine Auslosungen" text="Leg die erste an und lade jemanden ein.">
+          <EmptyState icon={BurrowMark} title={t('Noch keine Auslosungen')} text={t('Leg die erste an und lade jemanden ein.')}>
             <Button size="lg" icon={Plus} onPress={newDraw}>
-              Neue Auslosung
+              {t('Neue Auslosung')}
             </Button>
           </EmptyState>
         )}

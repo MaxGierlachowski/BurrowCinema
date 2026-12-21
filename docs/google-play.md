@@ -12,8 +12,9 @@ Gebaut wird mit dem Workflow **Google Play** (`.github/workflows/play.yml`, von 
 1. **App anlegen** in der [Play Console](https://play.google.com/console): App erstellen, Name `BurrowCinema`,
    Standardsprache Deutsch, App, kostenlos. Play App Signing bleibt an (Standard).
 2. **Secrets** in GitHub unter Settings → Secrets and variables → Actions:
-   - `PLAY_UPLOAD_KEYSTORE`: der Upload Schlüssel als Base64 (eine Zeile)
-   - `PLAY_UPLOAD_KEY_PASSWORD`: sein Passwort
+   - `ANDROID_KEYSTORE_BASE64`: der gemeinsame Upload Schlüssel (PKCS12) als Base64
+   - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`upload`), `ANDROID_KEY_PASSWORD`
+   - `PLAY_SERVICE_ACCOUNT_JSON`: Service Account für den Upload in den internen Test
 3. **Erstes Bundle bauen**: Actions → Google Play → Run workflow, Release z. B. `028`. Das `.aab` liegt danach als
    Artefakt am Lauf.
 4. **Erster Upload von Hand**: Play Console → Testen → Interner Test → Neuen Release erstellen → `.aab` hochladen →

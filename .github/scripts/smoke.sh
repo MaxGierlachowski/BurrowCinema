@@ -18,6 +18,8 @@ bash "$SCRIPTS/make-media.sh" || fail "test media could not be generated"
 node "$SCRIPTS/mock-jellyfin.cjs" > "smoke-$MODE-mock.txt" 2>&1 &
 for _ in $(seq 20); do curl -sf http://127.0.0.1:8096/System/Info/Public > /dev/null && break; sleep 0.5; done
 adb install -r "$APK" || fail "adb install failed"
+# The checks look for the German texts; the emulator itself is English.
+adb shell cmd locale set-app-locales app.burrowcinema --locales de-DE
 # The first full screen video shows a system hint that takes the focus; real devices show it once.
 adb shell settings put secure immersive_mode_confirmations confirmed
 
@@ -53,7 +55,8 @@ adb logcat -c
 adb logcat > "smoke-$MODE-logcat-driver.txt" 2>&1 &
 logcat_pid=$!
 if [ "$MODE" = tv ]; then driver=drive_tv.py; else driver=drive.py; fi
-timeout 1500 python3 "$SCRIPTS/$driver" || fail "driver checks failed"
+# The phone run needs about 25 minutes, so 30 leave some room (the job itself stops after 45).
+timeout 1800 python3 "$SCRIPTS/$driver" || fail "driver checks failed"
 kill "$logcat_pid" 2> /dev/null
 timeout 30 adb shell screencap -p /sdcard/shot.png && timeout 30 adb pull /sdcard/shot.png "smoke-$MODE-screen-end.png" > /dev/null || true
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "BurrowCinema",
     "slug": "burrowcinema",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "burrowcinema",
@@ -30,12 +30,14 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "NSLocalNetworkUsageDescription": "BurrowCinema verbindet sich mit Jellyfin, Radarr und Sonarr in deinem Heimnetz.",
-        "CFBundleDevelopmentRegion": "de",
+        "NSLocalNetworkUsageDescription": "BurrowCinema connects to Jellyfin, Radarr and Sonarr on your home network.",
+        "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
-          "de"
+          "de",
+          "en"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "plugins": [
@@ -156,12 +158,25 @@
           "expandedController": true,
           "androidPlayServicesCastFrameworkVersion": "22.3.1"
         }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "de",
+            "en"
+          ]
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true,
       "tsconfigPaths": false
+    },
+    "locales": {
+      "de": "./locales/de.json",
+      "en": "./locales/en.json"
     }
   }
 }

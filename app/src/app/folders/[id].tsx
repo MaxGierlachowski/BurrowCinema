@@ -19,14 +19,15 @@ import { ShareSheet } from '@/components/folders/ShareSheet'
 import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
+import { t } from '@shared/i18n'
 
 type Filter = 'all' | 'movie' | 'series' | 'missing'
 
 const FILTERS: Record<Filter, { label: string; test: (i: FolderItem) => boolean }> = {
-  all: { label: 'Alle', test: () => true },
-  movie: { label: 'Filme', test: (i) => i.type === 'movie' },
-  series: { label: 'Serien', test: (i) => i.type === 'series' },
-  missing: { label: 'Fehlt', test: (i) => i.source !== 'jellyfin' },
+  all: { label: t('Alle'), test: () => true },
+  movie: { label: t('Filme'), test: (i) => i.type === 'movie' },
+  series: { label: t('Serien'), test: (i) => i.type === 'series' },
+  missing: { label: t('Fehlt'), test: (i) => i.source !== 'jellyfin' },
 }
 
 const FILTER_OPTIONS = (Object.keys(FILTERS) as Filter[]).map((value) => ({
@@ -72,9 +73,9 @@ export default function FolderDetail() {
       <Frame>
         <FolderHeader onBack={goBack} />
         <View className="px-4">
-          <EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text="Den Ordner gibt es nicht mehr.">
+          <EmptyState icon={BurrowMark} title={t('Dieser Gang führt nirgendwohin')} text={t('Den Ordner gibt es nicht mehr.')}>
             <Button variant="secondary" onPress={() => router.replace('/folders' as Href)}>
-              Zu den Ordnern
+              {t('Zu den Ordnern')}
             </Button>
           </EmptyState>
         </View>
@@ -87,17 +88,17 @@ export default function FolderDetail() {
     setDeleted(folder)
     remove(folder.id)
     goBack()
-    if (!owner) return toast(`„${folder.name}“ verlassen`)
-    toast(`„${folder.name}“ gelöscht`, {
-      action: { label: 'Rückgängig', onClick: () => restore(folder) },
+    if (!owner) return toast(t`„${folder.name}“ verlassen`)
+    toast(t`„${folder.name}“ gelöscht`, {
+      action: { label: t('Rückgängig'), onClick: () => restore(folder) },
     })
   }
 
   const removeItem = (item: FolderItem) => {
     toggleItem(folder.id, item)
-    toast(`${item.title} entfernt`, {
+    toast(t`${item.title} entfernt`, {
       action: {
-        label: 'Rückgängig',
+        label: t('Rückgängig'),
         onClick: () => toggleItem(folder.id, item),
       },
     })
@@ -106,7 +107,7 @@ export default function FolderDetail() {
   const items = [...folder.items].reverse().filter(FILTERS[filter].test)
   const missing = folder.items.filter(FILTERS.missing.test).length
   const subtitle = [
-    `${plural(folder.items.length, 'Titel', 'Titel')}${missing ? `, ${missing} noch nicht geladen` : ''}`,
+    `${plural(folder.items.length, t('Titel'), t('Titel'))}${missing ? t`, ${missing} noch nicht geladen` : ''}`,
     sharingLabel(folder, session.userId),
   ]
     .filter(Boolean)
@@ -132,11 +133,11 @@ export default function FolderDetail() {
             <View className="px-1.5">
               <EmptyState
                 icon={FolderOpen}
-                title="Dieser Ordner ist leer"
-                text="Öffne einen Film oder eine Serie und tippe auf „Zu Ordner hinzufügen“."
+                title={t('Dieser Ordner ist leer')}
+                text={t('Öffne einen Film oder eine Serie und tippe auf „Zu Ordner hinzufügen“.')}
               >
                 <Button variant="secondary" icon={Search} onPress={() => router.push('/search' as Href)}>
-                  Titel suchen
+                  {t('Titel suchen')}
                 </Button>
               </EmptyState>
             </View>
@@ -163,8 +164,8 @@ export default function FolderDetail() {
       />
       {sharing && <ShareSheet folder={folder} onClose={() => setSharing(false)} />}
       <NameSheet
-        title="Ordner umbenennen"
-        confirmLabel="Speichern"
+        title={t('Ordner umbenennen')}
+        confirmLabel={t('Speichern')}
         initial={folder.name}
         open={renaming}
         onOpenChange={setRenaming}

@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { playHref } from '@/lib/routes'
 import { useScreenClass } from '@/lib/screenClass'
+import { t } from '@shared/i18n'
 
 const delivery = (download: boolean) => (download ? 'Download' : 'On Demand')
 
@@ -54,23 +55,23 @@ export function usePlayMissing(target: PlayTarget) {
   const line = flow.planned && (
     <Text className="text-sm text-muted-foreground">
       {delivery(flow.planned.download)} · {flow.planned.profileName}
-      {flow.planned.download ? '' : ' · startet meist in unter einer Minute'}
+      {flow.planned.download ? '' : t(' · startet meist in unter einer Minute')}
     </Text>
   )
 
   const button = waiting ? (
     <Button size="lg" icon={X} preferredFocus loading={flow.cancel.isPending} onPress={() => flow.cancel.mutate(undefined, { onError: fail })}>
-      Abbrechen
+      {t('Abbrechen')}
     </Button>
   ) : (
     <Button size="lg" icon={Play} preferredFocus haptics={false} loading={flow.play.isPending} disabled={!flow.ready} onPress={press}>
-      Abspielen
+      {t('Abspielen')}
     </Button>
   )
   // "Andere Wahl" sits behind Optionen; the sheet stays mounted so the status box can open it too.
   const otherChoice = (
     <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOptions({ open: true, picking: false })}>
-      Andere Wahl
+      {t('Andere Wahl')}
     </Button>
   )
   const sheet = (

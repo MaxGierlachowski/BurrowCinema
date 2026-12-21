@@ -1,0 +1,71 @@
+name: Store screenshots iOS
+
+# Builds the iPhone app for the simulator, opens the demo on an iPhone 6.9" (1320x2868) and an iPad 13" simulator in German
+# and English (PhoneUITests.testStoreScreenshots) and commits the screenshots to the branch it runs on
+# (store/graphics/ios-*/<locale>).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      EXPO_TV: '0'
+      EXPO_PUBLIC_RELEASE: '046'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build for the simulator
+        working-directory: app
+        run: |
+          npm ci
+          npx expo prebuild --platform ios
+          cd ios
+          workspace=$(ls -d *.xcworkspace | head -1)
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Screenshots
+        run: |
+          app=$(ls -d "$RUNNER_TEMP"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          for kind in iphone ipad; do
+            case $kind in iphone) pattern='iPhone [0-9]+ Pro Max' ;; ipad) pattern='iPad Pro 13' ;; esac
+            udid=$(xcrun simctl list devices available | grep -E "$pattern" | tail -1 | grep -oE '[0-9A-F-]{36}')
+            echo "$kind: $(xcrun simctl list devices available | grep "$udid")"
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid"
+            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+            for locale in de-DE en-US; do
+              run="$kind-$locale" dest="store/graphics/ios-$kind/$locale"
+              xcrun simctl uninstall "$udid" app.burrowcinema || true
+              xcrun simctl install "$udid" "$app"
+              TEST_RUNNER_SHOT_LANG=${locale%-*} xcodebuild test -project .github/ios-uitests/BurrowCinemaPhoneUITests.xcodeproj \
+                -scheme BurrowCinemaPhoneUITests -destination "id=$udid" -only-testing:BurrowCinemaPhoneUITests/PhoneUITests/testStoreScreenshots \
+                -resultBundlePath "$RUNNER_TEMP/$run.xcresult" CODE_SIGN_IDENTITY=- -quiet || true
+              mkdir -p "$RUNNER_TEMP/$run" "$dest"
+              xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$run.xcresult" --output-path "$RUNNER_TEMP/$run"
+              python3 - "$RUNNER_TEMP/$run" "$dest" <<'PY'
+          import json, shutil, sys
+          src, dest = sys.argv[1:]
+          for test in json.load(open(f'{src}/manifest.json')):
+              for a in test['attachments']:
+                  name = a['suggestedHumanReadableName']
+                  if name.startswith('store-') and name.endswith('.png'):
+                      shutil.copy(f"{src}/{a['exportedFileName']}", f"{dest}/{name.split('_')[0].removesuffix('.png')}.png")
+          PY
+            done
+            xcrun simctl shutdown "$udid"
+          done
+          ls -R store/graphics/ios-*
+      - name: Commit screenshots
+        run: |
+          git add store/graphics/ios-*
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "iOS Screenshots für den App Store"
+          git push

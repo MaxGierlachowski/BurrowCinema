@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { Alert, Platform } from 'react-native'
 import { toast } from 'sonner-native'
 import { load, save } from '@shared/storage'
+import { t } from '@shared/i18n'
 
 /**
  * Updates come from the GitHub releases the Android workflow publishes: the app compares its own release
@@ -29,9 +30,9 @@ export type AppRelease = { tag: string; apkUrl: string }
 /** The newest release, or null when this app is already on it. */
 export async function findUpdate(): Promise<AppRelease | null> {
   const res = await fetch(`${RELEASES}/latest`, { method: 'HEAD' })
-  if (!res.ok) throw new Error(`GitHub antwortet mit ${res.status}`)
+  if (!res.ok) throw new Error(t`GitHub antwortet mit ${res.status}`)
   const tag = res.url.split('/tag/')[1]
-  if (!tag) throw new Error('Kein Release gefunden')
+  if (!tag) throw new Error(t('Kein Release gefunden'))
   if (Number(tag) <= Number(currentRelease ?? 0)) return null
   // Releases carry an APK per ABI (only its own native libraries, much smaller) next to the universal one.
   const suffix = SPLIT_ABIS.includes(abi) ? `-${abi}` : ''
@@ -48,13 +49,13 @@ const apkFile = () => new File(Paths.cache, 'BurrowCinema-update.apk')
 export async function installUpdate(release: AppRelease) {
   if (installing) return
   installing = true
-  const toastId = toast.loading(`Update ${release.tag} wird geladen`)
+  const toastId = toast.loading(t`Update ${release.tag} wird geladen`)
   try {
     const file = apkFile()
     if (file.exists) file.delete()
     // A download cut short by a full disk ends in Android's unhelpful "parse error", so say it first.
     const free = Paths.availableDiskSpace
-    if (free < NEEDED_SPACE) throw new Error(`Nur ${Math.round(free / MB)} MB frei, das Update braucht etwa ${NEEDED_SPACE / MB} MB`)
+    if (free < NEEDED_SPACE) throw new Error(t`Nur ${Math.round(free / MB)} MB frei, das Update braucht etwa ${NEEDED_SPACE / MB} MB`)
     let expected = 0
     const task = new DownloadTask(release.apkUrl, file)
     let shown = 0
@@ -64,11 +65,11 @@ export async function installUpdate(release: AppRelease) {
       const percent = Math.floor((bytesWritten / totalBytes) * 100)
       if (percent === shown) return
       shown = percent
-      toast.loading(`Update ${release.tag} wird geladen ${percent} %`, { id: toastId })
+      toast.loading(t`Update ${release.tag} wird geladen ${percent} %`, { id: toastId })
     })
     const apk = await task.downloadAsync()
-    if (!apk) throw new Error('Download abgebrochen')
-    if (expected && apk.size !== expected) throw new Error('Download unvollständig. Ist genug Speicher frei?')
+    if (!apk) throw new Error(t('Download abgebrochen'))
+    if (expected && apk.size !== expected) throw new Error(t('Download unvollständig. Ist genug Speicher frei?'))
     toast.dismiss(toastId)
     // Android asks once to allow installs from BurrowCinema, then shows its own update dialog.
     await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
@@ -77,16 +78,16 @@ export async function installUpdate(release: AppRelease) {
       flags: GRANT_READ_URI_PERMISSION,
     })
   } catch (err) {
-    toast.error(`Update fehlgeschlagen: ${(err as Error).message}`, { id: toastId })
+    toast.error(t`Update fehlgeschlagen: ${(err as Error).message}`, { id: toastId })
   } finally {
     installing = false
   }
 }
 
 export function askToInstall(release: AppRelease, onLater?: () => void) {
-  Alert.alert('Update verfügbar', `BurrowCinema ${release.tag} ist da. Jetzt installieren? Deine Anmeldung und Einstellungen bleiben erhalten.`, [
-    { text: 'Später', style: 'cancel', onPress: onLater },
-    { text: 'Installieren', onPress: () => installUpdate(release) },
+  Alert.alert(t('Update verfügbar'), t`BurrowCinema ${release.tag} ist da. Jetzt installieren? Deine Anmeldung und Einstellungen bleiben erhalten.`, [
+    { text: t('Später'), style: 'cancel', onPress: onLater },
+    { text: t('Installieren'), onPress: () => installUpdate(release) },
   ])
 }
 

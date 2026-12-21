@@ -1,10 +1,11 @@
 import type { MediaStream } from './jellyfin'
+import { t } from './i18n'
 
 export function formatRuntime(minutes?: number) {
   if (!minutes) return undefined
   const h = Math.floor(minutes / 60)
   const m = Math.round(minutes % 60)
-  return h ? `${h} Std. ${m} Min.` : `${m} Min.`
+  return h ? t`${h} Std. ${m} Min.` : t`${m} Min.`
 }
 
 export const ticksToMinutes = (ticks?: number) => (ticks ? ticks / 600_000_000 : undefined)
@@ -13,7 +14,7 @@ export const formatRating = (rating?: number) => (rating ? `★ ${rating.toFixed
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-const LANGUAGES: Record<string, string> = { ger: 'Deutsch', deu: 'Deutsch', eng: 'Englisch', fre: 'Französisch', fra: 'Französisch', spa: 'Spanisch', ita: 'Italienisch', jpn: 'Japanisch' }
+const LANGUAGES: Record<string, string> = { ger: t('Deutsch'), deu: t('Deutsch'), eng: t('Englisch'), fre: t('Französisch'), fra: t('Französisch'), spa: t('Spanisch'), ita: t('Italienisch'), jpn: t('Japanisch') }
 
 /** "4K HDR · Deutsch 5.1": picture and default audio of a version, for the line under the play button. */
 export function streamSummary(streams: MediaStream[] = []) {

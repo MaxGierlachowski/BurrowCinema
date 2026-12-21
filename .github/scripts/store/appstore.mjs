@@ -1,0 +1,115 @@
+// Uploads the App Store texts, URLs, categories, review notes and screenshots from store/appstore and
+// store/graphics/ios-* to App Store Connect. It creates the App Store version if needed and submits nothing.
+// Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8. Run from the repository root: node .github/scripts/store/appstore.mjs
+import { createHash, createPrivateKey, sign } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+
+const config = JSON.parse(readFileSync('store/appstore/app.json', 'utf8'))
+const locales = readdirSync('store/appstore', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+const text = (locale, name) => {
+  const file = `store/appstore/${locale}/${name}.txt`
+  return existsSync(file) ? readFileSync(file, 'utf8').trim() : undefined
+}
+
+function token() {
+  const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const now = Math.floor(Date.now() / 1000)
+  const body = `${b64({ alg: 'ES256', kid: process.env.ASC_KEY_ID, typ: 'JWT' })}.${b64({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 1200, aud: 'appstoreconnect-v1' })}`
+  const key = createPrivateKey(process.env.ASC_KEY_P8)
+  return `${body}.${sign('sha256', Buffer.from(body), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`
+}
+
+const auth = token()
+async function api(method, path, body) {
+  const res = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`)
+  return res.status === 204 ? null : res.json()
+}
+const data = (type, attributes, relationships, id) => ({ data: { type, id, attributes, relationships } })
+const rel = (type, id) => ({ data: { type, id } })
+const clean = (attributes) => Object.fromEntries(Object.entries(attributes).filter(([, v]) => v !== undefined))
+
+const app = (await api('GET', `/v1/apps?filter[bundleId]=${config.bundleId}`)).data[0]
+console.log(`App ${app.attributes.name}`)
+
+// App Store version in preparation, created or renamed to the version of the repo
+const versions = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION`)).data
+let version = versions[0]
+if (!version) {
+  version = (await api('POST', '/v1/appStoreVersions', data('appStoreVersions', { platform: 'IOS', versionString: config.version }, { app: rel('apps', app.id) }))).data
+} else if (version.attributes.versionString !== config.version) {
+  await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { versionString: config.version }, undefined, version.id))
+}
+if (config.copyright) await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { copyright: config.copyright }, undefined, version.id))
+console.log(`Version ${config.version}`)
+
+// App info: categories, name, subtitle and privacy policy per language
+const appInfo = (await api('GET', `/v1/apps/${app.id}/appInfos`)).data.find((i) => i.attributes.state !== 'READY_FOR_DISTRIBUTION') ?? (await api('GET', `/v1/apps/${app.id}/appInfos`)).data[0]
+await api('PATCH', `/v1/appInfos/${appInfo.id}`, data('appInfos', undefined, {
+  primaryCategory: rel('appCategories', config.primaryCategory),
+  secondaryCategory: rel('appCategories', config.secondaryCategory),
+}, appInfo.id))
+const infoLocs = (await api('GET', `/v1/appInfos/${appInfo.id}/appInfoLocalizations`)).data
+for (const locale of locales) {
+  const attributes = clean({ name: text(locale, 'name'), subtitle: text(locale, 'subtitle'), privacyPolicyUrl: config.privacyPolicyUrl })
+  const existing = infoLocs.find((l) => l.attributes.locale === locale)
+  if (existing) await api('PATCH', `/v1/appInfoLocalizations/${existing.id}`, data('appInfoLocalizations', attributes, undefined, existing.id))
+  else await api('POST', '/v1/appInfoLocalizations', data('appInfoLocalizations', { locale, ...attributes }, { appInfo: rel('appInfos', appInfo.id) }))
+  console.log(`App info ${locale}`)
+}
+
+// Version texts and screenshots per language
+const versionLocs = (await api('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data
+for (const locale of locales) {
+  const attributes = clean({
+    description: text(locale, 'description'),
+    keywords: text(locale, 'keywords'),
+    promotionalText: text(locale, 'promotional_text'),
+    whatsNew: text(locale, 'release_notes'), // not allowed for the first version, so the file is left out until then
+    supportUrl: config.supportUrl,
+    marketingUrl: config.marketingUrl,
+  })
+  let loc = versionLocs.find((l) => l.attributes.locale === locale)
+  if (loc) await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, data('appStoreVersionLocalizations', attributes, undefined, loc.id))
+  else loc = (await api('POST', '/v1/appStoreVersionLocalizations', data('appStoreVersionLocalizations', { locale, ...attributes }, { appStoreVersion: rel('appStoreVersions', version.id) }))).data
+  console.log(`Texts ${locale}`)
+  await screenshots(loc.id, locale)
+}
+
+async function screenshots(localizationId, locale) {
+  const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${localizationId}/appScreenshotSets`)).data
+  for (const [displayType, root] of Object.entries(config.screenshots)) {
+    const dir = `${root}/${locale}`
+    if (!existsSync(dir)) continue
+    const files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort()
+    let set = sets.find((s) => s.attributes.screenshotDisplayType === displayType)
+    if (set) {
+      for (const old of (await api('GET', `/v1/appScreenshotSets/${set.id}/appScreenshots`)).data) await api('DELETE', `/v1/appScreenshots/${old.id}`)
+    } else {
+      set = (await api('POST', '/v1/appScreenshotSets', data('appScreenshotSets', { screenshotDisplayType: displayType }, { appStoreVersionLocalization: rel('appStoreVersionLocalizations', localizationId) }))).data
+    }
+    for (const file of files) {
+      const bytes = readFileSync(`${dir}/${file}`)
+      const shot = (await api('POST', '/v1/appScreenshots', data('appScreenshots', { fileName: file, fileSize: bytes.length }, { appScreenshotSet: rel('appScreenshotSets', set.id) }))).data
+      for (const op of shot.attributes.uploadOperations) {
+        const headers = Object.fromEntries(op.requestHeaders.map((h) => [h.name, h.value]))
+        const res = await fetch(op.url, { method: op.method, headers, body: bytes.subarray(op.offset, op.offset + op.length) })
+        if (!res.ok) throw new Error(`upload ${file}: ${res.status}`)
+      }
+      await api('PATCH', `/v1/appScreenshots/${shot.id}`, data('appScreenshots', { uploaded: true, sourceFileChecksum: createHash('md5').update(bytes).digest('hex') }, undefined, shot.id))
+    }
+    console.log(`Screenshots ${locale} ${displayType}: ${files.length}`)
+  }
+}
+
+// Notes for App Review; contact details are entered in App Store Connect
+const review = await api('GET', `/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => null)
+const reviewAttributes = { notes: config.reviewNotes, demoAccountRequired: false }
+if (review?.data) await api('PATCH', `/v1/appStoreReviewDetails/${review.data.id}`, data('appStoreReviewDetails', reviewAttributes, undefined, review.data.id))
+else await api('POST', '/v1/appStoreReviewDetails', data('appStoreReviewDetails', reviewAttributes, { appStoreVersion: rel('appStoreVersions', version.id) }))
+console.log('Review notes')
+console.log('Done. Nothing was submitted.')

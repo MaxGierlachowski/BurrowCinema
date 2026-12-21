@@ -34,7 +34,7 @@ final class UpNextViewController: AVContentProposalViewController {
     super.viewDidLoad()
     let proposal = contentProposal
 
-    let caption = label("Nächste Folge", style: .headline, color: .secondaryLabel)
+    let caption = label(tr("Nächste Folge", "Next episode"), style: .headline, color: .secondaryLabel)
     let title = label(proposal?.title ?? "", style: .title2, color: .label)
     let detail = label(subtitle ?? "", style: .body, color: .secondaryLabel)
     countdown.font = .preferredFont(forTextStyle: .callout)
@@ -46,12 +46,12 @@ final class UpNextViewController: AVContentProposalViewController {
     preview.layer.cornerRadius = 12
     preview.isHidden = proposal?.previewImage == nil
 
-    playButton.configuration?.title = "Jetzt abspielen"
+    playButton.configuration?.title = tr("Jetzt abspielen", "Play now")
     playButton.configuration?.image = UIImage(systemName: "play.fill")
     playButton.configuration?.imagePadding = 12
     playButton.addAction(UIAction { [weak self] _ in self?.dismissContentProposal(for: .accept, animated: true) }, for: .primaryActionTriggered)
     let creditsButton = UIButton(configuration: .gray())
-    creditsButton.configuration?.title = "Abspann ansehen"
+    creditsButton.configuration?.title = tr("Abspann ansehen", "Watch credits")
     creditsButton.addAction(UIAction { [weak self] _ in self?.dismissContentProposal(for: .defer, animated: true) }, for: .primaryActionTriggered)
 
     let buttons = UIStackView(arrangedSubviews: [playButton, creditsButton])

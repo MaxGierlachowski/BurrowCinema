@@ -15,6 +15,7 @@ import Video, {
 } from 'react-native-video'
 import type { PlaybackSettings, SubtitleTrack } from '@shared/playback'
 import { isTV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 export type ResizeMode = 'contain' | 'cover' | 'stretch'
 export type VideoSurfaceHandle = { seek: (seconds: number) => void; enterPip: () => void }
@@ -126,7 +127,7 @@ export function VideoSurface(props: Props) {
       onPlaybackStateChanged={(e) => props.onPlayingChange?.(e.isPlaying)}
       onBuffer={(e) => props.onBuffering(e.isBuffering)}
       onEnd={props.onEnd}
-      onError={(e) => props.onError(e.error.errorString ?? e.error.localizedDescription ?? e.error.errorCode ?? 'Unbekannter Fehler')}
+      onError={(e) => props.onError(e.error.errorString ?? e.error.localizedDescription ?? e.error.errorCode ?? t('Unbekannter Fehler'))}
       onPictureInPictureStatusChanged={(e) => props.onPipChange?.(e.isActive)}
     />
   )

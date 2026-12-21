@@ -4,6 +4,7 @@ import { toast } from 'sonner-native'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { currentRelease, findUpdate, installUpdate, type AppRelease } from '@/lib/appUpdate'
+import { t } from '@shared/i18n'
 
 /**
  * Shows the installed release and looks for a newer one on GitHub.
@@ -19,9 +20,9 @@ export function UpdateCard() {
     try {
       const found = await findUpdate()
       setUpdate(found)
-      if (!found) toast.success('BurrowCinema ist auf dem neuesten Stand')
+      if (!found) toast.success(t('BurrowCinema ist auf dem neuesten Stand'))
     } catch (err) {
-      toast.error(`Suche fehlgeschlagen: ${(err as Error).message}`)
+      toast.error(t`Suche fehlgeschlagen: ${(err as Error).message}`)
     } finally {
       setChecking(false)
     }
@@ -31,8 +32,7 @@ export function UpdateCard() {
     <Card>
       <CardTitle>App Update</CardTitle>
       <CardDescription>
-        {currentRelease ? `Installiert ist Version ${currentRelease}.` : 'Diese Version wurde ohne Release Nummer gebaut.'} Neue Versionen werden beim
-        Start gesucht und direkt in der App installiert.
+        {currentRelease ? t`Installiert ist Version ${currentRelease}.` : t('Diese Version wurde ohne Release Nummer gebaut.')} {t('Neue Versionen werden beim Start gesucht und direkt in der App installiert.')}
       </CardDescription>
       <Button
         variant={update ? 'default' : 'secondary'}
@@ -41,7 +41,7 @@ export function UpdateCard() {
         className="self-start"
         onPress={update ? () => installUpdate(update) : check}
       >
-        {update ? `Version ${update.tag} installieren` : checking ? 'Suche läuft' : 'Nach Updates suchen'}
+        {update ? t`Version ${update.tag} installieren` : checking ? t('Suche läuft') : t('Nach Updates suchen')}
       </Button>
     </Card>
   )

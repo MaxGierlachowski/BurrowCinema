@@ -3,13 +3,18 @@
 The helpers at the top are shared with drive_tv.py. UI dumps are only taken while no video plays,
 because uiautomator often fails to get an idle state during playback; the player state comes from /__report.
 """
-import json, re, subprocess, sys, time, urllib.request
+import json, os, re, subprocess, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 
 PKG = 'app.burrowcinema'
 MOCK = 'http://127.0.0.1:8096'
 SECOND = 10_000_000  # Jellyfin ticks
 results = []
+
+
+def tr(german, english):
+    """The app's text in the language of the run: SHOT_LANG=en for an English device (store screenshots)."""
+    return english if os.environ.get('SHOT_LANG') == 'en' else german
 
 
 def sh(*args, timeout=30):

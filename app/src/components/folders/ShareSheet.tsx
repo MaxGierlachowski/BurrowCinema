@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { UserPicker } from '@/components/UserPicker'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 const membersOf = (folder: Folder, me: string) =>
   Object.fromEntries((folder.shared?.members ?? []).filter((m) => m.id !== me).map((m) => [m.id, m.name]))
@@ -29,11 +30,11 @@ export function ShareSheet({ folder, onClose }: { folder: Folder; onClose: () =>
         Object.entries(selected).map(([id, name]) => ({ id, name })),
       )
       haptic.success()
-      toast.success(names.length ? `„${folder.name}“ geteilt mit ${names.join(', ')}` : `„${folder.name}“ ist nur noch für dich`)
+      toast.success(names.length ? t`„${folder.name}“ geteilt mit ${names.join(', ')}` : t`„${folder.name}“ ist nur noch für dich`)
       onClose()
     } catch (error) {
       haptic.error()
-      toast.error(`Teilen fehlgeschlagen: ${(error as Error).message}`)
+      toast.error(t`Teilen fehlgeschlagen: ${(error as Error).message}`)
     } finally {
       setSaving(false)
     }
@@ -43,11 +44,11 @@ export function ShareSheet({ folder, onClose }: { folder: Folder; onClose: () =>
     <Sheet
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`„${folder.name}“ teilen`}
-      description="Wer hier dabei ist, sieht den Ordner und kann Titel hinzufügen und entfernen."
+      title={t`„${folder.name}“ teilen`}
+      description={t('Wer hier dabei ist, sieht den Ordner und kann Titel hinzufügen und entfernen.')}
       footer={
         <Button size="lg" loading={saving} onPress={save}>
-          Speichern
+          {t('Speichern')}
         </Button>
       }
     >

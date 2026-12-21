@@ -101,7 +101,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   /** Plays another stream in the same player: a new audio track or version, the other player, the next episode. */
   func load(_ record: PlayerItemRecord) {
     guard let url = record.url else {
-      send("onError", ["message": "Keine Adresse zum Abspielen"])
+      send("onError", ["message": tr("Keine Adresse zum Abspielen", "No address to play")])
       return
     }
     self.record = record
@@ -221,7 +221,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
       },
       NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
         let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-        MainActor.assumeIsolated { self?.send("onError", ["message": error?.localizedDescription ?? "Wiedergabe abgebrochen"]) }
+        MainActor.assumeIsolated { self?.send("onError", ["message": error?.localizedDescription ?? tr("Wiedergabe abgebrochen", "Playback stopped")]) }
       },
     ]
   }
@@ -236,7 +236,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
       }
       selectTracks(item, audio: true)
     case .failed:
-      send("onError", ["message": item.error?.localizedDescription ?? "Wiedergabe fehlgeschlagen"])
+      send("onError", ["message": item.error?.localizedDescription ?? tr("Wiedergabe fehlgeschlagen", "Playback failed")])
     default:
       break
     }
@@ -267,8 +267,8 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
 
   /** The "Technik" tab: the facts of the log line in words, live. */
   private func technicalRows() -> [(String, String)] {
-    var rows = [("Player", [record.playsInEngine ? "AetherEngine" : "Apple-Player", record.playerReason].compactMap { $0 }.joined(separator: " · "))]
-    rows.append(("Datei", record.source ?? "–"))
+    var rows = [("Player", [record.playsInEngine ? "AetherEngine" : tr("Apple-Player", "Apple player"), record.playerReason].compactMap { $0 }.joined(separator: " · "))]
+    rows.append((tr("Datei", "File"), record.source ?? "–"))
     rows.append(("Server", Self.delivery(record)))
     guard let item = controller.player?.currentItem else { return rows }
     let video = VideoFacts(item)
@@ -276,37 +276,41 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     #if os(tvOS)
       let display = controller.view.window?.avDisplayManager
       let switched = display?.preferredDisplayCriteria != nil && display?.isDisplayCriteriaMatchingEnabled == true
-      rows.append(("Am Fernseher", "\(picture) · Bildmodus \(switched ? "angepasst" : "unverändert")"))
+      rows.append((tr("Am Fernseher", "On the TV"), "\(picture) · \(tr("Bildmodus", "picture mode")) \(switched ? tr("angepasst", "matched") : tr("unverändert", "unchanged"))"))
     #else
-      rows.append(("Am Display", picture))
+      rows.append((tr("Am Display", "On the display"), picture))
     #endif
     let route = AVAudioSession.sharedInstance()
     let output = route.currentRoute.outputs.first?.portName ?? "–"
     let sound = aether.map { "\($0.engine.activeAudioDecoder ?? "–") · \(Self.audioDelivery($0.engine.audioDelivery))" } ?? Self.audioFormat(item)
-    rows.append(("Ton", "\(sound) → \(output), \(route.maximumOutputNumberOfChannels) Kanäle"))
+    rows.append((tr("Ton", "Audio"), "\(sound) → \(output), \(route.maximumOutputNumberOfChannels) \(tr("Kanäle", "channels"))"))
     if let event = item.accessLog()?.events.last {
       let mbit = { (bits: Double) in bits > 0 ? String(format: "%.1f Mbit/s", bits / 1_000_000) : "–" }
-      rows.append(("Laufend", "\(mbit(event.indicatedBitrate)) angesagt, \(mbit(event.observedBitrate)) gemessen · \(event.numberOfDroppedVideoFrames) Bilder verloren, \(event.numberOfStalls) Hänger"))
+      let dropped = event.numberOfDroppedVideoFrames, stalls = event.numberOfStalls
+      rows.append(tr(
+        ("Laufend", "\(mbit(event.indicatedBitrate)) angesagt, \(mbit(event.observedBitrate)) gemessen · \(dropped) Bilder verloren, \(stalls) Hänger"),
+        ("Live", "\(mbit(event.indicatedBitrate)) indicated, \(mbit(event.observedBitrate)) observed · \(dropped) frames dropped, \(stalls) stalls")))
     }
     if let aether { rows.append(("Decoder", "Video \(aether.engine.activeVideoDecoder ?? "–")")) }
     return rows
   }
 
   private static func delivery(_ record: PlayerItemRecord) -> String {
-    if record.playMethod == "DirectPlay" { return "Datei direkt, unverändert" }
+    if record.playMethod == "DirectPlay" { return tr("Datei direkt, unverändert", "file directly, unchanged") }
     let reasons = record.transcodeReasons
-    if !reasons.isEmpty, reasons.allSatisfy({ $0 == "ContainerNotSupported" }) { return "packt die Datei um (Remux)" }
-    return reasons.isEmpty ? "wandelt um" : "wandelt um: \(reasons.joined(separator: ", "))"
+    if !reasons.isEmpty, reasons.allSatisfy({ $0 == "ContainerNotSupported" }) { return tr("packt die Datei um (Remux)", "repackages the file (remux)") }
+    let converts = tr("wandelt um", "converts")
+    return reasons.isEmpty ? converts : "\(converts): \(reasons.joined(separator: ", "))"
   }
 
   private static func audioDelivery(_ delivery: AudioDelivery) -> String {
     switch delivery {
-    case .streamCopy: "unverändert"
-    case .bridged: "umgewandelt (FLAC oder Dolby Digital Plus)"
-    case .decoded: "dekodiert"
-    case .noAudioInSource: "kein Ton in der Datei"
-    case .droppedNoPipeline: "ohne Ton (nicht dekodierbar)"
-    default: "von AVPlayer"
+    case .streamCopy: tr("unverändert", "unchanged")
+    case .bridged: tr("umgewandelt (FLAC oder Dolby Digital Plus)", "converted (FLAC or Dolby Digital Plus)")
+    case .decoded: tr("dekodiert", "decoded")
+    case .noAudioInSource: tr("kein Ton in der Datei", "no audio in the file")
+    case .droppedNoPipeline: tr("ohne Ton (nicht dekodierbar)", "no audio (not decodable)")
+    default: tr("von AVPlayer", "by AVPlayer")
     }
   }
 
@@ -314,7 +318,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     let audio = item.tracks.compactMap(\.assetTrack).first { $0.mediaType == .audio }
     guard let format = (audio?.formatDescriptions as? [CMFormatDescription])?.first else { return "–" }
     let channels = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee.mChannelsPerFrame ?? 0
-    return "\(fourCC(CMFormatDescriptionGetMediaSubType(format))) \(channels) Kanäle"
+    return "\(fourCC(CMFormatDescriptionGetMediaSubType(format))) \(channels) \(tr("Kanäle", "channels"))"
   }
 
   fileprivate static func fourCC(_ code: FourCharCode) -> String {

@@ -20,6 +20,7 @@ import { takeHandoff } from '@/lib/cast'
 import { getDeviceCaps } from '@/lib/deviceCaps'
 import type { PlayParams } from '@/lib/routes'
 import { ignore } from './time'
+import { t } from '@shared/i18n'
 
 /** Remembered tracks are shared by all episodes of a series. */
 export const trackKey = (item: BaseItem) => item.SeriesId ?? item.Id
@@ -28,7 +29,7 @@ export type TrackChange = { audioStreamIndex?: number; subtitleStreamIndex?: num
 
 // Our own errors are German; anything else (fetch's "Network request failed", broken JSON) is a connection problem.
 export const errorText = (error: unknown) =>
-  error instanceof PlaybackError || error instanceof JellyfinError ? error.message : 'Verbindung zu Jellyfin fehlgeschlagen'
+  error instanceof PlaybackError || error instanceof JellyfinError ? error.message : t('Verbindung zu Jellyfin fehlgeschlagen')
 
 /**
  * Jellyfin only checks the selected audio track for direct play. Switching inside ExoPlayer or AVPlayer to a track it
@@ -69,7 +70,7 @@ async function startOnPlayer(session: Session, request: PlaybackRequest, choice:
   const resolved = await startPlayback(session, request)
   if (request.player !== 'aether' || resolved.playMethod === 'DirectPlay') return { request, resolved, choice }
   const apple: PlaybackRequest = { ...request, player: 'avplayer' }
-  return { request: apple, resolved: await startPlayback(session, apple), choice: { player: 'avplayer', reason: 'Server spielt die Datei nicht direkt' } as const }
+  return { request: apple, resolved: await startPlayback(session, apple), choice: { player: 'avplayer', reason: t('Server spielt die Datei nicht direkt') } as const }
 }
 
 /**
@@ -204,8 +205,8 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
       if (failed?.playMethod !== 'DirectPlay') return false
       tried.current.add(failed.player)
       if (failed.player === 'aether') {
-        notice.current = `${PLAYER_NAME.aether} konnte nicht abspielen, weiter mit dem ${PLAYER_NAME.avplayer}`
-        void renegotiate({ player: 'avplayer' }, positionTicks, { player: 'avplayer', reason: `Fehler in ${PLAYER_NAME.aether}` })
+        notice.current = t`${PLAYER_NAME.aether} konnte nicht abspielen, weiter mit dem ${PLAYER_NAME.avplayer}`
+        void renegotiate({ player: 'avplayer' }, positionTicks, { player: 'avplayer', reason: t`Fehler in ${PLAYER_NAME.aether}` })
         return true
       }
       const next = failed.player === 'exo' && !tried.current.has('mpv') ? 'mpv' : 'transcode'
@@ -222,7 +223,7 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
   const switchPlayer = useCallback(
     (to: ApplePlayerKind, positionTicks: number) => {
       if (to === current.current?.player) return
-      void renegotiate({ player: to }, positionTicks, { player: to, reason: 'Im Player gewählt' })
+      void renegotiate({ player: to }, positionTicks, { player: to, reason: t('Im Player gewählt') })
     },
     [renegotiate],
   )

@@ -11,6 +11,7 @@ import { Clock, PanelButtons, skipTarget, Title } from './ControlsParts'
 import { SeekBar } from './SeekBar'
 import { TrickplayPreview } from './TrickplayPreview'
 import type { ControlsProps } from './types'
+import { t } from '@shared/i18n'
 
 /** Remote controls: seek bar, the transport buttons centred below it, the panels (tracks, format, ...) centred under those. */
 export function TvControls(props: ControlsProps) {
@@ -42,31 +43,31 @@ export function TvControls(props: ControlsProps) {
         </FocusGuide>
         <View className="flex-row items-center justify-center gap-3">
           {props.onPrevious && (
-            <Button variant="ghost" size="icon" icon={SkipBack} accessibilityLabel="Vorherige Folge" onPress={props.onPrevious} />
+            <Button variant="ghost" size="icon" icon={SkipBack} accessibilityLabel={t('Vorherige Folge')} onPress={props.onPrevious} />
           )}
           <Button
             variant="ghost"
             size="icon"
             icon={RotateCcw}
-            accessibilityLabel={`${skipSeconds} Sekunden zurück`}
+            accessibilityLabel={t`${skipSeconds} Sekunden zurück`}
             onPress={() => onSeek(Math.max(0, position - skipSeconds))}
           />
           <Button
             size="icon"
             icon={paused ? Play : Pause}
             preferredFocus
-            accessibilityLabel={paused ? 'Wiedergabe fortsetzen' : 'Wiedergabe pausieren'}
+            accessibilityLabel={paused ? t('Wiedergabe fortsetzen') : t('Wiedergabe pausieren')}
             onPress={props.onTogglePlay}
           />
           <Button
             variant="ghost"
             size="icon"
             icon={RotateCw}
-            accessibilityLabel={`${skipSeconds} Sekunden vor`}
+            accessibilityLabel={t`${skipSeconds} Sekunden vor`}
             onPress={() => onSeek(skipTarget(position, skipSeconds, duration))}
           />
           {props.onNext && (
-            <Button variant="ghost" size="icon" icon={SkipForward} accessibilityLabel="Nächste Folge" onPress={props.onNext} />
+            <Button variant="ghost" size="icon" icon={SkipForward} accessibilityLabel={t('Nächste Folge')} onPress={props.onNext} />
           )}
         </View>
         <PanelButtons panels={props.panels} onPanel={props.onPanel} />

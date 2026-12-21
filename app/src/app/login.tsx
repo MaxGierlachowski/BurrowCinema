@@ -18,6 +18,7 @@ import { Text } from '@/components/ui/text'
 import { features } from '@/lib/features'
 import { haptic } from '@/lib/haptics'
 import { isTV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 export default function Login() {
   const { signIn } = useAuth()
@@ -78,14 +79,14 @@ export default function Login() {
                 <QuickConnectPanel server={server} onSignedIn={finish} onCancel={() => setQuickConnect(false)} />
               ) : (
                 <Card>
-                  <CardTitle>Anmelden</CardTitle>
-                  <CardDescription>Mit deinem Jellyfin Account</CardDescription>
+                  <CardTitle>{t('Anmelden')}</CardTitle>
+                  <CardDescription>{t('Mit deinem Jellyfin Account')}</CardDescription>
                   <View>
                     <Label>Server</Label>
                     <Input
                       value={server}
                       onChangeText={setServer}
-                      placeholder="jellyfin.example.com oder 192.168.1.10:8096"
+                      placeholder={t('jellyfin.example.com oder 192.168.1.10:8096')}
                       autoCapitalize="none"
                       autoCorrect={false}
                       keyboardType="url"
@@ -95,7 +96,7 @@ export default function Login() {
                     />
                   </View>
                   <View>
-                    <Label>Benutzername</Label>
+                    <Label>{t('Benutzername')}</Label>
                     <Input
                       ref={usernameRef}
                       value={username}
@@ -110,7 +111,7 @@ export default function Login() {
                     />
                   </View>
                   <View>
-                    <Label>Passwort</Label>
+                    <Label>{t('Passwort')}</Label>
                     <View className="justify-center">
                       <Input
                         ref={passwordRef}
@@ -129,7 +130,7 @@ export default function Login() {
                         variant="ghost"
                         size="icon"
                         icon={showPassword ? EyeOff : Eye}
-                        accessibilityLabel={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                        accessibilityLabel={showPassword ? t('Passwort verbergen') : t('Passwort anzeigen')}
                         onPress={() => setShowPassword((show) => !show)}
                         className="absolute right-0.5"
                       />
@@ -138,19 +139,19 @@ export default function Login() {
                   {!!error && <Text className="text-sm text-destructive">{error}</Text>}
                   {features.quickConnect && (
                     <Button variant="outline" size="lg" disabled={!server} onPress={() => setQuickConnect(true)}>
-                      Mit Quick Connect anmelden
+                      {t('Mit Quick Connect anmelden')}
                     </Button>
                   )}
                   <Button size="lg" loading={loading} disabled={!server || !username} onPress={submit}>
-                    Anmelden
+                    {t('Anmelden')}
                   </Button>
                 </Card>
               )}
             </View>
             <View className="items-center gap-1">
-              <Text className="text-center text-sm text-muted-foreground">Noch kein Jellyfin Server?</Text>
+              <Text className="text-center text-sm text-muted-foreground">{t('Noch kein Jellyfin Server?')}</Text>
               <Button variant="ghost" onPress={startDemo}>
-                Demo ansehen
+                {t('Demo ansehen')}
               </Button>
             </View>
           </View>

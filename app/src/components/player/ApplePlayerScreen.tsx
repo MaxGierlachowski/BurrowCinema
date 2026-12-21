@@ -30,14 +30,15 @@ import { playHref, type PlayParams } from '@/lib/routes'
 import { ApplePlayer, type PlayerItem, type PlayerMenu } from '../../../modules/apple-player'
 import { Loading, PlayerMessage } from './PlayerScreen'
 import { episodeCode } from './UpNextCard'
+import { t } from '@shared/i18n'
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
 const SKIP_TITLE: Record<string, string> = {
-  Intro: 'Intro überspringen',
-  Recap: 'Rückblick überspringen',
-  Preview: 'Vorschau überspringen',
-  Commercial: 'Werbung überspringen',
+  Intro: t('Intro überspringen'),
+  Recap: t('Rückblick überspringen'),
+  Preview: t('Vorschau überspringen'),
+  Commercial: t('Werbung überspringen'),
 }
 
 const episodeLine = (item: BaseItem) => [episodeCode(item), item.Name].filter(Boolean).join(' · ')
@@ -62,7 +63,7 @@ function playerItem(
     genre: item.Genres?.[0],
     contentRating: item.OfficialRating,
     chapters: (item.Chapters ?? []).map((c, i) => ({
-      title: c.Name ?? `Kapitel ${i + 1}`,
+      title: c.Name ?? t`Kapitel ${i + 1}`,
       startSeconds: ticksToSeconds(c.StartPositionTicks),
     })),
     subtitleLanguage: resolved.subtitleStreamIndex < 0 ? '' : language(resolved.subtitleStreamIndex, resolved.subtitleStreams),
@@ -149,10 +150,10 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
   if ((resolved.playMethod === 'DirectPlay' || hdrVariant) && subtitles.length) {
     menus.push({
       id: 'subtitles',
-      title: engine ? 'Bilduntertitel' : 'Untertitel',
+      title: engine ? t('Bilduntertitel') : t('Untertitel'),
       symbol: 'captions.bubble',
       options: [
-        { id: '-1', title: 'Aus', selected: engine ? pictureSubtitle(resolved) < 0 : resolved.subtitleStreamIndex < 0 },
+        { id: '-1', title: t('Aus'), selected: engine ? pictureSubtitle(resolved) < 0 : resolved.subtitleStreamIndex < 0 },
         ...subtitles.map((m) => ({
           id: String(m.Index),
           title: streamLabel(m),
@@ -172,7 +173,7 @@ function playerMenus(resolved: ResolvedPlayback, maxBitrate: number, hdrVariant:
   }
   menus.push({
     id: 'quality',
-    title: 'Qualität',
+    title: t('Qualität'),
     symbol: 'dial.medium',
     options: BITRATE_OPTIONS.map((o) => ({ id: String(o.value), title: o.label, selected: o.value === maxBitrate })),
   })
@@ -190,7 +191,7 @@ export function ApplePlayerScreen({ id, params }: { id: string; params: PlayPara
 
   const error = playback.error ?? (item.error ? item.error.message : undefined)
   const retry = () => (item.error ? item.refetch() : playback.retry())
-  if (error) return <PlayerMessage title="Wiedergabe fehlgeschlagen" detail={error} onRetry={retry} />
+  if (error) return <PlayerMessage title={t('Wiedergabe fehlgeschlagen')} detail={error} onRetry={retry} />
   if (!fresh || !playback.playback) return <Loading />
   return <NativePlayer item={fresh} settings={settings} negotiation={playback} resolved={playback.playback} />
 }
@@ -272,7 +273,7 @@ function NativePlayer({ item, settings, negotiation, resolved }: Props) {
   const skippable =
     segment && segment.Type !== 'Outro' && segmentAction(segment, settings.segmentActions) === 'button' ? segment : undefined
   const skipId = skippable?.Id
-  const skipTitle = skippable ? (SKIP_TITLE[skippable.Type] ?? 'Überspringen') : undefined
+  const skipTitle = skippable ? (SKIP_TITLE[skippable.Type] ?? t('Überspringen')) : undefined
   // Sent once the player is open: before that there is no player to take it (a server stream opens after warmUpHls),
   // and a new title in the open player starts without the previous one's.
   useEffect(() => {

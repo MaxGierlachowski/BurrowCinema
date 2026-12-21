@@ -2,7 +2,7 @@ import AVKit
 import ExpoModulesCore
 
 final class NoPresenterException: Exception, @unchecked Sendable {
-  override var reason: String { "Kein Bildschirm zum Anzeigen des Players" }
+  override var reason: String { tr("Kein Bildschirm zum Anzeigen des Players", "No screen to show the player on") }
 }
 
 /// Apple's player for Apple TV, see PlayerSession. JavaScript drives it with these functions and events.

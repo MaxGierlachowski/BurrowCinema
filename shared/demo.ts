@@ -4,6 +4,7 @@
 // watched, favorites, ratings, folders and positions live in memory until the app is closed.
 import type { BaseItem, MediaSourceInfo, Person, Session, UserData } from './jellyfin'
 import { DEMO_CLIP_SECONDS, demoMovies, demoSeries, type DemoTitle } from './demoCatalog'
+import { t } from './i18n'
 
 export const DEMO_SERVER = 'https://maxgierlachowski.github.io/BurrowCinema/demo'
 export const demoSession: Session = { server: DEMO_SERVER, token: 'demo', userId: 'demo', userName: 'Demo' }
@@ -18,7 +19,7 @@ const TICKS = 10_000_000
 const RUNTIME = DEMO_CLIP_SECONDS * TICKS
 const day = (n: number) => new Date(Date.UTC(2026, 11, 20 - n, 12)).toISOString()
 const personId = (name: string) => `p-${name.toLowerCase().replace(/\W+/g, '-')}`
-const people = (t: DemoTitle): Person[] => t.cast.map((Name, i) => ({ Id: personId(Name), Name, Type: 'Actor', Role: i ? 'Nebenrolle' : 'Hauptrolle' }))
+const people = (item: DemoTitle): Person[] => item.cast.map((Name, i) => ({ Id: personId(Name), Name, Type: 'Actor', Role: i ? t('Nebenrolle') : t('Hauptrolle') }))
 
 function title(t: DemoTitle, Type: string, added: number): BaseItem {
   return {
@@ -31,7 +32,7 @@ function title(t: DemoTitle, Type: string, added: number): BaseItem {
 const video = (item: BaseItem): BaseItem => ({
   ...item, MediaType: 'Video', RunTimeTicks: RUNTIME,
   Trickplay: { [`ms-${item.Id}`]: { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 1, ThumbnailCount: DEMO_CLIP_SECONDS / 10, Interval: 10_000 } } },
-  Chapters: [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }],
+  Chapters: [{ StartPositionTicks: 0, Name: t('Anfang') }, { StartPositionTicks: 30 * TICKS, Name: t('Mitte') }],
 })
 
 const movies = demoMovies.map((t, i) => video(title(t, 'Movie', i * 3)))
@@ -41,12 +42,12 @@ const episodes: BaseItem[] = []
 for (const s of demoSeries) {
   const parent = { SeriesId: s.id, SeriesName: s.name, SeriesPrimaryImageTag: 'p', ParentBackdropItemId: s.id, ParentBackdropImageTags: ['b'], ParentLogoItemId: s.id, ParentLogoImageTag: 'l' }
   s.seasons.forEach((names, si) => {
-    const season = { ...parent, Id: `${s.id}-s${si + 1}`, Name: `Staffel ${si + 1}`, Type: 'Season', IndexNumber: si + 1, ChildCount: names.length, ImageTags: { Primary: 'p' } }
+    const season = { ...parent, Id: `${s.id}-s${si + 1}`, Name: t`Staffel ${si + 1}`, Type: 'Season', IndexNumber: si + 1, ChildCount: names.length, ImageTags: { Primary: 'p' } }
     seasons.push(season)
     names.forEach((Name, ei) =>
       episodes.push(video({
         ...parent, Id: `${season.Id}e${ei + 1}`, Name, Type: 'Episode', IndexNumber: ei + 1, ParentIndexNumber: si + 1, SeasonId: season.Id,
-        SeasonName: season.Name, ImageTags: { Primary: 'p' }, Overview: `Folge ${ei + 1} von ${s.name}. ${s.overview}`, ProductionYear: s.year + si,
+        SeasonName: season.Name, ImageTags: { Primary: 'p' }, Overview: t`Folge ${ei + 1} von ${s.name}. ${s.overview}`, ProductionYear: s.year + si,
       })),
     )
   })
@@ -55,8 +56,8 @@ for (const s of demoSeries) {
 const all: BaseItem[] = [...movies, ...series, ...seasons, ...episodes]
 const byId = new Map(all.map((item) => [item.Id, item]))
 const views = [
-  { Id: 'demo-movies', Name: 'Filme', Type: 'CollectionFolder', CollectionType: 'movies' },
-  { Id: 'demo-shows', Name: 'Serien', Type: 'CollectionFolder', CollectionType: 'tvshows' },
+  { Id: 'demo-movies', Name: t('Filme'), Type: 'CollectionFolder', CollectionType: 'movies' },
+  { Id: 'demo-shows', Name: t('Serien'), Type: 'CollectionFolder', CollectionType: 'tvshows' },
 ]
 const segments: Record<string, [string, number, number][]> = Object.fromEntries(episodes.map((e) => [e.Id, [['Intro', 3, 15]]]))
 
@@ -91,9 +92,9 @@ function mediaSource(item: BaseItem): MediaSourceInfo {
     RunTimeTicks: RUNTIME, Size: 1_000_000, Bitrate: 150_000, SupportsDirectPlay: true, SupportsDirectStream: true, SupportsTranscoding: false,
     MediaStreams: [
       { Index: 0, Type: 'Video', Codec: 'h264', Width: 960, Height: 540, DisplayTitle: '540p H264', RealFrameRate: 25, Profile: 'Main' },
-      { Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: 'Deutsch AAC Stereo', Channels: 2, IsDefault: true },
+      { Index: 1, Type: 'Audio', Codec: 'aac', Language: 'ger', DisplayTitle: t('Deutsch AAC Stereo'), Channels: 2, IsDefault: true },
       {
-        Index: 2, Type: 'Subtitle', Codec: 'vtt', Language: 'ger', DisplayTitle: 'Deutsch', IsExternal: true, IsTextSubtitleStream: true,
+        Index: 2, Type: 'Subtitle', Codec: 'vtt', Language: 'ger', DisplayTitle: t('Deutsch'), IsExternal: true, IsTextSubtitleStream: true,
         SupportsExternalStream: true, DeliveryMethod: 'External', DeliveryUrl: '/subs/de.vtt',
       },
     ],
@@ -179,7 +180,7 @@ export function demoRequest(fullPath: string, init: RequestInit = {}): { status:
   if (path === '/Persons') {
     const names = [...new Set([...demoMovies, ...demoSeries].flatMap((t) => t.cast))]
     const found = names.filter((name) => name.toLowerCase().includes((q.searchterm ?? '').toLowerCase()))
-    return ok({ Items: found.map((Name) => ({ Id: personId(Name), Name, Type: 'Person' })), TotalRecordCount: found.length })
+    return ok({ Items: found.map((Name) => ({ Id: personId(Name), Name, Type: t('Person') })), TotalRecordCount: found.length })
   }
   if ((match = /^\/Items\/([^/]+)\/Similar$/.exec(path))) {
     const item = byId.get(match[1])

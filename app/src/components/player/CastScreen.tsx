@@ -22,6 +22,7 @@ import type { PlayParams } from '@/lib/routes'
 import { skipTarget } from './ControlsParts'
 import { SeekBar } from './SeekBar'
 import { episodeCode } from './UpNextCard'
+import { t } from '@shared/i18n'
 
 /** Minimizing only leaves the screen; the Chromecast keeps playing and the mini bar takes over. */
 const minimize = () => (router.canGoBack() ? router.back() : router.replace('/'))
@@ -59,7 +60,7 @@ function CastMessage({ text }: { text?: string }) {
       {text ? <Text className="text-center text-muted-foreground">{text}</Text> : <ActivityIndicator color={colors.primary} />}
       {text && (
         <Button variant="secondary" onPress={minimize}>
-          Zurück
+          {t('Zurück')}
         </Button>
       )}
     </View>
@@ -80,7 +81,7 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
   const audio = playback.audioStreams.find((m) => m.Index === playback.audioStreamIndex)
   const subtitle = playback.subtitleStreams.find((m) => m.Index === playback.subtitleStreamIndex)
   const audioOptions = playback.audioStreams.map((m) => ({ value: String(m.Index), label: streamLabel(m) }))
-  const subtitleOptions = [{ value: '-1', label: 'Aus' }, ...playback.subtitleStreams.map((m) => ({ value: String(m.Index), label: streamLabel(m) }))]
+  const subtitleOptions = [{ value: '-1', label: t('Aus') }, ...playback.subtitleStreams.map((m) => ({ value: String(m.Index), label: streamLabel(m) }))]
   const choose = (value: string) => {
     setSheet(undefined)
     if (sheet === 'audio') cast.setAudio(Number(value))
@@ -91,7 +92,7 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
     <View className="flex-1 bg-background">
       {backdrop && <Image source={backdrop} contentFit="cover" blurRadius={24} style={{ position: 'absolute', inset: 0, opacity: 0.35 }} />}
       <View className="flex-row items-center justify-between px-2" style={{ paddingTop: insets.top + 4 }}>
-        <Button variant="ghost" size="icon" icon={ChevronDown} accessibilityLabel="Minimieren" onPress={minimize} />
+        <Button variant="ghost" size="icon" icon={ChevronDown} accessibilityLabel={t('Minimieren')} onPress={minimize} />
         <CastButton />
       </View>
 
@@ -110,7 +111,7 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
         <View className="flex-row items-center gap-2">
           <Icon as={Cast} color="primary" size={16} />
           <Text className="text-sm text-muted-foreground">
-            {cast.error ?? (device ? `Wird auf ${device.friendlyName} abgespielt` : 'Verbinde mit Chromecast')}
+            {cast.error ?? (device ? t`Wird auf ${device.friendlyName} abgespielt` : t('Verbinde mit Chromecast'))}
           </Text>
         </View>
       </View>
@@ -122,13 +123,13 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
             variant="ghost"
             size="icon-lg"
             icon={RotateCcw}
-            accessibilityLabel={`${settings.skipSeconds} Sekunden zurück`}
+            accessibilityLabel={t`${settings.skipSeconds} Sekunden zurück`}
             onPress={() => cast.seek(position - settings.skipSeconds)}
           />
           <Button
             size="icon-lg"
             icon={busy ? undefined : paused ? Play : Pause}
-            accessibilityLabel={paused ? 'Wiedergabe fortsetzen' : 'Wiedergabe pausieren'}
+            accessibilityLabel={paused ? t('Wiedergabe fortsetzen') : t('Wiedergabe pausieren')}
             onPress={cast.togglePause}
             disabled={!cast.ours}
             className="size-16"
@@ -139,7 +140,7 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
             variant="ghost"
             size="icon-lg"
             icon={RotateCw}
-            accessibilityLabel={`${settings.skipSeconds} Sekunden vor`}
+            accessibilityLabel={t`${settings.skipSeconds} Sekunden vor`}
             onPress={() => cast.seek(skipTarget(position, settings.skipSeconds, duration))}
           />
         </View>
@@ -151,7 +152,7 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
           )}
           {subtitleOptions.length > 1 && (
             <Button variant="secondary" icon={Subtitles} onPress={() => setSheet('subtitles')}>
-              {subtitle ? streamLabel(subtitle) : 'Untertitel aus'}
+              {subtitle ? streamLabel(subtitle) : t('Untertitel aus')}
             </Button>
           )}
           <Button
@@ -162,12 +163,12 @@ function CastRemote({ cast }: { cast: CastPlayback }) {
               minimize()
             }}
           >
-            Beenden
+            {t('Beenden')}
           </Button>
         </View>
       </View>
 
-      <Sheet open={!!sheet} onOpenChange={(open) => !open && setSheet(undefined)} title={sheet === 'audio' ? 'Audio' : 'Untertitel'}>
+      <Sheet open={!!sheet} onOpenChange={(open) => !open && setSheet(undefined)} title={sheet === 'audio' ? 'Audio' : t('Untertitel')}>
         <OptionList
           options={sheet === 'audio' ? audioOptions : subtitleOptions}
           value={String(sheet === 'audio' ? playback.audioStreamIndex : playback.subtitleStreamIndex)}

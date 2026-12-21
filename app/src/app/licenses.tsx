@@ -5,6 +5,7 @@ import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import licenses from '@/lib/openSourceLicenses.json'
 import { Focusable, isTV, tvPageScrollProps } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 type TextId = keyof typeof licenses.texts
 
@@ -19,7 +20,7 @@ export default function Licenses() {
       {!isTV && <View className="h-12" />}
       <ScrollView contentContainerClassName={isTV ? 'px-12 pb-16' : 'px-4 pb-10'} {...tvPageScrollProps}>
         <View className="mx-auto w-full max-w-2xl gap-4">
-          <PageHeader title="Open-Source-Lizenzen" />
+          <PageHeader title={t('Open-Source-Lizenzen')} />
           {licenses.components.map((component) => (
             <Card key={component.name}>
               <CardTitle>{[component.name, component.version].filter(Boolean).join(' ')}</CardTitle>

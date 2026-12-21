@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { haptic } from '@/lib/haptics'
 import { invalidateAfterPlayback, qk } from '@/lib/queryKeys'
+import { t } from '@shared/i18n'
 
 type Field = 'Played' | 'IsFavorite'
 
@@ -50,7 +51,7 @@ export function WatchedButton({ item }: { item: BaseItem }) {
       variant={value ? 'default' : 'secondary'}
       className="w-12 px-0"
       haptics={false}
-      accessibilityLabel={value ? 'Als ungesehen markieren' : 'Als gesehen markieren'}
+      accessibilityLabel={value ? t('Als ungesehen markieren') : t('Als gesehen markieren')}
       accessibilityRole="togglebutton"
       accessibilityState={{ checked: value }}
       onPress={toggle}

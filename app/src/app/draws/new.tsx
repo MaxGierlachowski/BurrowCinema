@@ -21,18 +21,19 @@ import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
 import { UserPicker } from '@/components/UserPicker'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
 const HOUR = 3_600_000
 const DURATIONS = [
-  { label: '2 Std.', ms: 2 * HOUR },
-  { label: '1 Tag', ms: 24 * HOUR },
-  { label: '3 Tage', ms: 72 * HOUR },
-  { label: '1 Woche', ms: 168 * HOUR },
+  { label: t('2 Std.'), ms: 2 * HOUR },
+  { label: t('1 Tag'), ms: 24 * HOUR },
+  { label: t('3 Tage'), ms: 72 * HOUR },
+  { label: t('1 Woche'), ms: 168 * HOUR },
 ]
 
-const TYPE_OPTIONS = (Object.keys(TYPE_LABEL) as DrawItemType[]).map((t) => ({
-  value: t,
-  label: t === 'Movie,Series' ? 'Beides' : TYPE_LABEL[t],
+const TYPE_OPTIONS = (Object.keys(TYPE_LABEL) as DrawItemType[]).map((type) => ({
+  value: type,
+  label: type === 'Movie,Series' ? t('Beides') : TYPE_LABEL[type],
 }))
 
 const matchesType = (item: FolderItem, type: DrawItemType) =>
@@ -72,13 +73,13 @@ function SourcePicker({ value, folders, onChange }: { value: string; folders: Fo
         onPress={() => setOpen(true)}
         className="h-12 flex-row items-center justify-between rounded-xl border border-input bg-card px-4 active:opacity-80"
       >
-        <Text numberOfLines={1}>{folder ? `Ordner: ${folder.name}` : 'Ganze Bibliothek'}</Text>
+        <Text numberOfLines={1}>{folder ? t`Ordner: ${folder.name}` : t('Ganze Bibliothek')}</Text>
         <Icon as={ChevronDown} color="mutedForeground" size={18} />
       </Pressable>
-      <Sheet open={open} onOpenChange={setOpen} title="Quelle">
-        <OptionRow label="Ganze Bibliothek" active={!folder} onPress={() => pick('library')} />
+      <Sheet open={open} onOpenChange={setOpen} title={t('Quelle')}>
+        <OptionRow label={t('Ganze Bibliothek')} active={!folder} onPress={() => pick('library')} />
         {folders.map((f) => (
-          <OptionRow key={f.id} label={`Ordner: ${f.name}`} active={f.id === value} onPress={() => pick(f.id)} />
+          <OptionRow key={f.id} label={t`Ordner: ${f.name}`} active={f.id === value} onPress={() => pick(f.id)} />
         ))}
       </Sheet>
     </>
@@ -91,7 +92,7 @@ export default function NewDraw() {
   const padding = useScreenPadding()
   const { folders } = useFolders()
 
-  const [title, setTitle] = useState('Filmabend')
+  const [title, setTitle] = useState(t('Filmabend'))
   const [source, setSource] = useState('library')
   const [itemType, setItemType] = useState<DrawItemType>('Movie')
   const [start, setStart] = useState(() => Date.now())
@@ -114,18 +115,18 @@ export default function NewDraw() {
   const submit = async () => {
     if (!(end > start)) {
       haptic.error()
-      return toast.error('Das Ende muss nach dem Start liegen')
+      return toast.error(t('Das Ende muss nach dem Start liegen'))
     }
     setSaving(true)
     try {
       const items = folder
         ? folder.items.filter((i) => matchesType(i, itemType))
         : (await getAllItems(session, itemType)).map((i) => fromJellyfin(session, i))
-      if (!items.length) throw new Error('Für diese Auswahl gibt es keine Titel')
+      if (!items.length) throw new Error(t('Für diese Auswahl gibt es keine Titel'))
       const draw = await createDraw(session, {
         title: title.trim(),
         itemType,
-        sourceLabel: folder ? folder.name : 'Bibliothek',
+        sourceLabel: folder ? folder.name : t('Bibliothek'),
         startsAt: start,
         endsAt: end,
         invitees: Object.entries(invited).map(([id, name]) => ({ id, name })),
@@ -133,7 +134,7 @@ export default function NewDraw() {
       })
       queryClient.invalidateQueries({ queryKey: ['draws'] })
       haptic.success()
-      toast.success(`„${draw.title}“ angelegt`)
+      toast.success(t`„${draw.title}“ angelegt`)
       router.replace(`/draws/${draw.id}`)
     } catch (err) {
       haptic.error()
@@ -145,26 +146,26 @@ export default function NewDraw() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
       <ScrollView contentContainerStyle={padding} keyboardShouldPersistTaps="handled">
-        <BackHeader title="Neue Auslosung" />
+        <BackHeader title={t('Neue Auslosung')} />
         <View className="gap-6">
           <Field label="Name">
             <Input value={title} onChangeText={setTitle} returnKeyType="done" />
           </Field>
 
-          <Field label="Quelle">
+          <Field label={t('Quelle')}>
             <SourcePicker value={source} folders={folders} onChange={setSource} />
           </Field>
 
-          <Field label="Was wird ausgelost">
+          <Field label={t('Was wird ausgelost')}>
             <Segmented value={itemType} onChange={setItemType} options={TYPE_OPTIONS} />
             {poolSize !== undefined && (
-              <Text className="text-sm text-muted-foreground">{plural(poolSize, 'Titel', 'Titel')} kommen in die Auslosung</Text>
+              <Text className="text-sm text-muted-foreground">{plural(poolSize, t('Titel'), t('Titel'))} {t('kommen in die Auslosung')}</Text>
             )}
           </Field>
 
           <View className="gap-4">
             <DateTimeField label="Start" value={start} onChange={setStart} />
-            <DateTimeField label="Ende" value={end} onChange={setEnd} />
+            <DateTimeField label={t('Ende')} value={end} onChange={setEnd} />
             <View className="flex-row flex-wrap gap-2">
               {DURATIONS.map(({ label, ms }) => (
                 <Button key={label} size="sm" variant="secondary" onPress={() => setEnd(start + ms)}>
@@ -174,15 +175,15 @@ export default function NewDraw() {
             </View>
           </View>
 
-          <Field label="Wer ist dabei">
+          <Field label={t('Wer ist dabei')}>
             <UserPicker selected={invited} onToggle={toggle} />
             <Text className="text-sm text-muted-foreground">
-              {Object.keys(invited).length ? `Eingeladen: ${Object.values(invited).join(', ')}` : 'Du bist automatisch dabei.'}
+              {Object.keys(invited).length ? t`Eingeladen: ${Object.values(invited).join(', ')}` : t('Du bist automatisch dabei.')}
             </Text>
           </Field>
 
           <Button size="lg" loading={saving} disabled={!title.trim()} onPress={submit}>
-            Auslosung anlegen
+            {t('Auslosung anlegen')}
           </Button>
         </View>
       </ScrollView>

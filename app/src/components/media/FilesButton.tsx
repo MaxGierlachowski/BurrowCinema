@@ -14,6 +14,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 type Props = {
   kind: ArrKind
@@ -80,7 +81,7 @@ export function FilesButton({ kind, id, title, episode }: Props) {
     mutationFn: () => deleteArrFiles(kind, files.chosen),
     onSuccess: () => {
       haptic.success()
-      toast.success(count === 1 ? 'Datei gelöscht' : `${count} Dateien gelöscht`)
+      toast.success(count === 1 ? t('Datei gelöscht') : t`${count} Dateien gelöscht`)
       close()
       void queryClient.invalidateQueries({ queryKey: ['arr-files', kind, id] })
       void queryClient.invalidateQueries({ queryKey: ['sonarr-episodes', id] })
@@ -95,13 +96,13 @@ export function FilesButton({ kind, id, title, episode }: Props) {
   return (
     <>
       <Button size="lg" variant="secondary" icon={HardDrive} onPress={() => setOpen(true)}>
-        Dateien
+        {t('Dateien')}
       </Button>
       <Sheet
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
-        title="Dateien"
-        description={`Was ${label} von ${title} gespeichert hat. Gelöschte Dateien verschwinden auch aus Jellyfin, danach kannst du eine andere Version anfragen.`}
+        title={t('Dateien')}
+        description={t`Was ${label} von ${title} gespeichert hat. Gelöschte Dateien verschwinden auch aus Jellyfin, danach kannst du eine andere Version anfragen.`}
         footer={
           <Button
             size="lg"
@@ -112,10 +113,10 @@ export function FilesButton({ kind, id, title, episode }: Props) {
             onPress={() => (confirming ? remove.mutate() : setConfirming(true))}
           >
             {confirming
-              ? `Wirklich ${count === 1 ? '1 Datei' : `${count} Dateien`} löschen?`
+              ? t`Wirklich ${count === 1 ? t('1 Datei') : t`${count} Dateien`} löschen?`
               : count
-                ? `${count} löschen`
-                : 'Dateien auswählen'}
+                ? t`${count} löschen`
+                : t('Dateien auswählen')}
           </Button>
         }
       >
@@ -123,13 +124,13 @@ export function FilesButton({ kind, id, title, episode }: Props) {
           {files.loading && <Skeleton className="h-24 rounded-xl" />}
           {files.error && <Text className="text-sm text-destructive">{files.error}</Text>}
           {!files.loading && !files.error && !files.count && (
-            <Text className="px-1 text-sm text-muted-foreground">{label} hat dafür keine Dateien gespeichert.</Text>
+            <Text className="px-1 text-sm text-muted-foreground">{label} {t('hat dafür keine Dateien gespeichert.')}</Text>
           )}
           {files.groups.map((group) => (
             <View key={group.season ?? 'movie'} className="gap-2">
               {group.season !== undefined && !episode && (
                 <View className="flex-row items-center justify-between px-1">
-                  <Text className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Staffel {group.season}</Text>
+                  <Text className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('Staffel')} {group.season}</Text>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -138,7 +139,7 @@ export function FilesButton({ kind, id, title, episode }: Props) {
                       files.toggleGroup(group)
                     }}
                   >
-                    {group.all ? 'Keine' : 'Ganze Staffel'}
+                    {group.all ? t('Keine') : t('Ganze Staffel')}
                   </Button>
                 </View>
               )}

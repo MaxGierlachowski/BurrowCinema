@@ -1,5 +1,6 @@
 import { arrFetch, image, requireConfig, type ArrKind } from './arr'
 import { queueStatus, type ArrStatus, type QueueRecord } from './arrStatus'
+import { locale, t } from './i18n'
 
 /**
  * Everything the Downloads tab shows from Radarr and Sonarr: the queue (with titles), running searches,
@@ -25,7 +26,7 @@ export type HistoryRow = DownloadRow & { event: HistoryEvent; date: string; qual
 export type WantedRow = DownloadRow & { unreleased: boolean }
 
 const code = (e?: Episode) =>
-  e?.seasonNumber !== undefined && e.episodeNumber !== undefined ? `S${e.seasonNumber}:F${e.episodeNumber}` : undefined
+  e?.seasonNumber !== undefined && e.episodeNumber !== undefined ? t`S${e.seasonNumber}:F${e.episodeNumber}` : undefined
 
 function row(kind: ArrKind, key: string, media: Media | undefined, episode?: Episode, fallback = ''): DownloadRow {
   const externalId = kind === 'radarr' ? media?.tmdbId : media?.tvdbId
@@ -120,10 +121,10 @@ export async function getSearches(kind: ArrKind, commands: Command[]): Promise<D
 /** "vor 5 Min.", "vor 3 Std.", "gestern", otherwise the date. */
 export function formatWhen(iso: string, now = Date.now()) {
   const minutes = Math.round((now - Date.parse(iso)) / 60_000)
-  if (minutes < 1) return 'gerade eben'
-  if (minutes < 60) return `vor ${minutes} Min.`
+  if (minutes < 1) return t('gerade eben')
+  if (minutes < 60) return t`vor ${minutes} Min.`
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `vor ${hours} Std.`
+  if (hours < 24) return t`vor ${hours} Std.`
   if (hours < 48) return 'gestern'
-  return new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 }

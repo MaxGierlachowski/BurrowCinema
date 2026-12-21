@@ -5,7 +5,9 @@
 #   ios-build.sh upload   signed archive, uploaded to App Store Connect for TestFlight
 #
 # upload needs APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (content of the .p8 file of an
-# App Store Connect team key with the Admin role, so Xcode may create certificates and profiles itself).
+# App Store Connect team key with the Admin role, so Xcode may fetch the App Store profile itself) and the
+# Apple Distribution certificate in the keychain (ios.yml imports IOS_DIST_P12). The archive is signed with that
+# certificate directly, so no development certificate is needed or created.
 # BUILD_NUMBER becomes CFBundleVersion and has to grow with every upload.
 set -euo pipefail
 cd "$(dirname "$0")/../../app/ios"
@@ -25,7 +27,7 @@ printf '%s\n' "$ASC_KEY_P8" > "$key"
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 archive="$RUNNER_TEMP/$scheme.xcarchive"
 
-xcodebuild "${build[@]}" "${auth[@]}" -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic archive
+xcodebuild "${build[@]}" "${auth[@]}" -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" archive
 
 cat > "$RUNNER_TEMP/export.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

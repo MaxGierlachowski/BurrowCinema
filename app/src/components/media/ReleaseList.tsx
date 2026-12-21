@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 const WARNING = '#f59e0b'
 
@@ -94,7 +95,7 @@ export function ReleaseList({ search, service }: { search: Search; service: stri
   if (search.loading) {
     return (
       <View className="gap-2">
-        <Text className="px-1 text-sm text-muted-foreground">{service} durchsucht die Indexer, das dauert einen Moment …</Text>
+        <Text className="px-1 text-sm text-muted-foreground">{service} {t('durchsucht die Indexer, das dauert einen Moment …')}</Text>
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-24 rounded-xl" />
         ))}
@@ -102,24 +103,24 @@ export function ReleaseList({ search, service }: { search: Search; service: stri
     )
   }
   if (search.error) return <Text className="text-sm text-destructive">{search.error}</Text>
-  if (!search.releases.length) return <Text className="px-1 text-sm text-muted-foreground">Keine Versionen gefunden.</Text>
+  if (!search.releases.length) return <Text className="px-1 text-sm text-muted-foreground">{t('Keine Versionen gefunden.')}</Text>
   return (
     <View className="gap-2">
-      <Chips title="Sortieren" options={RELEASE_SORTS} value={search.sort} onChange={search.setSort} />
+      <Chips title={t('Sortieren')} options={RELEASE_SORTS} value={search.sort} onChange={search.setSort} />
       {search.languages.length > 1 && (
         <Chips
-          title="Sprache"
-          options={[{ value: undefined, label: 'Alle' }, ...search.languages.map((l) => ({ value: l, label: l }))]}
+          title={t('Sprache')}
+          options={[{ value: undefined, label: t('Alle') }, ...search.languages.map((l) => ({ value: l, label: l }))]}
           value={search.language}
           onChange={search.setLanguage}
         />
       )}
       <Text className="px-1 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {search.total === 1
-          ? '1 Version'
+          ? t('1 Version')
           : search.total > search.releases.length
-            ? `Die ersten ${search.releases.length} von ${search.total} Versionen`
-            : `${search.total} Versionen`}
+            ? t`Die ersten ${search.releases.length} von ${search.total} Versionen`
+            : t`${search.total} Versionen`}
       </Text>
       {search.releases.map((release) => (
         <ReleaseRow

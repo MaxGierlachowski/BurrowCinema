@@ -16,6 +16,7 @@ import {
 } from '../folders'
 import { getPlatform, uuid } from '../platform'
 import { useSession } from './useAuth'
+import { t } from '../i18n'
 
 const KEY = ['folders']
 const SHARED_KEY = ['folders', 'shared']
@@ -49,7 +50,7 @@ export function useFolders() {
     mutationFn: (folders: Folder[]) => saveFolders(session, folders),
     onMutate: (folders) => queryClient.setQueryData(KEY, folders),
     onError: () => {
-      getPlatform().notify.error('Ordner konnten nicht mit Jellyfin synchronisiert werden')
+      getPlatform().notify.error(t('Ordner konnten nicht mit Jellyfin synchronisiert werden'))
       // Drop the optimistic state and reload what Jellyfin has.
       void queryClient.invalidateQueries({ queryKey: KEY, exact: true })
     },
@@ -58,7 +59,7 @@ export function useFolders() {
 
   const sharedMutation = useMutation({
     mutationFn: (call: () => Promise<unknown>) => call(),
-    onError: (error) => getPlatform().notify.error(`Geteilter Ordner: ${error.message}`),
+    onError: (error) => getPlatform().notify.error(t`Geteilter Ordner: ${error.message}`),
     onSettled: () => queryClient.invalidateQueries({ queryKey: SHARED_KEY }),
     scope: { id: 'shared-folders' },
   })

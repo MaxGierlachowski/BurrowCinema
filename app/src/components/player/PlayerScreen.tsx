@@ -47,6 +47,7 @@ import type { PanelButton, PanelId } from './types'
 import { UpNextCard, UpNextPreparing, episodeCode } from './UpNextCard'
 import { MpvSurface } from './MpvSurface'
 import { VideoSurface, type ResizeMode, type VideoSurfaceHandle } from './VideoSurface'
+import { t } from '@shared/i18n'
 
 const HIDE_AFTER_MS = isTV ? 5000 : 4000
 const DOUBLE_TAP_MS = 300
@@ -55,9 +56,9 @@ const SEEK_HINT_MS = 2500
 const SKIP_SHOWN_MS = 12_000
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const RESIZE_MODES: { value: ResizeMode; label: string }[] = [
-  { value: 'contain', label: 'Einpassen' },
-  { value: 'cover', label: 'Zuschneiden' },
-  { value: 'stretch', label: 'Strecken' },
+  { value: 'contain', label: t('Einpassen') },
+  { value: 'cover', label: t('Zuschneiden') },
+  { value: 'stretch', label: t('Strecken') },
 ]
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
@@ -86,10 +87,10 @@ export function PlayerMessage({ title, detail, onRetry }: { title: string; detai
       {detail && <Text className="text-center text-sm text-muted-foreground">{detail}</Text>}
       <View className="flex-row gap-3">
         <Button preferredFocus onPress={onRetry}>
-          Erneut versuchen
+          {t('Erneut versuchen')}
         </Button>
         <Button variant="secondary" onPress={close}>
-          Zurück
+          {t('Zurück')}
         </Button>
       </View>
     </View>
@@ -114,7 +115,7 @@ export function Loading() {
       <ActivityIndicator size="large" color={colors.primary} />
       {!isTV && (
         <View className="absolute" style={{ top: insets.top + 8, left: insets.left + 16 }}>
-          <Button variant="ghost" size="icon" icon={X} accessibilityLabel="Player schließen" onPress={close} />
+          <Button variant="ghost" size="icon" icon={X} accessibilityLabel={t('Player schließen')} onPress={close} />
         </View>
       )}
     </View>
@@ -133,7 +134,7 @@ export function PlayerScreen({ id, params }: { id: string; params: PlayParams })
 
   const error = playback.error ?? (item.error ? item.error.message : undefined)
   const retry = () => (item.error ? item.refetch() : playback.retry())
-  if (error) return <PlayerMessage title="Wiedergabe fehlgeschlagen" detail={error} onRetry={retry} />
+  if (error) return <PlayerMessage title={t('Wiedergabe fehlgeschlagen')} detail={error} onRetry={retry} />
   if (!fresh || !playback.playback) return <Loading />
   return <Player item={fresh} settings={settings} session={playback} resolved={playback.playback} />
 }
@@ -292,12 +293,12 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
 
   const panels: PanelButton[] = [
     ...(resolved.audioStreams.length ? [{ id: 'audio' as const, label: 'Audio', icon: AudioLines }] : []),
-    { id: 'subtitles', label: 'Untertitel', icon: Subtitles },
-    { id: 'quality', label: 'Qualität', icon: SlidersHorizontal },
-    { id: 'speed', label: 'Geschwindigkeit', icon: Gauge },
-    { id: 'aspect', label: 'Bildformat', icon: Ratio },
-    ...(chapters.length ? [{ id: 'chapters' as const, label: 'Kapitel', icon: ListOrdered }] : []),
-    { id: 'stats', label: 'Statistiken', icon: Activity },
+    { id: 'subtitles', label: t('Untertitel'), icon: Subtitles },
+    { id: 'quality', label: t('Qualität'), icon: SlidersHorizontal },
+    { id: 'speed', label: t('Geschwindigkeit'), icon: Gauge },
+    { id: 'aspect', label: t('Bildformat'), icon: Ratio },
+    ...(chapters.length ? [{ id: 'chapters' as const, label: t('Kapitel'), icon: ListOrdered }] : []),
+    { id: 'stats', label: t('Statistiken'), icon: Activity },
   ]
 
   const panelContent = (id: PanelId): { title: string; options: PanelOption[]; value: string; select: (value: string) => void } => {
@@ -311,13 +312,13 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
         }
       case 'subtitles':
         return {
-          title: 'Untertitel',
+          title: t('Untertitel'),
           options: [
-            { value: '-1', label: 'Aus' },
+            { value: '-1', label: t('Aus') },
             ...resolved.subtitleStreams.map((m) => ({
               value: String(m.Index),
               label: streamLabel(m),
-              hint: m.DeliveryMethod === 'Encode' ? 'wird eingebrannt' : undefined,
+              hint: m.DeliveryMethod === 'Encode' ? t('wird eingebrannt') : undefined,
             })),
           ],
           value: String(resolved.subtitleStreamIndex),
@@ -325,26 +326,26 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
         }
       case 'quality':
         return {
-          title: 'Qualität',
+          title: t('Qualität'),
           options: BITRATE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label })),
           value: String(negotiation.maxBitrate),
           select: (v) => negotiation.changeQuality(Number(v), secondsToTicks(position)),
         }
       case 'speed':
         return {
-          title: 'Geschwindigkeit',
+          title: t('Geschwindigkeit'),
           options: SPEEDS.map((s) => ({ value: String(s), label: speedLabel(s) })),
           value: String(rate),
           select: (v) => setRate(Number(v)),
         }
       case 'aspect':
-        return { title: 'Bildformat', options: RESIZE_MODES, value: resizeMode, select: (v) => setResizeMode(v as ResizeMode) }
+        return { title: t('Bildformat'), options: RESIZE_MODES, value: resizeMode, select: (v) => setResizeMode(v as ResizeMode) }
       case 'chapters':
         return {
-          title: 'Kapitel',
+          title: t('Kapitel'),
           options: chapters.map((c, i) => ({
             value: String(i),
-            label: c.Name ?? `Kapitel ${i + 1}`,
+            label: c.Name ?? t`Kapitel ${i + 1}`,
             hint: formatTime(ticksToSeconds(c.StartPositionTicks)),
           })),
           value: String(chapterIndex),
@@ -411,7 +412,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
   const onError = (message: string) => {
     if (negotiation.fallback(secondsToTicks(position))) return
     void reporter.stop(true)
-    negotiation.setError(`Der Player hat die Wiedergabe abgebrochen (${message}).`)
+    negotiation.setError(t`Der Player hat die Wiedergabe abgebrochen (${message}).`)
   }
 
   const isEpisode = item.Type === 'Episode'
@@ -492,7 +493,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
 
       {!isTV && (
         <Pressable
-          accessibilityLabel="Bedienung einblenden"
+          accessibilityLabel={t('Bedienung einblenden')}
           style={StyleSheet.absoluteFill}
           onPress={onSurfaceTap}
         />
@@ -501,7 +502,7 @@ function Player({ item, settings, session: negotiation, resolved }: PlayerProps)
       {isTV && !controlsShown && !panel && !upNext.stillWatching && !skipVisible && !upNext.visible && (
         // Holds the focus while the controls are hidden: without a focused view Android TV never passes the remote keys to JS.
         <Pressable
-          accessibilityLabel="Bedienung einblenden"
+          accessibilityLabel={t('Bedienung einblenden')}
           hasTVPreferredFocus
           focusable
           onPress={showControls}

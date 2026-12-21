@@ -128,7 +128,7 @@ final class AetherPlayback {
     // The software route draws into its own layer, which Apple's player UI cannot show (AetherEngine docs/guide.md,
     // currentAVPlayer); the rule never routes such titles here, so it counts as a failure.
     engine.$videoRoute.sink { [weak self] route in
-      if route == .software { self?.fail("Video nur in Software") }
+      if route == .software { self?.fail(tr("Video nur in Software", "Video only in software")) }
     }.store(in: &bag)
     engine.clock.$currentTime.sink { [weak self] seconds in
       self?.reportProgress(seconds)

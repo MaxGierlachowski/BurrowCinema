@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon'
 import { Label } from '@/components/ui/label'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { locale } from '@shared/i18n'
 
 type Props = { label: string; value: number; onChange: (ms: number) => void }
 
@@ -38,7 +39,7 @@ export function DateTimeField({ label, value, onChange }: Props) {
           value={new Date(value)}
           mode="datetime"
           display="compact"
-          locale="de-DE"
+          locale={locale()}
           themeVariant="dark"
           accentColor={colors.primary}
           onChange={(_, date) => date && onChange(date.getTime())}

@@ -1,0 +1,29 @@
+BurrowCinema ist ein schlanker Client für deinen eigenen Jellyfin Server. Melde dich mit deinem Jellyfin Konto an und schau deine Filme und Serien auf dem iPhone oder iPad.
+
+DEINE BIBLIOTHEK
+• Weiterschauen, nächste Folgen und Neuzugänge auf einen Blick
+• Filme und Serien mit Sortierung, Filtern und Bewertung
+• Detailseiten mit Infos, Staffeln, Folgen und Besetzung
+• Suche über die ganze Bibliothek
+
+WIEDERGABE
+• Direkt in der App, mit Fortsetzen an der letzten Stelle
+• Bild in Bild
+• Einstellbare Bitrate und Spulschritte
+
+ORDNER
+• Eigene Sammlungen wie „Filmabend“ oder „Mit den Kids“
+• Liegen in deinem Jellyfin Profil und sind auf allen Geräten gleich
+
+AUSLOSUNG
+• Gemeinsam mit anderen Jellyfin Benutzern durch Filme und Serien swipen und sehen, worauf alle Lust haben
+• Benötigt einen selbst betriebenen BurrowCinema Server (Open Source)
+
+OPTIONAL: RADARR UND SONARR
+• Wer Radarr oder Sonarr betreibt, kann fehlende Titel aus der eigenen Bibliothek heraus anfragen
+
+DATENSCHUTZ
+• Kein Konto beim Entwickler, keine Werbung, keine Analyse, kein Tracking
+• Die App spricht nur mit den Servern, die du selbst einträgst
+
+Hinweis: BurrowCinema enthält keine Inhalte. Du brauchst einen eigenen Jellyfin Server mit Medien, die du nutzen darfst. BurrowCinema ist ein inoffizielles Open Source Projekt und nicht mit dem Jellyfin Projekt verbunden.

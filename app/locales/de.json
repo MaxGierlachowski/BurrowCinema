@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSLocalNetworkUsageDescription": "BurrowCinema verbindet sich mit Jellyfin, Radarr und Sonarr in deinem Heimnetz."
+  }
+}

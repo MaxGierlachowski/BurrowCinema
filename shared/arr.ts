@@ -1,6 +1,7 @@
 import { profileInfo, type ProfileInfo, type RawProfile } from './playFlow'
 import { normalizeUrl } from './storage'
 import { getSettings, updateSettings } from './userSettings'
+import { t } from './i18n'
 
 export type ArrKind = 'radarr' | 'sonarr'
 export type ArrConfig = { url: string; apiKey: string }
@@ -66,11 +67,11 @@ export async function arrFetch<T>(config: ArrConfig, path: string, init: Request
     ...init,
     headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' },
   })
-  if (res.status === 401) throw new Error('API Key ungültig')
+  if (res.status === 401) throw new Error(t('API Key ungültig'))
   if (!res.ok) {
     // Validation errors come back as [{ errorMessage }], e.g. when a title was already added.
     const body = await res.json().catch(() => null)
-    throw new Error(body?.[0]?.errorMessage ?? body?.message ?? `Fehler ${res.status}`)
+    throw new Error(body?.[0]?.errorMessage ?? body?.message ?? t`Fehler ${res.status}`)
   }
   // Some updates answer 202 without a body.
   const text = await res.text()
@@ -79,7 +80,7 @@ export async function arrFetch<T>(config: ArrConfig, path: string, init: Request
 
 export function requireConfig(kind: ArrKind) {
   const config = getArrSettings()[kind]
-  if (!config) throw new Error(`${ARR_LABEL[kind]} ist auf diesem Gerät nicht eingerichtet`)
+  if (!config) throw new Error(t`${ARR_LABEL[kind]} ist auf diesem Gerät nicht eingerichtet`)
   return config
 }
 
@@ -126,7 +127,7 @@ async function lookup(config: ArrConfig, kind: ArrKind, id: string) {
   if (existing) return existing
   if (kind === 'radarr') return arrFetch<ArrRaw>(config, `/movie/lookup/tmdb?tmdbId=${id}`)
   const [series] = await arrFetch<ArrRaw[]>(config, `/series/lookup?term=tvdb:${id}`)
-  if (!series) throw new Error('Serie nicht gefunden')
+  if (!series) throw new Error(t('Serie nicht gefunden'))
   return series
 }
 
@@ -267,7 +268,7 @@ export async function getSonarrEpisodes(tvdbId: string, options: RequestOptions)
     if (episodes.length) return episodes.filter((e) => e.seasonNumber > 0)
     await sleep(1500)
   }
-  throw new Error('Sonarr hat die Folgen noch nicht geladen, bitte gleich noch einmal versuchen')
+  throw new Error(t('Sonarr hat die Folgen noch nicht geladen, bitte gleich noch einmal versuchen'))
 }
 
 /**
@@ -294,7 +295,7 @@ export const requestSeason = (tvdbId: string, seasonNumber: number, options: Req
 async function requestEpisodes(tvdbId: string, episodeIds: number[], options: RequestOptions, search = true) {
   const config = requireConfig('sonarr')
   const { id: seriesId } = await lookup(config, 'sonarr', tvdbId)
-  if (!seriesId) throw new Error('Serie ist nicht in Sonarr')
+  if (!seriesId) throw new Error(t('Serie ist nicht in Sonarr'))
   await updateSeries(config, seriesId, options)
   await arrFetch(config, '/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds, monitored: true }) })
   if (search) await arrFetch(config, '/command', { method: 'POST', body: JSON.stringify({ name: 'EpisodeSearch', episodeIds }) })
@@ -380,14 +381,14 @@ export async function grabRelease(kind: ArrKind, id: string, release: ArrRelease
 }
 
 const LANGUAGES: Record<string, string> = {
-  German: 'Deutsch',
-  English: 'Englisch',
-  French: 'Französisch',
-  Spanish: 'Spanisch',
-  Italian: 'Italienisch',
-  Japanese: 'Japanisch',
-  Korean: 'Koreanisch',
-  Unknown: 'Unbekannt',
+  German: t('Deutsch'),
+  English: t('Englisch'),
+  French: t('Französisch'),
+  Spanish: t('Spanisch'),
+  Italian: t('Italienisch'),
+  Japanese: t('Japanisch'),
+  Korean: t('Koreanisch'),
+  Unknown: t('Unbekannt'),
 }
 
 /** The languages of a release, in German. */
@@ -396,10 +397,10 @@ export const releaseLanguages = (release: Pick<ArrRelease, 'languages'>) => rele
 function formatAge(hours?: number) {
   if (hours === undefined) return undefined
   const days = Math.floor(hours / 24)
-  if (days < 1) return `vor ${Math.max(1, Math.round(hours))} Std.`
-  if (days < 31) return days === 1 ? 'vor 1 Tag' : `vor ${days} Tagen`
-  if (days < 365) return `vor ${Math.floor(days / 30)} Mon.`
-  return `vor ${Math.floor(days / 365)} J.`
+  if (days < 1) return t`vor ${Math.max(1, Math.round(hours))} Std.`
+  if (days < 31) return days === 1 ? t('vor 1 Tag') : t`vor ${days} Tagen`
+  if (days < 365) return t`vor ${Math.floor(days / 30)} Mon.`
+  return t`vor ${Math.floor(days / 365)} J.`
 }
 
 const formatSize = (bytes?: number) =>
@@ -417,8 +418,8 @@ export function describeRelease(release: ArrRelease) {
     source: [
       formatAge(release.ageHours),
       release.indexer,
-      release.protocol === 'torrent' && release.seeders !== undefined ? `${release.seeders} Seeder` : undefined,
-      part && 'seasonNumber' in part ? `Staffel ${part.seasonNumber}` : undefined,
+      release.protocol === 'torrent' && release.seeders !== undefined ? t`${release.seeders} Seeder` : undefined,
+      part && 'seasonNumber' in part ? t`Staffel ${part.seasonNumber}` : undefined,
     ]
       .filter(Boolean)
       .join(' · '),
@@ -461,7 +462,7 @@ export async function getArrFiles(kind: ArrKind, externalId: string, only: { sea
   if (!id) return []
   if (kind === 'radarr') {
     const files = await arrFetch<RawFile[]>(config, `/moviefile?movieId=${id}`)
-    return files.map((f): ArrFile => ({ id: f.id, name: f.relativePath ?? f.path ?? 'Datei', details: fileDetails(f) }))
+    return files.map((f): ArrFile => ({ id: f.id, name: f.relativePath ?? f.path ?? t('Datei'), details: fileDetails(f) }))
   }
   const [files, episodes] = await Promise.all([
     arrFetch<RawFile[]>(config, `/episodefile?seriesId=${id}`),
@@ -471,7 +472,7 @@ export async function getArrFiles(kind: ArrKind, externalId: string, only: { sea
   return files
     .map((f): ArrFile & { numbers: number[] } => ({
       id: f.id,
-      name: f.relativePath ?? f.path ?? 'Datei',
+      name: f.relativePath ?? f.path ?? t('Datei'),
       details: fileDetails(f),
       season: f.seasonNumber,
       numbers: inFile(f.id).map((e) => e.episodeNumber),

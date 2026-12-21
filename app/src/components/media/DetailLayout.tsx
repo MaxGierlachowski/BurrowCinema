@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { isTV, TV, tvListProps, tvScale, tvPageScrollProps, tvScrollProps, useScreenVisible } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 type Props = {
   title: string
@@ -51,7 +52,7 @@ export function BackButton() {
       variant="secondary"
       size="icon"
       icon={ArrowLeft}
-      accessibilityLabel="Zurück"
+      accessibilityLabel={t('Zurück')}
       onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       className="absolute left-4 z-10 rounded-full bg-black/40"
       style={{ top: insets.top + 8 }}

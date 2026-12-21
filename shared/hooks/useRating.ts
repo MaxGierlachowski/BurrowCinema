@@ -4,6 +4,7 @@ import { setUserRating, type BaseItem } from '../jellyfin'
 import { getPlatform } from '../platform'
 import { ratingForStars, starsOf } from '../ratings'
 import { useSession } from './useAuth'
+import { t } from '../i18n'
 
 /** The user's stars for a movie or season, saved to Jellyfin right away. Tapping the same star again clears it. */
 export function useRating(item: BaseItem) {
@@ -18,7 +19,7 @@ export function useRating(item: BaseItem) {
     onSuccess: (data) => {
       client.setQueryData<BaseItem>(['item', item.Id], (old) => old && { ...old, UserData: { ...old.UserData, ...data } })
     },
-    onError: () => getPlatform().notify.error('Bewertung konnte nicht gespeichert werden'),
+    onError: () => getPlatform().notify.error(t('Bewertung konnte nicht gespeichert werden')),
     onSettled: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['item', item.Id] }),

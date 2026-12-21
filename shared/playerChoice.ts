@@ -1,5 +1,6 @@
 import { AVPLAYER_AUDIO, type DeviceCaps, type PlayerKind } from './deviceProfile'
 import type { MediaSourceInfo, MediaStream } from './jellyfin'
+import { t } from './i18n'
 
 /**
  * The two players of the Apple TV and iPhone app, both under Apple's player UI: Apple's own (AVPlayer) and AetherEngine, which
@@ -12,7 +13,7 @@ export type ApplePlayerKind = Extract<PlayerKind, 'avplayer' | 'aether'>
 /** Which player plays and why, in words for the info panel ("Technik") and the playback log. */
 export type PlayerChoice = { player: PlayerKind; reason: string }
 
-export const PLAYER_NAME: Record<ApplePlayerKind, string> = { avplayer: 'Apple-Player', aether: 'AetherEngine' }
+export const PLAYER_NAME: Record<ApplePlayerKind, string> = { avplayer: t('Apple-Player'), aether: 'AetherEngine' }
 
 
 /** Picture subtitles; the server burns them into the picture for Apple's player. */
@@ -39,12 +40,12 @@ function serverConversion(source: MediaSourceInfo, tracks: SelectedTracks, caps:
   const audio = streams.find((m) => m.Type === 'Audio' && m.Index === tracks.audioStreamIndex)
   const audioCodec = codec(audio)
   if (audio && !audio.IsExternal && audioCodec && !AVPLAYER_AUDIO.includes(audioCodec)) {
-    return `Ton ${audio.Codec?.toUpperCase()}`
+    return t`Ton ${audio.Codec?.toUpperCase()}`
   }
   const subtitle = streams.find((m) => m.Type === 'Subtitle' && m.Index === tracks.subtitleStreamIndex)
-  if (subtitle && isPictureSubtitle(subtitle)) return `Bilduntertitel ${subtitle.Codec?.toUpperCase()}`
+  if (subtitle && isPictureSubtitle(subtitle)) return t`Bilduntertitel ${subtitle.Codec?.toUpperCase()}`
   const range = streams.find((m) => m.Type === 'Video')?.VideoRangeType ?? 'SDR'
-  if (subtitle && caps.hdr && range !== 'SDR' && range !== 'Unknown') return 'Untertitel bei HDR'
+  if (subtitle && caps.hdr && range !== 'SDR' && range !== 'Unknown') return t('Untertitel bei HDR')
   return undefined
 }
 
@@ -56,11 +57,11 @@ export type SelectedTracks = { audioStreamIndex?: number; subtitleStreamIndex?: 
  * player, as before AetherEngine. A title AetherEngine cannot decode in hardware always goes to Apple's player.
  */
 export function chooseApplePlayer(source: MediaSourceInfo, tracks: SelectedTracks, caps: DeviceCaps, setting: 'auto' | PlayerKind): PlayerChoice {
-  if (setting !== 'auto' && setting !== 'aether') return { player: 'avplayer', reason: 'Einstellung Immer Apple-Player' }
-  if (!engineDecodesVideo(source, caps)) return { player: 'avplayer', reason: 'Video nur über den Server' }
-  if (setting === 'aether') return { player: 'aether', reason: 'Einstellung Immer AetherEngine' }
+  if (setting !== 'auto' && setting !== 'aether') return { player: 'avplayer', reason: t('Einstellung Immer Apple-Player') }
+  if (!engineDecodesVideo(source, caps)) return { player: 'avplayer', reason: t('Video nur über den Server') }
+  if (setting === 'aether') return { player: 'aether', reason: t('Einstellung Immer AetherEngine') }
   const conversion = serverConversion(source, tracks, caps)
   return conversion
-    ? { player: 'aether', reason: `Automatisch: ${conversion} bräuchte sonst den Server` }
-    : { player: 'avplayer', reason: 'Automatisch: nichts für den Server umzuwandeln' }
+    ? { player: 'aether', reason: t`Automatisch: ${conversion} bräuchte sonst den Server` }
+    : { player: 'avplayer', reason: t('Automatisch: nichts für den Server umzuwandeln') }
 }

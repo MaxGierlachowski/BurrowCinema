@@ -3,11 +3,13 @@ name: iOS
 # Builds the iPhone app on a macOS runner (free for public repositories).
 # Every change to main and every pull request only checks that the app compiles (unsigned).
 # A release tag (001, 002, ...) or a manual start signs the app and uploads it to TestFlight,
-# once these are set under Settings, Secrets and variables, Actions:
-#   variable APPLE_TEAM_ID     Team ID (developer.apple.com, Membership)
-#   secret   ASC_KEY_ID        App Store Connect team key with the Admin role
+# with the secrets shared by all apps of the account (Settings, Secrets and variables, Actions):
+#   variable APPLE_TEAM_ID       Team ID
+#   secret   ASC_KEY_ID          App Store Connect team key with the Admin role
 #   secret   ASC_ISSUER_ID
-#   secret   ASC_KEY_P8        content of AuthKey_<id>.p8
+#   secret   ASC_KEY_P8          content of AuthKey_<id>.p8
+#   secret   IOS_DIST_P12        the Apple Distribution certificate (.p12) as base64
+#   secret   IOS_DIST_PASSWORD   its password
 # The app record (bundle id app.burrowcinema) has to exist in App Store Connect before the first upload.
 
 on:
@@ -55,6 +57,23 @@ jobs:
       - name: Compile check (unsigned)
         if: env.UPLOAD != 'true'
         run: ../.github/scripts/ios-build.sh check
+
+      - name: Distribution certificate
+        if: env.UPLOAD == 'true'
+        env:
+          P12: ${{ secrets.IOS_DIST_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          echo "$P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/dist.p12"
 
       - name: Sign and upload to TestFlight
         if: env.UPLOAD == 'true'

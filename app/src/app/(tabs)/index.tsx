@@ -8,6 +8,7 @@ import { LibraryGrid } from '@/components/media/LibraryGrid'
 import { Screen } from '@/components/Screen'
 import { Button } from '@/components/ui/button'
 import { isTV, useFocusMemory } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 /** Phone: home rows above the full library grid. */
 function PhoneHome() {
@@ -16,12 +17,12 @@ function PhoneHome() {
   return (
     <Screen>
       <LibraryGrid
-        title="Bibliothek"
+        title={t('Bibliothek')}
         type={type}
         onTypeChange={setType}
         rows={<HomeRows focus={focus} />}
         headerAction={
-          <Button variant="ghost" size="icon" icon={Settings} accessibilityLabel="Einstellungen" onPress={() => router.push('/settings')} />
+          <Button variant="ghost" size="icon" icon={Settings} accessibilityLabel={t('Einstellungen')} onPress={() => router.push('/settings')} />
         }
       />
     </Screen>

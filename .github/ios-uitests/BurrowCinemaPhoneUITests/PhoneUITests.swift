@@ -26,7 +26,11 @@ final class PhoneUITests: XCTestCase {
     add(tree)
   }
 
+  /// SHOT_LANG (TEST_RUNNER_SHOT_LANG) en starts the app in English, otherwise German, the language the tests look for.
+  var english: Bool { environment["SHOT_LANG"] == "en" }
+
   func launch() {
+    app.launchArguments = english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
     app.launch()
     sleep(5)
   }
@@ -117,6 +121,31 @@ final class PhoneUITests: XCTestCase {
     shot("\(name)-technik")
     app.swipeDown(velocity: .fast)
     sleep(1)
+  }
+
+  /// Store screenshots from the demo mode (made-up titles, no server). Run on a fresh simulator by store-shots-ios.yml;
+  /// the screenshots are the attachments named store-*.
+  func testStoreScreenshots() throws {
+    addUIInterruptionMonitor(withDescription: "notifications") { alert in
+      for label in ["Erlauben", "Allow"] where alert.buttons[label].exists {
+        alert.buttons[label].tap()
+        return true
+      }
+      return false
+    }
+    launch()
+    let demo = app.buttons[english ? "Try the demo" : "Demo ansehen"]
+    XCTAssertTrue(demo.waitForExistence(timeout: 30), "login has no demo button")
+    demo.tap()
+    sleep(6)
+    app.tap()  // lets the interruption monitor answer the notification prompt
+    sleep(4)
+    shot("store-1-home")
+    for (path, name) in [("item/dm2", "store-2-movie"), ("item/ds1", "store-3-series"), ("library/Movie", "store-4-movies"), ("folders", "store-5-folders")] {
+      app.open(URL(string: "burrowcinema://\(path)")!)
+      sleep(6)
+      shot(name)
+    }
   }
 
   func testEnginePlayer() throws {

@@ -1,6 +1,7 @@
 import { registerRootComponent } from 'expo'
 import { useEffect, useState } from 'react'
 import { BackHandler, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native'
+import { t } from '@shared/i18n'
 
 const colors = { background: '#110d0a', card: '#1b1612', text: '#f6f1e9', muted: '#a9a094', primary: '#f3bd5c', primaryText: '#271a09' }
 
@@ -29,16 +30,16 @@ function Action({ label, primary, onPress }: { label: string; primary?: boolean;
 function CrashReport({ text, onClose }: { text: string; onClose: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: 64, paddingHorizontal: 20, paddingBottom: 32, gap: 16 }}>
-      <Text style={{ color: colors.text, fontSize: 24, fontWeight: '700' }}>Die App ist abgestürzt</Text>
-      <Text style={{ color: colors.muted, fontSize: 15 }}>Bitte schick diesen Bericht weiter. Mit „Weiter zur App“ oder Zurück geht es normal weiter.</Text>
+      <Text style={{ color: colors.text, fontSize: 24, fontWeight: '700' }}>{t('Die App ist abgestürzt')}</Text>
+      <Text style={{ color: colors.muted, fontSize: 15 }}>{t('Bitte schick diesen Bericht weiter. Mit „Weiter zur App“ oder Zurück geht es normal weiter.')}</Text>
       <ScrollView style={{ flex: 1, backgroundColor: colors.card, borderRadius: 12 }} contentContainerStyle={{ padding: 12 }}>
         <Text selectable style={{ color: colors.text, fontFamily: 'monospace', fontSize: 12 }}>
           {text}
         </Text>
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Action label="Weiter zur App" primary onPress={onClose} />
-        {!Platform.isTV && <Action label="Bericht teilen" onPress={() => Share.share({ message: text })} />}
+        <Action label={t('Weiter zur App')} primary onPress={onClose} />
+        {!Platform.isTV && <Action label={t('Bericht teilen')} onPress={() => Share.share({ message: text })} />}
       </View>
     </View>
   )

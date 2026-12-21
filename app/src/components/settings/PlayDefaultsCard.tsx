@@ -6,10 +6,11 @@ import { getSettings, updateSettings } from '@shared/userSettings'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Choice, type Option } from '@/components/ui/choice'
 import { useScreenClass } from '@/lib/screenClass'
+import { t } from '@shared/i18n'
 
 const ON_OFF: Option<boolean>[] = [
-  { value: true, label: 'An' },
-  { value: false, label: 'Aus' },
+  { value: true, label: t('An') },
+  { value: false, label: t('Aus') },
 ]
 const DELIVERY: Option<boolean>[] = [
   { value: false, label: 'On Demand' },
@@ -18,7 +19,7 @@ const DELIVERY: Option<boolean>[] = [
 /** 0 = off. */
 const LONG_MINUTES: Option<number>[] = [0, 120, 150, 180].map((value) => ({
   value,
-  label: value ? `Ab ${Math.floor(value / 60)} Std.${value % 60 ? ` ${value % 60} Min.` : ''}` : 'Aus',
+  label: value ? t`Ab ${Math.floor(value / 60)} Std.${value % 60 ? t` ${value % 60} Min.` : ''}` : t('Aus'),
 }))
 /** 0 = chosen automatically for the screen. */
 const AUTO = 0
@@ -29,7 +30,7 @@ function KindDefaultsChoices({ kind, value, onChange }: { kind: ArrKind; value: 
   const profiles = options.data?.profiles ?? []
   if (!profiles.length) return null
   const choices = (screen: 'uhd' | 'hd'): Option<number>[] => [
-    { value: AUTO, label: `Automatisch (${defaultProfile(profiles, screen)?.name ?? '–'})` },
+    { value: AUTO, label: t`Automatisch (${defaultProfile(profiles, screen)?.name ?? '–'})` },
     ...profiles.map((p) => ({ value: p.id, label: p.name })),
   ]
   const set = (change: Partial<KindDefaults>) => onChange({ ...value, ...change })
@@ -37,13 +38,13 @@ function KindDefaultsChoices({ kind, value, onChange }: { kind: ArrKind; value: 
   return (
     <>
       <Choice
-        label={`${label}: Qualitätsprofil auf 4K-Bildschirmen`}
+        label={t`${label}: Qualitätsprofil auf 4K-Bildschirmen`}
         options={choices('uhd')}
         value={value.uhd ?? AUTO}
         onChange={(uhd) => set({ uhd: uhd || undefined })}
       />
       <Choice
-        label={`${label}: Qualitätsprofil auf Full-HD-Bildschirmen`}
+        label={t`${label}: Qualitätsprofil auf Full-HD-Bildschirmen`}
         options={choices('hd')}
         value={value.hd ?? AUTO}
         onChange={(hd) => set({ hd: hd || undefined })}
@@ -51,15 +52,15 @@ function KindDefaultsChoices({ kind, value, onChange }: { kind: ArrKind; value: 
       {kind === 'radarr' && (
         <>
           <Choice
-            label="Lange Filme"
-            hint="Ab dieser Länge gilt ein eigenes Qualitätsprofil."
+            label={t('Lange Filme')}
+            hint={t('Ab dieser Länge gilt ein eigenes Qualitätsprofil.')}
             options={LONG_MINUTES}
             value={value.long?.minutes ?? 0}
             onChange={(minutes) => set({ long: minutes ? { minutes, profileId: value.long?.profileId ?? profiles[0].id } : undefined })}
           />
           {value.long && (
             <Choice
-              label="Qualitätsprofil für lange Filme"
+              label={t('Qualitätsprofil für lange Filme')}
               options={profiles.map((p) => ({ value: p.id, label: p.name }))}
               value={value.long.profileId}
               onChange={(profileId) => set({ long: { minutes: value.long!.minutes, profileId } })}
@@ -86,14 +87,13 @@ export function PlayDefaultsCard() {
 
   return (
     <Card>
-      <CardTitle>Abspielen</CardTitle>
+      <CardTitle>{t('Abspielen')}</CardTitle>
       <CardDescription>
-        Für Titel, die noch nicht in Jellyfin sind: ein Druck auf Abspielen fragt sie so an und startet sie. „Andere Wahl“ geht immer.
-        Dieser Bildschirm: {screen === 'uhd' ? '4K' : 'Full HD'}.
+        {t('Für Titel, die noch nicht in Jellyfin sind: ein Druck auf Abspielen fragt sie so an und startet sie. „Andere Wahl“ geht immer. Dieser Bildschirm:')} {screen === 'uhd' ? '4K' : 'Full HD'}.
       </CardDescription>
       <Choice
-        label="Bereitstellung"
-        hint={resolved.download ? 'Die Datei wird geladen.' : 'Wird beim Abspielen gestreamt, ohne Download.'}
+        label={t('Bereitstellung')}
+        hint={resolved.download ? t('Die Datei wird geladen.') : t('Wird beim Abspielen gestreamt, ohne Download.')}
         options={DELIVERY}
         value={resolved.download}
         onChange={(download) => update({ download })}
@@ -102,23 +102,23 @@ export function PlayDefaultsCard() {
         <KindDefaultsChoices key={kind} kind={kind} value={settings[kind] ?? {}} onChange={(value) => update({ [kind]: value })} />
       ))}
       <Choice
-        label="Starten, sobald bereit"
-        hint="Nur wenn die Seite des Titels noch offen ist."
+        label={t('Starten, sobald bereit')}
+        hint={t('Nur wenn die Seite des Titels noch offen ist.')}
         options={ON_OFF}
         value={resolved.autoStart}
         onChange={(autoStart) => update({ autoStart })}
       />
       <Choice
-        label="Vorher immer fragen"
-        hint="Zeigt bei jedem Abspielen erst „Andere Wahl“."
+        label={t('Vorher immer fragen')}
+        hint={t('Zeigt bei jedem Abspielen erst „Andere Wahl“.')}
         options={ON_OFF}
         value={resolved.askFirst}
         onChange={(askFirst) => update({ askFirst })}
       />
       {getArrSettings().sonarr && (
         <Choice
-          label="Nächste Folge vorbereiten"
-          hint="Fehlt die nächste Folge, wird sie On Demand angefragt, während die aktuelle läuft."
+          label={t('Nächste Folge vorbereiten')}
+          hint={t('Fehlt die nächste Folge, wird sie On Demand angefragt, während die aktuelle läuft.')}
           options={ON_OFF}
           value={resolved.prepareNext}
           onChange={(prepareNext) => update({ prepareNext })}

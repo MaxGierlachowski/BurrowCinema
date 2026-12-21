@@ -11,6 +11,7 @@ import { PageHeader, Screen } from '@/components/Screen'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isTV, TV, tvPageScrollProps } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 function useFolderColumns() {
   const { width } = useWindowDimensions()
@@ -36,13 +37,13 @@ export default function Folders() {
 
   const createButton = (
     <Button size="lg" icon={Plus} onPress={() => setCreating(true)}>
-      Neuer Ordner
+      {t('Neuer Ordner')}
     </Button>
   )
 
   const header = (
     <View className="px-2">
-      <PageHeader title="Ordner" subtitle="Eigene Sammlungen, auch mit Titeln, die noch fehlen">
+      <PageHeader title={t('Ordner')} subtitle={t('Eigene Sammlungen, auch mit Titeln, die noch fehlen')}>
         {folders.length > 0 && createButton}
       </PageHeader>
     </View>
@@ -51,9 +52,9 @@ export default function Folders() {
     <FoldersSkeleton columns={columns} />
   ) : isError ? (
     <View className="px-2">
-      <EmptyState icon={BurrowMark} title="Ordner konnten nicht geladen werden" text={error?.message}>
+      <EmptyState icon={BurrowMark} title={t('Ordner konnten nicht geladen werden')} text={error?.message}>
         <Button variant="secondary" onPress={() => refetch()}>
-          Erneut versuchen
+          {t('Erneut versuchen')}
         </Button>
       </EmptyState>
     </View>
@@ -61,8 +62,8 @@ export default function Folders() {
     <View className="px-2">
       <EmptyState
         icon={FolderHeart}
-        title="Noch keine Ordner"
-        text="Leg einen Ordner an, zum Beispiel „Filmabend“ oder „Watchlist“, und füge Titel über ihre Detailseite hinzu."
+        title={t('Noch keine Ordner')}
+        text={t('Leg einen Ordner an, zum Beispiel „Filmabend“ oder „Watchlist“, und füge Titel über ihre Detailseite hinzu.')}
       >
         {createButton}
       </EmptyState>
@@ -105,7 +106,7 @@ export default function Folders() {
           ListEmptyComponent={empty}
         />
       )}
-      <NameSheet title="Neuer Ordner" confirmLabel="Anlegen" open={creating} onOpenChange={setCreating} onSubmit={(name) => create(name)} />
+      <NameSheet title={t('Neuer Ordner')} confirmLabel={t('Anlegen')} open={creating} onOpenChange={setCreating} onSubmit={(name) => create(name)} />
     </Screen>
   )
 }

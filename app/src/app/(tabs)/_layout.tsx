@@ -6,6 +6,7 @@ import { AppleTvTabs } from '@/components/tv/AppleTvTabs'
 import { TvTabs } from '@/components/tv/TvTabs'
 import { features } from '@/lib/features'
 import { isAppleTV, isTV } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 /**
  * System navigation: Material 3 tab bar on Android, native tab bar on iOS, the tvOS sidebar on Apple TV; an own
@@ -26,13 +27,13 @@ function AppleTvSidebar() {
       <AppleTvTabs.Screen name="index" options={{ title: 'Start', systemImage: 'house' }} />
       <AppleTvTabs.Screen
         name="search"
-        options={{ title: 'Suche', systemImage: 'magnifyingglass', search: true, searchPrompt: 'Filme und Serien suchen' }}
+        options={{ title: t('Suche'), systemImage: 'magnifyingglass', search: true, searchPrompt: t('Filme und Serien suchen') }}
       />
-      <AppleTvTabs.Screen name="movies" options={{ title: 'Filme', systemImage: 'film' }} />
-      <AppleTvTabs.Screen name="series" options={{ title: 'Serien', systemImage: 'tv' }} />
-      <AppleTvTabs.Screen name="folders" options={{ title: 'Ordner', systemImage: 'folder' }} />
+      <AppleTvTabs.Screen name="movies" options={{ title: t('Filme'), systemImage: 'film' }} />
+      <AppleTvTabs.Screen name="series" options={{ title: t('Serien'), systemImage: 'tv' }} />
+      <AppleTvTabs.Screen name="folders" options={{ title: t('Ordner'), systemImage: 'folder' }} />
       <AppleTvTabs.Screen name="downloads" options={{ title: 'Downloads', systemImage: 'arrow.down.circle' }} />
-      <AppleTvTabs.Screen name="preferences" options={{ title: 'Einstellungen', systemImage: 'gearshape' }} />
+      <AppleTvTabs.Screen name="preferences" options={{ title: t('Einstellungen'), systemImage: 'gearshape' }} />
       <AppleTvTabs.Screen name="draws" options={{ hidden: true }} />
     </AppleTvTabs>
   )
@@ -54,19 +55,19 @@ function PhoneTabs() {
       labelStyle={{ default: { color: colors.mutedForeground }, selected: { color: colors.primary } }}
     >
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Bibliothek</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Bibliothek')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'film', selected: 'film.fill' }} md="movie" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="search">
-        <NativeTabs.Trigger.Label>Suche</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Suche')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="draws" hidden={isTV}>
-        <NativeTabs.Trigger.Label>Auslosung</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Auslosung')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'dice', selected: 'dice.fill' }} md="casino" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="folders">
-        <NativeTabs.Trigger.Label>Ordner</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('Ordner')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'folder', selected: 'folder.fill' }} md="folder_special" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="downloads">

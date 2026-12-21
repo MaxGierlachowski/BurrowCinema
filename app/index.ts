@@ -1,3 +1,4 @@
+import './src/lib/language'
 import { File, Paths } from 'expo-file-system'
 import Storage from 'expo-sqlite/kv-store'
 

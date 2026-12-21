@@ -2,6 +2,7 @@ import { ChevronLeft, Ellipsis } from 'lucide-react-native'
 import { View } from 'react-native'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
+import { t } from '@shared/i18n'
 
 type Props = {
   title?: string
@@ -14,7 +15,7 @@ type Props = {
 export function FolderHeader({ title, subtitle, onBack, onActions }: Props) {
   return (
     <View className="flex-row items-center gap-3 px-4 pt-2 pb-4">
-      <Button variant="secondary" size="icon" icon={ChevronLeft} className="rounded-full" accessibilityLabel="Zurück" onPress={onBack} />
+      <Button variant="secondary" size="icon" icon={ChevronLeft} className="rounded-full" accessibilityLabel={t('Zurück')} onPress={onBack} />
       <View className="flex-1">
         {title && (
           <Text className="text-2xl font-bold tracking-tight" numberOfLines={1}>
@@ -33,7 +34,7 @@ export function FolderHeader({ title, subtitle, onBack, onActions }: Props) {
           size="icon"
           icon={Ellipsis}
           className="rounded-full"
-          accessibilityLabel="Ordner Aktionen"
+          accessibilityLabel={t('Ordner Aktionen')}
           onPress={onActions}
         />
       )}

@@ -27,6 +27,7 @@ import { diagnosticsAvailable, sendDiagnostics } from '@/lib/diagnostics'
 import { features } from '@/lib/features'
 import { cancelAllReminders } from '@/lib/notifications'
 import { isTV, tvPageScrollProps } from '@/lib/tv'
+import { t } from '@shared/i18n'
 
 function ConnectedTitle({ children, connected }: { children: string; connected: boolean }) {
   return (
@@ -59,7 +60,7 @@ function ArrCard({ kind }: { kind: ArrKind }) {
 function DrawServerCard() {
   const [connected, setConnected] = useState(() => Boolean(getDrawServer()))
   return (
-    <SettingsCard title="Auslosung" connected={connected} hint={DRAW_SERVER_HINT}>
+    <SettingsCard title={t('Auslosung')} connected={connected} hint={DRAW_SERVER_HINT}>
       <DrawServerForm onChange={setConnected} />
     </SettingsCard>
   )
@@ -71,10 +72,9 @@ function McpCard() {
   if (!server) return null
   return (
     <Card>
-      <CardTitle>Claude verbinden</CardTitle>
+      <CardTitle>{t('Claude verbinden')}</CardTitle>
       <CardDescription>
-        In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account
-        anmelden.
+        {t('In Claude unter Einstellungen, Connectors einen eigenen Connector mit dieser Adresse hinzufügen und mit deinem Jellyfin Account anmelden.')}
       </CardDescription>
       <Text selectable className="rounded-lg bg-muted px-3 py-2.5 font-mono text-sm">
         {`${server}/mcp`}
@@ -88,19 +88,18 @@ function DiagnosticsCard() {
   const session = useSession()
   const send = useMutation({
     mutationFn: () => sendDiagnostics(session),
-    onSuccess: () => toast.success('Protokoll gesendet'),
-    onError: (err) => toast.error(`Senden fehlgeschlagen: ${err.message}`),
+    onSuccess: () => toast.success(t('Protokoll gesendet')),
+    onError: (err) => toast.error(t`Senden fehlgeschlagen: ${err.message}`),
   })
   if (!getDrawServer()) return null
   return (
     <Card>
-      <CardTitle>Absturz melden</CardTitle>
+      <CardTitle>{t('Absturz melden')}</CardTitle>
       <CardDescription>
-        Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den BurrowCinema
-        Server schicken.
+        {t('Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den BurrowCinema Server schicken.')}
       </CardDescription>
       <Button variant="secondary" size="lg" icon={Bug} loading={send.isPending} onPress={() => send.mutate()}>
-        Protokoll senden
+        {t('Protokoll senden')}
       </Button>
     </Card>
   )
@@ -110,10 +109,10 @@ function DiagnosticsCard() {
 function LicensesCard() {
   return (
     <Card>
-      <CardTitle>Open-Source-Lizenzen</CardTitle>
-      <CardDescription>Der Player nutzt AetherEngine und FFmpeg. Ihre Lizenzen und Hinweise.</CardDescription>
+      <CardTitle>{t('Open-Source-Lizenzen')}</CardTitle>
+      <CardDescription>{t('Der Player nutzt AetherEngine und FFmpeg. Ihre Lizenzen und Hinweise.')}</CardDescription>
       <Button variant="secondary" size="lg" icon={Scale} onPress={() => router.push('/licenses')}>
-        Lizenzen anzeigen
+        {t('Lizenzen anzeigen')}
       </Button>
     </Card>
   )
@@ -125,10 +124,10 @@ function JellyfinCard() {
   const [changingPassword, setChangingPassword] = useState(false)
 
   const confirmSignOut = () =>
-    Alert.alert('Abmelden', 'Möchtest du dich wirklich abmelden?', [
-      { text: 'Abbrechen', style: 'cancel' },
+    Alert.alert(t('Abmelden'), t('Möchtest du dich wirklich abmelden?'), [
+      { text: t('Abbrechen'), style: 'cancel' },
       {
-        text: 'Abmelden',
+        text: t('Abmelden'),
         style: 'destructive',
         onPress: () => {
           cancelAllReminders()
@@ -140,10 +139,10 @@ function JellyfinCard() {
   if (isDemo(session)) {
     return (
       <Card>
-        <CardTitle>Demo Modus</CardTitle>
-        <CardDescription>Ausgedachte Filme und Serien, ohne Jellyfin Server. Änderungen gelten nur, bis die App geschlossen wird.</CardDescription>
+        <CardTitle>{t('Demo Modus')}</CardTitle>
+        <CardDescription>{t('Ausgedachte Filme und Serien, ohne Jellyfin Server. Änderungen gelten nur, bis die App geschlossen wird.')}</CardDescription>
         <Button variant="secondary" size="lg" icon={LogOut} onPress={signOut} className="self-start">
-          Demo beenden
+          {t('Demo beenden')}
         </Button>
       </Card>
     )
@@ -153,14 +152,14 @@ function JellyfinCard() {
     <Card>
       <CardTitle>Jellyfin</CardTitle>
       <CardDescription>
-        Angemeldet als <Text className="text-sm text-foreground">{session.userName}</Text> auf {session.server}
+        {t('Angemeldet als')} <Text className="text-sm text-foreground">{session.userName}</Text> {t('auf')} {session.server}
       </CardDescription>
       <View className="flex-row flex-wrap gap-2">
         <Button variant="secondary" size="lg" icon={KeyRound} onPress={() => setChangingPassword(true)}>
-          Passwort ändern
+          {t('Passwort ändern')}
         </Button>
         <Button variant="secondary" size="lg" icon={LogOut} onPress={confirmSignOut}>
-          Abmelden
+          {t('Abmelden')}
         </Button>
       </View>
       {changingPassword && <PasswordSheet onClose={() => setChangingPassword(false)} />}
@@ -181,7 +180,7 @@ export default function Settings() {
           {...tvPageScrollProps}
         >
           <View className="mx-auto w-full max-w-2xl">
-            <PageHeader title="Einstellungen" />
+            <PageHeader title={t('Einstellungen')} />
             <View className="gap-4">
               <PlaybackSettingsCard />
               <JellyfinCard />
@@ -196,7 +195,7 @@ export default function Settings() {
               {diagnosticsAvailable && <DiagnosticsCard />}
               {Platform.OS === 'ios' && <LicensesCard />}
               <Text className="px-1 text-xs text-muted-foreground">
-                API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.
+                {t('API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.')}
               </Text>
             </View>
           </View>

@@ -6,6 +6,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { Focusable } from '@/lib/tv'
 import { cn } from '@/lib/utils'
+import { t } from '@shared/i18n'
 
 export type Option<T extends string | number = string> = { value: T; label: string; hint?: string }
 
@@ -74,14 +75,14 @@ export function OptionList<T extends string | number>({
         <Title>{title}</Title>
         <Focusable
           accessibilityRole="button"
-          accessibilityHint="Zeigt alle Möglichkeiten"
+          accessibilityHint={t('Zeigt alle Möglichkeiten')}
           onPress={() => setOpen(true)}
           className="flex-row items-center gap-3 rounded-lg border border-border px-3 py-3 active:bg-accent"
         >
           <Text className="flex-1 font-medium" numberOfLines={1}>
             {chosen.label}
           </Text>
-          <Text className="text-xs text-muted-foreground">Ändern</Text>
+          <Text className="text-xs text-muted-foreground">{t('Ändern')}</Text>
           <Icon as={ChevronDown} size={16} color="mutedForeground" />
         </Focusable>
       </View>

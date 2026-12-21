@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { haptic } from '@/lib/haptics'
+import { t } from '@shared/i18n'
 
-export const ARR_HINT = (kind: ArrKind) => `Den API Key findest du in ${ARR_LABEL[kind]} unter Settings, General, Security.`
+export const ARR_HINT = (kind: ArrKind) => t`Den API Key findest du in ${ARR_LABEL[kind]} unter Settings, General, Security.`
 
 type Props = { kind: ArrKind; onChange?: (connected: boolean) => void; InputComponent?: ComponentType<TextInputProps> }
 
@@ -25,21 +26,21 @@ export function ArrForm({ kind, onChange, InputComponent = Input }: Props) {
     setTesting(true)
     try {
       const status = await testArr(config)
-      await setArrConfig(kind, config).catch(() => toast.warning('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar'))
+      await setArrConfig(kind, config).catch(() => toast.warning(t('Nur auf diesem Gerät gespeichert, Jellyfin Profil nicht erreichbar')))
       setUrl(config.url)
       haptic.success()
-      toast.success(`${label} ${status.version} verbunden`)
+      toast.success(t`${label} ${status.version} verbunden`)
       onChange?.(true)
     } catch (err) {
       haptic.error()
-      toast.error(`${label}: ${err instanceof TypeError ? 'nicht erreichbar' : (err as Error).message}`)
+      toast.error(`${label}: ${err instanceof TypeError ? t('nicht erreichbar') : (err as Error).message}`)
     } finally {
       setTesting(false)
     }
   }
 
   const disconnect = () => {
-    setArrConfig(kind, null).catch(() => toast.warning('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar'))
+    setArrConfig(kind, null).catch(() => toast.warning(t('Nur auf diesem Gerät entfernt, Jellyfin Profil nicht erreichbar')))
     setUrl('')
     setApiKey('')
     onChange?.(false)
@@ -48,7 +49,7 @@ export function ArrForm({ kind, onChange, InputComponent = Input }: Props) {
   return (
     <View className="gap-4">
       <View>
-        <Label>Adresse</Label>
+        <Label>{t('Adresse')}</Label>
         <InputComponent value={url} onChangeText={setUrl} placeholder={`${kind}.example.com`} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       </View>
       <View>
@@ -57,11 +58,11 @@ export function ArrForm({ kind, onChange, InputComponent = Input }: Props) {
       </View>
       <View className="flex-row gap-2">
         <Button loading={testing} disabled={!url || !apiKey} onPress={connect}>
-          {saved ? 'Erneut testen' : 'Verbinden'}
+          {saved ? t('Erneut testen') : t('Verbinden')}
         </Button>
         {saved && (
           <Button variant="ghost" onPress={disconnect}>
-            Trennen
+            {t('Trennen')}
           </Button>
         )}
       </View>

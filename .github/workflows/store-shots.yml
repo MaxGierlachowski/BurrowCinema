@@ -1,0 +1,74 @@
+name: Store screenshots
+
+# Builds an x86_64 APK, opens the demo on an Android TV (1080p) and a phone emulator (1080x1920) in German and English
+# and commits the screenshots to the branch it runs on, for the Play store listing (store/graphics/{tv,phone}/<locale>).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: store-shots
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build x86_64 release APK
+        working-directory: app
+        env:
+          EXPO_PUBLIC_RELEASE: '046'
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Screenshots on the TV emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: android-tv
+          profile: tv_1080p
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: .github/scripts/store_shots.sh tv "$PWD/app/android/app/build/outputs/apk/release/app-release.apk"
+      - name: Screenshots on a phone emulator (1080x1920, 9:16)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb shell wm size 1080x1920
+            adb shell wm density 420
+            .github/scripts/store_shots.sh phone "$PWD/app/android/app/build/outputs/apk/release/app-release.apk"
+      - name: Commit screenshots
+        run: |
+          ls -R store/graphics/tv store/graphics/phone
+          git add -A store/graphics/tv store/graphics/phone
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Store Screenshots für Android, Deutsch und Englisch"
+          git push

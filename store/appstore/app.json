@@ -1,0 +1,14 @@
+{
+  "bundleId": "app.burrowcinema",
+  "version": "1.0.0",
+  "primaryCategory": "PHOTO_AND_VIDEO",
+  "secondaryCategory": "ENTERTAINMENT",
+  "supportUrl": "https://github.com/MaxGierlachowski/BurrowCinema/issues",
+  "marketingUrl": "https://github.com/MaxGierlachowski/BurrowCinema",
+  "privacyPolicyUrl": "https://maxgierlachowski.github.io/BurrowCinema/privacy.html",
+  "reviewNotes": "No account needed. On the sign in screen tap \"Try the demo\" (\"Demo ansehen\" on German devices). The app then starts with a made-up library of movies and shows with playable clips and shows everything a signed-in user sees. End it under Settings, End demo. The app is a client for the user's own Jellyfin media server and contains no content of its own.",
+  "screenshots": {
+    "APP_IPHONE_67": "store/graphics/ios-iphone",
+    "APP_IPAD_PRO_3GEN_129": "store/graphics/ios-ipad"
+  }
+}
