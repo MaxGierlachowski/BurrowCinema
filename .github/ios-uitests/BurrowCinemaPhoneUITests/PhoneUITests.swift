@@ -119,6 +119,31 @@ final class PhoneUITests: XCTestCase {
     sleep(1)
   }
 
+  /// Store screenshots from the demo mode (made-up titles, no server). Run on a fresh simulator by store-shots-ios.yml;
+  /// the screenshots are the attachments named store-*.
+  func testStoreScreenshots() throws {
+    addUIInterruptionMonitor(withDescription: "notifications") { alert in
+      for label in ["Erlauben", "Allow"] where alert.buttons[label].exists {
+        alert.buttons[label].tap()
+        return true
+      }
+      return false
+    }
+    launch()
+    let demo = app.buttons["Demo ansehen"]
+    XCTAssertTrue(demo.waitForExistence(timeout: 30), "login has no Demo ansehen")
+    demo.tap()
+    sleep(6)
+    app.tap()  // lets the interruption monitor answer the notification prompt
+    sleep(4)
+    shot("store-1-home")
+    for (path, name) in [("item/dm2", "store-2-movie"), ("item/ds1", "store-3-series"), ("library/Movie", "store-4-movies"), ("folders", "store-5-folders")] {
+      app.open(URL(string: "burrowcinema://\(path)")!)
+      sleep(6)
+      shot(name)
+    }
+  }
+
   func testEnginePlayer() throws {
     let id = try item("ENGINE_ITEM")
     launch()
