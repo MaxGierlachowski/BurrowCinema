@@ -43,6 +43,17 @@
   <p>Trägst du Radarr oder Sonarr ein, speichert die App Adresse und API Schlüssel in deinen Jellyfin Einstellungen und
   fragt diese Dienste direkt an, um Titel anzufragen und ihren Status zu zeigen.</p>
 
+  <h2>Entdecken (optional)</h2>
+  <p>Für Entdecken fragt die App Listen und Infos zu Filmen und Serien bei TMDB ab: direkt mit deinem eigenen TMDB
+  Schlüssel, über dein Seerr oder über deinen Burrow Cinema Server. Poster lädt sie direkt von TMDB. Übertragen werden
+  dabei Suchbegriffe, Genres und die TMDB Nummern einzelner Titel aus deiner Mediathek, bei direkten Abfragen auch deine
+  IP-Adresse. Es gilt die <a href="https://www.themoviedb.org/privacy-policy">Datenschutzerklärung von TMDB</a>.</p>
+  <p>KI Vorschläge gibt es nur, wenn du selbst Adresse, Schlüssel und Modell eines KI Dienstes einträgst. Dann schickt die
+  App diesem Dienst deine Lieblingsgenres, einige gut und schlecht bewertete und zuletzt gesehene Titel und deinen
+  eingegebenen Wunsch, auch von selbst, wenn du Entdecken öffnest und die letzten Vorschläge älter als zwölf Stunden sind. Dein Name und deine Server Adresse werden nicht
+  mitgeschickt. Was der Dienst mit den Daten macht, bestimmt sein Anbieter. Entfernst du die KI in den Einstellungen,
+  wird nichts mehr geschickt. Adressen und Schlüssel liegen in deinen Jellyfin Einstellungen.</p>
+
   <h2>Google Cast</h2>
   <p>Beim Streamen auf ein Cast Gerät nutzt die App das Google Cast SDK. Dabei gelten die
   <a href="https://policies.google.com/privacy">Datenschutzbestimmungen von Google</a>.</p>
@@ -84,6 +95,10 @@
   (<a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a>). It has no cloud service, ads, analytics or
   tracking. The developer only receives what you write in the support chat. Sign-in, playback, progress, favourites and settings go only to the
   Jellyfin server you enter; optionally to a self-hosted Burrow Cinema server (draws, shared folders), Radarr and Sonarr.
+  Discover (optional) looks up films and series at TMDB, directly with your own key, through your Seerr or through your
+  Burrow Cinema server; posters load from TMDB. Only if you enter an AI service yourself, the app sends that service your
+  favourite genres, some titles you rated or recently watched and your typed wish, also on its own when you open Discover and the last picks are older than twelve
+  hours, but not your name or server address. Remove the AI in the settings to stop this.
   Google Cast uses Google's SDK. Crash logs stay on the device unless you choose to send them to your own server.
   The optional support chat (Help and support) stores your messages, our replies, a random device id and the app name and
   version in our self-hosted Chatwoot, only to answer you. Your Jellyfin name, server address and library are not sent, and
