@@ -241,6 +241,16 @@ TABS = ['Bibliothek', 'Entdecken', 'Auslosung', 'Ordner', 'Downloads']
 TAB_BAR = 'Downloads'  # the last tab label; visible whenever the tab bar is
 
 
+def open_search():
+    """The Entdecken tab, scrolled up to its search field (the tab keeps where it was scrolled to)."""
+    tap_text('Entdecken', last=True)
+    time.sleep(3)
+    for _ in range(8):
+        if [n for n in nodes() if n.get('class') == 'android.widget.EditText']:
+            return
+        swipe(up=False)
+
+
 def to_tabs():
     """Back until the tab bar is visible."""
     for _ in range(6):
@@ -420,7 +430,10 @@ def discover():
     for _ in range(6):
         seen += texts()
         swipe(up=True)
-    scroll_top()
+    for _ in range(8):
+        if find('Ansehen'):
+            break
+        swipe(up=False)
     for row in ['Für dich ausgesucht', 'Weil du Arrival mochtest', 'Gerade im Trend']:
         check(f'discover row {row}', row in seen, str(seen[:40]))
     check('discover leaves out what is in the library', 'Wüstenplanet' not in seen)
@@ -594,8 +607,7 @@ def mpv_player():
 def up_next():
     """Severance: season page, episode 2, seek to 85 %, Up Next starts episode 3."""
     # Through search: on the library tab the first Severance is the episode card in Nächste Folgen.
-    tap_text('Entdecken', last=True)
-    time.sleep(3)
+    open_search()
     node = None
     fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
     if fields:
@@ -644,8 +656,7 @@ def up_next():
 
 def arr_status():
     """Radarr (mock): Interstellar downloads; the search badge and the detail card show the live progress."""
-    tap_text('Entdecken', last=True)
-    time.sleep(3)
+    open_search()
     if find('Suche löschen'):  # the search tab still holds Severance from the Up Next step
         tap_text('Suche löschen')
         time.sleep(1)
@@ -679,8 +690,7 @@ def arr_status():
 def play_on_demand():
     """Oppenheimer is in neither Radarr nor Jellyfin: one press on Abspielen requests it On Demand with the profile
     for this screen, the status box follows it, and the player starts by itself once Jellyfin has the film."""
-    tap_text('Entdecken', last=True)
-    time.sleep(3)
+    open_search()
     if find('Suche löschen'):
         tap_text('Suche löschen')
         time.sleep(1)
@@ -775,8 +785,7 @@ def library_requests():
             delete_file('Dune (2010) Bluray-1080p.mkv', 'radarrDeleted', 80)
     to_tabs()
 
-    tap_text('Entdecken', last=True)
-    time.sleep(3)
+    open_search()
     if find('Suche löschen'):
         tap_text('Suche löschen')
         time.sleep(1)
@@ -953,7 +962,7 @@ def settings():
 
 def app_update():
     """The smoke APK has no release number, so the newest GitHub release counts as an update (needs internet)."""
-    button = find_scrolling('Nach Updates suchen', 6)
+    button = find_scrolling('Nach Updates suchen', 12)
     if not check('settings card App Update', button is not None):
         return
     tap(button)

@@ -834,5 +834,6 @@ export const en: Record<string, string> = {
   'Dieses Produkt nutzt die TMDB API, ist aber nicht von TMDB unterstützt oder zertifiziert.': 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
   '{0} verbunden': '{0} connected',
   '{0} ausgeblendete Titel zurücksetzen': 'Reset {0} hidden titles',
+  'TMDB Key, Seerr und KI trägst du in der App auf dem Handy ein, sie gelten dann auch hier.': 'Enter the TMDB key, Seerr and AI in the app on your phone, they then apply here too.',
   'Neu, beliebt und passend zu dir': 'New, popular and matched to you',
 }

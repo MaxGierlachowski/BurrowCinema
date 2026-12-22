@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { isTV } from '@/lib/tv'
 import { locale, t } from '@shared/i18n'
 
 const ON_OFF: Option<boolean>[] = [
@@ -118,7 +119,9 @@ export function DiscoverCard() {
     <Card>
       <CardTitle>{t('Entdecken')}</CardTitle>
       <CardDescription>
-        {t('Neue Filme und Serien, die noch nicht in Jellyfin sind. Die Titel kommen von deinem eigenen TMDB Key, sonst von Seerr oder vom Burrow Cinema Server, wenn dort ein TMDB Key hinterlegt ist.')}
+        {t(
+          'Neue Filme und Serien, die noch nicht in Jellyfin sind. Die Titel kommen von deinem eigenen TMDB Key, sonst von Seerr oder vom Burrow Cinema Server, wenn dort ein TMDB Key hinterlegt ist.',
+        )}
       </CardDescription>
       <Choice
         label={t('Persönliche Vorschläge')}
@@ -130,37 +133,49 @@ export function DiscoverCard() {
           void setDiscover({ personal: value })
         }}
       />
-      <ConnectionForm
-        title="TMDB"
-        hint={t('Kostenloser API Key von themoviedb.org, unter Einstellungen, API.')}
-        fields={[{ key: 'apiKey', label: 'API Key', secret: true }]}
-        saved={settings.tmdb && { apiKey: settings.tmdb.apiKey }}
-        test={({ apiKey }) => tmdbSource(tmdbKeyGetter(settings.tmdb?.url ?? TMDB_URL, apiKey), 'TMDB', locale()).genres('movie')}
-        save={(values) => setDiscover({ tmdb: values && { ...settings.tmdb, apiKey: values.apiKey } })}
-      />
-      <ConnectionForm
-        title="Seerr"
-        hint={t('Jellyseerr oder Overseerr; den API Key findest du dort unter Einstellungen, Allgemein.')}
-        fields={[
-          { key: 'url', label: t('Adresse'), placeholder: 'seerr.example.com' },
-          { key: 'apiKey', label: 'API Key', secret: true },
-        ]}
-        saved={settings.seerr}
-        test={(values) => seerrSource({ url: values.url, apiKey: values.apiKey }, locale()).genres('movie')}
-        save={(values) => setDiscover({ seerr: values && { url: values.url, apiKey: values.apiKey } })}
-      />
-      <ConnectionForm
-        title={t('KI Vorschläge (optional)')}
-        hint={t('Eine OpenAI kompatible Schnittstelle, die Tools unterstützt. Sie sieht deine Lieblingstitel und Genres, sonst nichts.')}
-        fields={[
-          { key: 'url', label: t('Adresse'), placeholder: 'https://api.openai.com/v1' },
-          { key: 'apiKey', label: 'API Key', secret: true },
-          { key: 'model', label: t('Modell') },
-        ]}
-        saved={settings.ai}
-        test={testAi}
-        save={(values) => setDiscover({ ai: values && { url: values.url, apiKey: values.apiKey, model: values.model } })}
-      />
+      {/* Typing keys with a remote is no fun; they come from the Jellyfin profile, set on the phone. */}
+      {isTV && (
+        <Text className="text-sm text-muted-foreground">
+          {t('TMDB Key, Seerr und KI trägst du in der App auf dem Handy ein, sie gelten dann auch hier.')}
+        </Text>
+      )}
+      {!isTV && (
+        <>
+          <ConnectionForm
+            title="TMDB"
+            hint={t('Kostenloser API Key von themoviedb.org, unter Einstellungen, API.')}
+            fields={[{ key: 'apiKey', label: 'API Key', secret: true }]}
+            saved={settings.tmdb && { apiKey: settings.tmdb.apiKey }}
+            test={({ apiKey }) => tmdbSource(tmdbKeyGetter(settings.tmdb?.url ?? TMDB_URL, apiKey), 'TMDB', locale()).genres('movie')}
+            save={(values) => setDiscover({ tmdb: values && { ...settings.tmdb, apiKey: values.apiKey } })}
+          />
+          <ConnectionForm
+            title="Seerr"
+            hint={t('Jellyseerr oder Overseerr; den API Key findest du dort unter Einstellungen, Allgemein.')}
+            fields={[
+              { key: 'url', label: t('Adresse'), placeholder: 'seerr.example.com' },
+              { key: 'apiKey', label: 'API Key', secret: true },
+            ]}
+            saved={settings.seerr}
+            test={(values) => seerrSource({ url: values.url, apiKey: values.apiKey }, locale()).genres('movie')}
+            save={(values) => setDiscover({ seerr: values && { url: values.url, apiKey: values.apiKey } })}
+          />
+          <ConnectionForm
+            title={t('KI Vorschläge (optional)')}
+            hint={t(
+              'Eine OpenAI kompatible Schnittstelle, die Tools unterstützt. Sie sieht deine Lieblingstitel und Genres, sonst nichts.',
+            )}
+            fields={[
+              { key: 'url', label: t('Adresse'), placeholder: 'https://api.openai.com/v1' },
+              { key: 'apiKey', label: 'API Key', secret: true },
+              { key: 'model', label: t('Modell') },
+            ]}
+            saved={settings.ai}
+            test={testAi}
+            save={(values) => setDiscover({ ai: values && { url: values.url, apiKey: values.apiKey, model: values.model } })}
+          />
+        </>
+      )}
       {hidden > 0 && (
         <Button
           variant="secondary"
