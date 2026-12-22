@@ -1,0 +1,32 @@
+name: TestFlight tester
+
+# Adds a person to the external TestFlight group "Extern" (and sends the newest build to Beta App Review once).
+# The address is read from the event and masked, it never shows up in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: Email address of the tester
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read address
+        run: |
+          email=$(jq -r .inputs.email "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$email"
+          echo "TESTER_EMAIL=$email" >> "$GITHUB_ENV"
+      - run: node .github/scripts/store/tester.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

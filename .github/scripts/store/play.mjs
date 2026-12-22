@@ -1,6 +1,7 @@
 // Uploads the Play store listing from store/play and store/graphics to Google Play: texts per language, icon,
 // feature graphic, phone and TV screenshots, TV banner and the website. Commits the edit without sending it for
-// review. Needs PLAY_SERVICE_ACCOUNT_JSON. Run from the repository root: node .github/scripts/store/play.mjs
+// review, unless PLAY_SEND_FOR_REVIEW=true (needed while managed publishing is off, Google refuses the other way).
+// Needs PLAY_SERVICE_ACCOUNT_JSON. Run from the repository root: node .github/scripts/store/play.mjs
 import { createSign } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
@@ -75,5 +76,10 @@ for (const language of locales) {
   console.log(`Listing ${language}: ${Object.entries(files).map(([type, paths]) => `${type} ${paths.length}`).join(', ')}`)
 }
 
-await api('POST', `${editUrl}:commit?changesNotSentForReview=true`)
-console.log('Committed. Not sent for review.')
+if (process.env.PLAY_SEND_FOR_REVIEW === 'true') {
+  await api('POST', `${editUrl}:commit`)
+  console.log('Committed and sent for review.')
+} else {
+  await api('POST', `${editUrl}:commit?changesNotSentForReview=true`)
+  console.log('Committed. Not sent for review.')
+}
