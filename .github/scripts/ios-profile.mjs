@@ -4,7 +4,7 @@
 // Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID. Run in app/ios:
 // node ios-profile.mjs <bundle id> <project.xcodeproj> <target>
 import { createPrivateKey, sign } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 
@@ -33,11 +33,26 @@ const bundle = (await api('GET', `/v1/bundleIds?filter[identifier]=${bundleId}&f
 const certificates = (await api('GET', '/v1/certificates?filter[certificateType]=DISTRIBUTION,IOS_DISTRIBUTION&limit=200')).data
 if (!bundle || !certificates.length) throw new Error(`bundle id or distribution certificate missing (${!!bundle}, ${certificates.length})`)
 
-// An existing profile only counts while it is active and holds every current distribution certificate.
+// The bundle id needs every capability the app's entitlements ask for (expo-notifications adds push).
+const entitlements = `${targetName}/${targetName}.entitlements`
+const wanted = { 'aps-environment': 'PUSH_NOTIFICATIONS', 'com.apple.security.application-groups': 'APP_GROUPS' }
+const text = existsSync(entitlements) ? readFileSync(entitlements, 'utf8') : ''
+const enabled = (await api('GET', `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`)).data.map((c) => c.attributes.capabilityType)
+let added = false
+for (const [key, capabilityType] of Object.entries(wanted)) {
+  if (!text.includes(`<key>${key}</key>`) || enabled.includes(capabilityType)) continue
+  await api('POST', '/v1/bundleIdCapabilities', {
+    data: { type: 'bundleIdCapabilities', attributes: { capabilityType }, relationships: { bundleId: { data: { type: 'bundleIds', id: bundle.id } } } },
+  })
+  added = true
+}
+
+// An existing profile only counts while it is active, holds every current distribution certificate and was made
+// before any capability was added.
 let profile = (await api('GET', `/v1/profiles?filter[name]=${encodeURIComponent(name)}`)).data[0]
 if (profile) {
   const held = (await api('GET', `/v1/profiles/${profile.id}/certificates`)).data.map((c) => c.id)
-  if (profile.attributes.profileState !== 'ACTIVE' || certificates.some((c) => !held.includes(c.id))) {
+  if (added || profile.attributes.profileState !== 'ACTIVE' || certificates.some((c) => !held.includes(c.id))) {
     await api('DELETE', `/v1/profiles/${profile.id}`)
     profile = undefined
   }
