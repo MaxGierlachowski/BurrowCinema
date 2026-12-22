@@ -10,7 +10,7 @@ name: iOS
 #   secret   ASC_KEY_P8          content of AuthKey_<id>.p8
 #   secret   IOS_DIST_P12        the Apple Distribution certificate (.p12) as base64
 #   secret   IOS_DIST_PASSWORD   its password
-# The app record (bundle id app.burrowcinema) has to exist in App Store Connect before the first upload.
+# The app record (bundle id io.mxgi.burrowcinema) has to exist in App Store Connect before the first upload.
 
 on:
   push:

@@ -667,7 +667,7 @@ Gemeinsame Regeln:
 * `smoke.sh <mode>`:
   * `make-media.sh` starten, dann den Mock im Hintergrund, `adb install`.
   * Start über `monkey -c android.intent.category.LAUNCHER` (Handy) oder `LEANBACK_LAUNCHER` (TV).
-  * TV zusätzlich: `cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER | grep app.burrowcinema`.
+  * TV zusätzlich: `cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER | grep io.mxgi.burrowcinema`.
   * Danach Treiber, Logcat, Screenshots, `check_report.py <mode>`.
   * **Exit Code ungleich 0 bei jedem Fehler.** Heute steht `exit 0` am Ende, das entfällt.
   * Artefakte immer hochladen (`if: always()`).

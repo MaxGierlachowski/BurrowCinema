@@ -65,11 +65,12 @@ const submission = await api('GET', `/v1/builds/${build.id}/betaAppReviewSubmiss
 if (submission?.data) {
   console.log(`Beta App Review: ${submission.data.attributes.betaReviewState}`)
 } else {
+  // Apple needs the review contact (TestFlight, Test Information) before it accepts the notes and the submission.
   const detail = (await api('GET', `/v1/apps/${app.id}/betaAppReviewDetail`)).data
   await api('PATCH', `/v1/betaAppReviewDetails/${detail.id}`, data('betaAppReviewDetails', { notes: config.reviewNotes, demoAccountRequired: false }, undefined, detail.id))
-  await api('POST', '/v1/betaAppReviewSubmissions', data('betaAppReviewSubmissions', undefined, { build: rel('builds', build.id) }))
+    .then(() => api('POST', '/v1/betaAppReviewSubmissions', data('betaAppReviewSubmissions', undefined, { build: rel('builds', build.id) })))
     .then(() => console.log('Sent to Beta App Review'))
-    .catch((err) => console.log(`Beta App Review not sent: ${err.message}`))
+    .catch((err) => console.log(`Beta App Review not sent, review contact missing? ${err.message.split('\n')[0]}`))
 }
 
 const existing = (await api('GET', `/v1/betaTesters?filter[email]=${encodeURIComponent(email)}`)).data[0]

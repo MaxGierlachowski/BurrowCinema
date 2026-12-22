@@ -1,4 +1,4 @@
-package app.burrowcinema.mpv
+package io.mxgi.burrowcinema.mpv
 
 import android.content.Context
 import android.view.SurfaceHolder

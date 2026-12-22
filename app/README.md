@@ -42,7 +42,7 @@ Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.
 * Karten: `FocusFrame artwork` zeichnet das Bild nativ mit dem Fokuseffekt von tvOS (`modules/tv-artwork`), Abzeichen und Fortschritt schweben mit. Play/Pause auf einer Karte spielt sie ab (`onPlayPause`, `@/lib/quickPlay`).
 * Player: Apples eigener Player (`modules/apple-player`, `components/player/ApplePlayerKind.tsx`).
 * Top Shelf: Weiterschauen und Nächste Folgen auf dem Home Bildschirm (`targets/top-shelf`, `modules/top-shelf`, `components/home/useTopShelf.ts`).
-* `plugins/withAppleTv.js` legt die Top Shelf Erweiterung, die App Group und User Management (jeder tvOS Benutzer hat seine eigene Anmeldung) an. Geräte Builds brauchen App Group und User Management im Provisioning der App und von `app.burrowcinema.TopShelf`.
+* `plugins/withAppleTv.js` legt die Top Shelf Erweiterung, die App Group und User Management (jeder tvOS Benutzer hat seine eigene Anmeldung) an. Geräte Builds brauchen App Group und User Management im Provisioning der App und von `io.mxgi.burrowcinema.TopShelf`.
 * Gespeichert wird in NSUserDefaults (`@/lib/platform`): tvOS darf alles andere löschen, wenn der Speicher knapp wird.
 * Größen: Apple TV legt auf 1920 × 1080 Punkten an, Android TV auf 960 × 540 dp. Das Apple TV Bundle rechnet deshalb mit rem 32 statt 16 (`metro.config.js`, `EXPO_TV=1` aus `ios/.xcode.env`), andere Zahlen laufen über `tvScale` aus `@/lib/tv`. Für den Dev Server auf Apple TV: `EXPO_TV=1 npx expo start`.
 

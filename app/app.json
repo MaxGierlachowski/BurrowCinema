@@ -9,7 +9,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#110d0a",
     "android": {
-      "package": "app.burrowcinema",
+      "package": "io.mxgi.burrowcinema",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#f3bd5c",
@@ -23,7 +23,7 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "app.burrowcinema",
+      "bundleIdentifier": "io.mxgi.burrowcinema",
       "supportsTablet": true,
       "deploymentTarget": "26.0",
       "infoPlist": {
@@ -99,7 +99,7 @@
           "android": {
             "minSdkVersion": 26,
             "usesCleartextTraffic": true,
-            "extraProguardRules": "# WorkManager (used by expo-background-task) creates its Room database by reflection;\n# without these rules R8 removes the constructor and the app crashes before it starts.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.** { *; }\n# react-native-video und Media3: Renderer, Extractor und MediaSource Factories werden teils per Reflection geladen.\n-keep class com.brentvatne.** { *; }\n-keep class androidx.media3.** { *; }\n-dontwarn androidx.media3.**\n-dontwarn com.google.ads.interactivemedia.**\n# Google Cast: the options provider is loaded by name from the manifest\n-keep class com.reactnative.googlecast.** { *; }\n# libmpv calls its Kotlin observers from native code by name\n-keep class dev.jdtech.mpv.** { *; }\n-keep class app.burrowcinema.mpv.** { *; }",
+            "extraProguardRules": "# WorkManager (used by expo-background-task) creates its Room database by reflection;\n# without these rules R8 removes the constructor and the app crashes before it starts.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.** { *; }\n# react-native-video und Media3: Renderer, Extractor und MediaSource Factories werden teils per Reflection geladen.\n-keep class com.brentvatne.** { *; }\n-keep class androidx.media3.** { *; }\n-dontwarn androidx.media3.**\n-dontwarn com.google.ads.interactivemedia.**\n# Google Cast: the options provider is loaded by name from the manifest\n-keep class com.reactnative.googlecast.** { *; }\n# libmpv calls its Kotlin observers from native code by name\n-keep class dev.jdtech.mpv.** { *; }\n-keep class io.mxgi.burrowcinema.mpv.** { *; }",
             "packagingOptions": {
               "pickFirst": [
                 "**/libc++_shared.so"

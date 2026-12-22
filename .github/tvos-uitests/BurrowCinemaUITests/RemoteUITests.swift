@@ -5,7 +5,7 @@ import XCTest
 /// Screenshots go to the folder in SMOKE_OUT (passed as TEST_RUNNER_SMOKE_OUT to xcodebuild).
 final class RemoteUITests: XCTestCase {
   // APP_BUNDLE (TEST_RUNNER_APP_BUNDLE) for builds under another bundle id, e.g. a developer's own Apple TV.
-  let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_BUNDLE"] ?? "app.burrowcinema")
+  let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_BUNDLE"] ?? "io.mxgi.burrowcinema")
   let remote = XCUIRemote.shared
 
   override func setUp() {

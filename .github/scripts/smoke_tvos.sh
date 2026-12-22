@@ -10,7 +10,7 @@
 set -u
 APP=${APP:?path to the simulator build of BurrowCinema.app}
 DEVICE=${DEVICE:-Apple TV 4K (3rd generation) (at 1080p)}
-BUNDLE=app.burrowcinema
+BUNDLE=io.mxgi.burrowcinema
 SCRIPTS=.github/scripts
 OUT=$(mkdir -p "${OUT:-smoke-tvos}" && cd "${OUT:-smoke-tvos}" && pwd)
 MOCK=http://127.0.0.1:8096
