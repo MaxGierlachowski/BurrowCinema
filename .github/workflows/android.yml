@@ -21,7 +21,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-${{ github.ref }}
+  # A release has its own group, so a push to main does not cancel it.
+  group: android-${{ github.ref }}-${{ inputs.release }}
   cancel-in-progress: true
 
 jobs:
