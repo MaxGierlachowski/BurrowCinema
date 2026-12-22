@@ -86,7 +86,7 @@ def of(item, *lists):
 # Progress comes every 10 s: without the skip the first report is around 10 s, with it past the intro's end (20 s).
 first = (of('e2', 'progress') or [{}])[0].get('PositionTicks') or 0
 # AetherEngine: start positions of the PlaybackInfo requests made for it, per title.
-aether = lambda item: [p.get('StartTimeTicks') or 0 for p in r['playbackInfo'] if p['ItemId'] == item and p.get('Profile') == 'BurrowCinema AetherEngine']
+aether = lambda item: [p.get('StartTimeTicks') or 0 for p in r['playbackInfo'] if p['ItemId'] == item and p.get('Profile') == 'Burrow Cinema AetherEngine']
 drive = of('m3', 'playing')
 remux_file = [e for e in r['streamRequests'] if e['path'].startswith('/Videos/m6/stream')]
 checks = {
@@ -105,7 +105,7 @@ checks = {
     'Tenet: AetherEngine gave up (no hardware decoder), Apple\'s player plays on': [e.get('PlayMethod') for e in of('m6', 'playing')][:1] == ['Transcode'],
     'Drive: Player menu asks AetherEngine to play on from the position': any(t >= 10 * SECOND for t in aether('m3')),
     'Drive: Apple\'s player plays on from that position': len(drive) >= 2 and (drive[-1].get('PositionTicks') or 0) >= 10 * SECOND,
-    'Tenet: Immer Apple-Player does not ask for AetherEngine': len(aether('m6')) == 1 and [p for p in r['playbackInfo'] if p['ItemId'] == 'm6'][-1].get('Profile') == 'BurrowCinema AVPlayer',
+    'Tenet: Immer Apple-Player does not ask for AetherEngine': len(aether('m6')) == 1 and [p for p in r['playbackInfo'] if p['ItemId'] == 'm6'][-1].get('Profile') == 'Burrow Cinema AVPlayer',
     'Oppenheimer: one press adds it On Demand (no tag) with the 1080p profile and searches': r.get('radarrAdds', [])[:1] == [{'tmdbId': 872585, 'qualityProfileId': 2, 'tags': [], 'search': True}],
     'Oppenheimer: the player starts by itself once Jellyfin has it': bool(of('m7', 'playing')),
 }

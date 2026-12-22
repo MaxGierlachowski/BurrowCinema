@@ -4,7 +4,7 @@ const { withAppBuildGradle } = require('expo/config-plugins')
 // the app must use the newest one, otherwise libmpv fails to load (missing symbols). pickFirst takes any copy, so
 // after merging, the copy from the libmpv AAR replaces it.
 const GRADLE = `
-// BurrowCinema: libc++_shared.so from libmpv (see plugins/withNewestLibcxx.js)
+// Burrow Cinema: libc++_shared.so from libmpv (see plugins/withNewestLibcxx.js)
 def libmpvAar = configurations.detachedConfiguration(dependencies.create('dev.jdtech.mpv:libmpv:1.1.0@aar'))
 tasks.matching { it.name ==~ /merge\\w*NativeLibs/ }.configureEach { task ->
     task.doLast {

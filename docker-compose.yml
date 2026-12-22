@@ -1,5 +1,5 @@
 services:
-  burrowcinema:
+  burrow-cinema:
     build: .
     restart: unless-stopped
     environment:

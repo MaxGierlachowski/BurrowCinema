@@ -23,7 +23,7 @@ const challenge = createHash('sha256').update(verifier).digest('base64url')
 const authUrl = `${asm.authorization_endpoint}?response_type=code&client_id=${reg.client_id}&redirect_uri=${encodeURIComponent('https://claude.ai/api/mcp/auth_callback')}&code_challenge=${challenge}&code_challenge_method=S256&state=xyz&scope=burrowcinema`
 const page = await (await fetch(authUrl)).text()
 const requestId = page.match(/name="request_id" value="([^"]+)"/)?.[1]
-ok(!!requestId && page.includes('BurrowCinema verbinden'), 'login page')
+ok(!!requestId && page.includes('Burrow Cinema verbinden'), 'login page')
 
 const wrong = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ request_id: requestId, username: 'max', password: 'nope', action: 'allow' }) })
 ok(wrong.status === 401 && (await wrong.text()).includes('stimmt nicht'), 'wrong password shows an error')
@@ -51,7 +51,7 @@ const rpc = async (method, params, token = tokens.access_token) => {
   try { return JSON.parse(text) } catch { return { status: res.status, text } }
 }
 const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
-ok(init.result?.serverInfo?.name === 'burrowcinema', `initialize (${JSON.stringify(init).slice(0, 120)})`)
+ok(init.result?.serverInfo?.name === 'burrow-cinema', `initialize (${JSON.stringify(init).slice(0, 120)})`)
 const list = await rpc('tools/list', {})
 ok(list.result?.tools?.length === 24, `tools/list: ${list.result?.tools?.map((t) => t.name).join(', ')}`)
 const tool = async (name, args) => {

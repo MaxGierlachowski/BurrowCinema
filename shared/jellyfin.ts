@@ -154,7 +154,9 @@ type DisplayPreferences = { CustomPrefs?: Record<string, string | null> }
 export type ItemType = 'Movie' | 'Series'
 export type SortKey = 'DateCreated' | 'SortName' | 'ProductionYear' | 'CommunityRating'
 
-const CLIENT = 'BurrowCinema'
+const CLIENT = 'Burrow Cinema'
+/** Jellyfin files the stored settings and folders under this name, so it keeps the old spelling. */
+const PREFS_CLIENT = 'BurrowCinema'
 const PAGE_SIZE = 60
 const LIST_FIELDS = 'ProductionYear,ProviderIds,Genres'
 const DETAIL_FIELDS = 'Overview,Genres,People,Studios,Taglines,ProviderIds,ChildCount,MediaSources,RemoteTrailers'
@@ -348,7 +350,7 @@ export function webUrl(s: Session, id: string) {
 
 // Folders are stored in the user's display preferences, so every device with the same account sees them.
 function prefsPath(s: Session, doc: string) {
-  return `/DisplayPreferences/${doc}?userId=${s.userId}&client=${CLIENT}`
+  return `/DisplayPreferences/${doc}?userId=${s.userId}&client=${PREFS_CLIENT}`
 }
 
 export async function getCustomPref(s: Session, key: string, doc = 'burrowcinema') {

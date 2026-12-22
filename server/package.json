@@ -1,5 +1,5 @@
 {
-  "name": "burrowcinema-server",
+  "name": "burrow-cinema-server",
   "private": true,
   "type": "module",
   "engines": {

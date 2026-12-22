@@ -50,7 +50,7 @@ function DrawServerCard() {
   )
 }
 
-/** The MCP address of the BurrowCinema server, for Claude and other MCP clients. */
+/** The MCP address of the Burrow Cinema server, for Claude and other MCP clients. */
 function McpCard() {
   const server = getDrawServer()
   const [copied, setCopied] = useState(false)

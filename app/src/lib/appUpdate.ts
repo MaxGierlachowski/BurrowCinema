@@ -12,7 +12,7 @@ import { t } from '@shared/i18n'
  * number with the newest one, downloads the APK and hands it to the Android installer.
  */
 // The release page instead of the GitHub API: no rate limit, it redirects to /releases/tag/<newest>.
-const RELEASES = 'https://github.com/MaxGierlachowski/BurrowCinema/releases'
+const RELEASES = 'https://github.com/MaxGierlachowski/burrow-cinema/releases'
 const SKIPPED_KEY = 'bc.update.skipped'
 const GRANT_READ_URI_PERMISSION = 1
 
@@ -36,14 +36,14 @@ export async function findUpdate(): Promise<AppRelease | null> {
   if (Number(tag) <= Number(currentRelease ?? 0)) return null
   // Releases carry an APK per ABI (only its own native libraries, much smaller) next to the universal one.
   const suffix = SPLIT_ABIS.includes(abi) ? `-${abi}` : ''
-  return { tag, apkUrl: `${RELEASES}/download/${tag}/BurrowCinema-${tag}${suffix}.apk` }
+  return { tag, apkUrl: `${RELEASES}/download/${tag}/burrow-cinema-${tag}${suffix}.apk` }
 }
 
 let installing = false
 const MB = 1024 * 1024
 /** The APK itself plus room for Android to unpack it while installing. */
 const NEEDED_SPACE = 200 * MB
-const apkFile = () => new File(Paths.cache, 'BurrowCinema-update.apk')
+const apkFile = () => new File(Paths.cache, 'burrow-cinema-update.apk')
 
 /** Downloads the APK with a progress toast and opens the Android installer. */
 export async function installUpdate(release: AppRelease) {
@@ -71,7 +71,7 @@ export async function installUpdate(release: AppRelease) {
     if (!apk) throw new Error(t('Download abgebrochen'))
     if (expected && apk.size !== expected) throw new Error(t('Download unvollständig. Ist genug Speicher frei?'))
     toast.dismiss(toastId)
-    // Android asks once to allow installs from BurrowCinema, then shows its own update dialog.
+    // Android asks once to allow installs from Burrow Cinema, then shows its own update dialog.
     await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
       data: apk.contentUri,
       type: 'application/vnd.android.package-archive',
@@ -85,7 +85,7 @@ export async function installUpdate(release: AppRelease) {
 }
 
 export function askToInstall(release: AppRelease, onLater?: () => void) {
-  Alert.alert(t('Update verfügbar'), t`BurrowCinema ${release.tag} ist da. Jetzt installieren? Deine Anmeldung und Einstellungen bleiben erhalten.`, [
+  Alert.alert(t('Update verfügbar'), t`Burrow Cinema ${release.tag} ist da. Jetzt installieren? Deine Anmeldung und Einstellungen bleiben erhalten.`, [
     { text: t('Später'), style: 'cancel', onPress: onLater },
     { text: t('Installieren'), onPress: () => installUpdate(release) },
   ])

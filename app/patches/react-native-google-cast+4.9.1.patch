@@ -7,7 +7,7 @@ index 44034b7..bfe9823 100755
    @ReactMethod
    public void addListener(String eventName) {
 -    // Set up any upstream listeners or background tasks as necessary
-+    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    // Burrow Cinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
 +    onHostResume();
    }
  
@@ -21,7 +21,7 @@ index 44034b7..bfe9823 100755
      context.runOnUiQueueThread(new Runnable() {
        @Override
        public void run() {
-+        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
++        if (mListenersAttached) return; // Burrow Cinema patch: only marked attached once it really is
          CastContext castContext = getSharedInstance(context);
 -        if (castContext != null) {
 -          castContext.addCastStateListener(castStateListener);
@@ -45,7 +45,7 @@ index e3c765b..9a6cf1e 100644
    @ReactMethod
    public void addListener(String eventName) {
 -    // Set up any upstream listeners or background tasks as necessary
-+    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    // Burrow Cinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
 +    onHostResume();
    }
  
@@ -59,7 +59,7 @@ index e3c765b..9a6cf1e 100644
      context.runOnUiQueueThread(new Runnable() {
        @Override
        public void run() {
-+        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
++        if (mListenersAttached) return; // Burrow Cinema patch: only marked attached once it really is
          CastContext castContext = RNGCCastContext.getSharedInstance(context);
          if (castContext == null) return;
  
@@ -83,7 +83,7 @@ index aa910d5..d148bfd 100644
    @ReactMethod
    public void addListener(String eventName) {
 -    // Set up any upstream listeners or background tasks as necessary
-+    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    // Burrow Cinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
 +    onHostResume();
    }
  
@@ -97,7 +97,7 @@ index aa910d5..d148bfd 100644
      context.runOnUiQueueThread(new Runnable() {
        @Override
        public void run() {
-+        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
++        if (mListenersAttached) return; // Burrow Cinema patch: only marked attached once it really is
          CastContext castContext = RNGCCastContext.getSharedInstance(context);
          if (castContext == null) return;
  
@@ -119,7 +119,7 @@ index 53c4c9b..b43036d 100644
    @ReactMethod
    public void addListener(String eventName) {
 -    // Set up any upstream listeners or background tasks as necessary
-+    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    // Burrow Cinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
 +    onHostResume();
    }
  
@@ -133,7 +133,7 @@ index 53c4c9b..b43036d 100644
      context.runOnUiQueueThread(new Runnable() {
        @Override
        public void run() {
-+        if (mListenersAttached) return; // BurrowCinema patch: only marked attached once it really is
++        if (mListenersAttached) return; // Burrow Cinema patch: only marked attached once it really is
          CastContext castContext = RNGCCastContext.getSharedInstance(context);
          if (castContext == null) return;
  
@@ -157,7 +157,7 @@ index 29d8b81..df2c208 100644
    @ReactMethod
    public void addListener(String eventName) {
 -    // Set up any upstream listeners or background tasks as necessary
-+    // BurrowCinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
++    // Burrow Cinema patch: attach the native listeners when JS subscribes, in case the lifecycle resume was missed.
 +    onHostResume();
    }
  
@@ -171,7 +171,7 @@ index 29d8b81..df2c208 100644
      context.runOnUiQueueThread(new Runnable() {
        @Override
        public void run() {
-+        if (mListenersAttached) return; // BurrowCinema patch: checked on the UI thread, where it is set
++        if (mListenersAttached) return; // Burrow Cinema patch: checked on the UI thread, where it is set
          SessionManager sessionManager = getSessionManager();
          if (sessionManager != null) {
              sessionManager.addSessionManagerListener(RNGCSessionManager.this, CastSession.class);

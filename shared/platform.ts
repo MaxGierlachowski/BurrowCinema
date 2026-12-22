@@ -36,7 +36,7 @@ let platform: Platform = {
     setItem: (key, value) => void memory.set(key, value),
     removeItem: (key) => void memory.delete(key),
   },
-  deviceName: 'BurrowCinema',
+  deviceName: 'Burrow Cinema',
   notify: { success: console.log, error: console.error, warning: console.warn },
   blocksInsecureRequests: false,
 }

@@ -57,7 +57,7 @@ export function Logo() {
       <View className="size-9 items-center justify-center rounded-xl bg-primary">
         <BurrowMark size={22} color={colors.primaryForeground} />
       </View>
-      <Text className="text-xl font-semibold">BurrowCinema</Text>
+      <Text className="text-xl font-semibold">Burrow Cinema</Text>
     </View>
   )
 }

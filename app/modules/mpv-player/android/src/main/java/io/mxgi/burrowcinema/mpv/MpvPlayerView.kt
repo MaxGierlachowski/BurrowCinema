@@ -72,6 +72,8 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
       "tls-verify" to "yes",
       "tls-ca-file" to caBundle().path,
       "sub-font-provider" to "none",
+      // After a failed load mpv would start yt-dlp as a subprocess, which can crash the app (fdsan abort).
+      "ytdl" to "no",
     )
     options.forEach { (key, value) -> lib.setOptionString(key, value) }
     if (lowMemory) lib.setOptionString("profile", "fast")

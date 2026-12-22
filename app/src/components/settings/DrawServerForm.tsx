@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { haptic } from '@/lib/haptics'
 import { t } from '@shared/i18n'
 
-export const DRAW_SERVER_HINT = t('Adresse des BurrowCinema Servers, der die Auslosungen für alle speichert.')
+export const DRAW_SERVER_HINT = t('Adresse des Burrow Cinema Servers, der die Auslosungen für alle speichert.')
 
 type Props = { onChange?: (connected: boolean) => void; InputComponent?: ComponentType<TextInputProps> }
 

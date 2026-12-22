@@ -1,4 +1,4 @@
-# BurrowCinema TV design
+# Burrow Cinema TV design
 
 Design spec for the Android TV app, built from research on Google TV, Apple tvOS, Fire TV guidelines and praised
 streaming UIs (Google TV, Apple TV app, Disney+, Prime Video 2024, Netflix 2025, Dribbble TV concepts).

@@ -6,7 +6,7 @@ index 39de154..45e7bb0 100644
        ExpoImageDiskCache.Factory(InternalCacheDiskCacheFactory(context))
      )
  
-+    // BurrowCinema patch: TVs keep one screen of decoded images plus one for reuse instead of two plus one, and at
++    // Burrow Cinema patch: TVs keep one screen of decoded images plus one for reuse instead of two plus one, and at
 +    // most a fifth of the app's memory class instead of two fifths; low end TVs have little RAM to spare.
 +    if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
 +      builder.setMemorySizeCalculator(
@@ -28,7 +28,7 @@ index e0689c9..c0a0650 100644
        .customize(blurRadius) {
          transform(SoftwareBlurTransformation(min(it, 25), 4))
        }
-+      // BurrowCinema patch: no hardware bitmaps on TVs. Scaled down, Android copies them on the GPU, and that copy
++      // Burrow Cinema patch: no hardware bitmaps on TVs. Scaled down, Android copies them on the GPU, and that copy
 +      // crashes the Mali driver of Sony Bravia TVs (Android 10) in glCopyTexSubImage2D.
 +      .customize(`when` = isTelevision) {
 +        disallowHardwareConfig()

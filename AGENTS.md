@@ -1,4 +1,4 @@
-# BurrowCinema: rules and lessons for agents
+# Burrow Cinema: rules and lessons for agents
 
 Public repository. App specifics (Expo): `app/AGENTS.md`. Product docs: `README.md`, `app/README.md`, `docs/`.
 Before work on players, Apple TV, the mock or UI tests: read `docs/agent-lessons.md`.
@@ -16,6 +16,14 @@ Before work on players, Apple TV, the mock or UI tests: read `docs/agent-lessons
 - Work goes straight to `main` (no pull request unless asked). Others push to `main` too: fetch and merge before pushing.
 - Flow: implement, `android-smoke.yml` green on phone and TV emulator, then build a release with `android.yml` (input `release`, e.g. `037`) and report briefly in German what is new and where to find it.
 - No model names in commits or code.
+
+## Names
+Identifiers are kebab-case (`burrow-cinema`: repo, npm packages, Docker image, URL scheme, APK files), shown names have a space ("Burrow Cinema"). On purpose different, do not "fix" them:
+- Bundle ID and Android package `io.mxgi.burrowcinema` (Android allows no hyphen).
+- Stored data, renaming loses it: Docker volume `burrowcinema-data`, `burrowcinema.db`, Jellyfin display preferences (`burrowcinema`, `burrowcinema-settings`, client `BurrowCinema`), OAuth scope `burrowcinema`, keys on devices (`bc.*`, `burrowcinema.`, `burrowcinema-exit`, `burrowcinema-draws`).
+- Xcode and Swift names allow neither: `BurrowCinema.app`, `BurrowCinemaUITests`, `BurrowCinemaAppGroup`.
+- Releases also carry the APKs as `BurrowCinema-*.apk`, for the updater in apps up to release 045.
+- Those apps also load the demo media from `maxgierlachowski.github.io/BurrowCinema/`. Never create a repo named `BurrowCinema` for it: that ends GitHub's redirects, which their updater needs.
 
 ## Map
 | Path | What |

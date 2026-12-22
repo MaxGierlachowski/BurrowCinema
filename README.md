@@ -1,4 +1,4 @@
-# BurrowCinema
+# Burrow Cinema
 
 Ein schlanker, mobil optimierter Web Client für Jellyfin. Anmelden mit dem eigenen Jellyfin Account, Filme und Serien durchstöbern, Details ansehen, Titel in Ordner sortieren, fehlende Titel über Radarr und Sonarr anfragen und gemeinsam per Swipe auslosen, was geschaut wird.
 
@@ -40,14 +40,14 @@ docker compose up -d --build
 Die App läuft dann auf Port 8787 und muss noch per Reverse Proxy mit HTTPS erreichbar gemacht werden.
 
 ### Fertiges Image
-Bei jedem Push auf `main` wird das Image zusätzlich unter `ghcr.io/maxgierlachowski/burrowcinema:latest` veröffentlicht (für amd64 und arm64). Ist das Repo privat, ist auch das Image privat und braucht vorher `docker login ghcr.io`.
+Bei jedem Push auf `main` wird das Image zusätzlich unter `ghcr.io/maxgierlachowski/burrow-cinema:latest` veröffentlicht (für amd64 und arm64). Ist das Repo privat, ist auch das Image privat und braucht vorher `docker login ghcr.io`.
 
 ## Claude verbinden (MCP)
 Der Container bietet unter **`/mcp`** einen MCP Server (Streamable HTTP) an, zum Beispiel für Claude. Die Anmeldung läuft über OAuth mit dem eigenen Jellyfin Account.
 
 1. In Claude unter **Einstellungen, Connectors** einen eigenen Connector hinzufügen.
-2. Als Adresse `https://<deine-domain>/mcp` eintragen (steht auch in BurrowCinema unter Einstellungen, Claude verbinden).
-3. Claude öffnet die Anmeldeseite von BurrowCinema. Dort mit Jellyfin Benutzername und Passwort anmelden und erlauben.
+2. Als Adresse `https://<deine-domain>/mcp` eintragen (steht auch in Burrow Cinema unter Einstellungen, Claude verbinden).
+3. Claude öffnet die Anmeldeseite von Burrow Cinema. Dort mit Jellyfin Benutzername und Passwort anmelden und erlauben.
 
 Danach kann Claude im Namen dieses Benutzers:
 * die Bibliothek durchsuchen und nach Genre stöbern
@@ -63,12 +63,12 @@ Danach kann Claude im Namen dieses Benutzers:
 
 Alles geschieht mit den Rechten des angemeldeten Jellyfin Benutzers. Für Auslosungen gelten dieselben Regeln wie in der App: Man sieht nur die, an denen man teilnimmt, und die Stimmen bleiben verborgen, bis eine Auslosung vorbei ist.
 
-Technisch: OAuth 2.1 mit Discovery (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), dynamischer Client Registrierung, PKCE (S256), Access Tokens für eine Stunde und rotierenden Refresh Tokens für 90 Tage. Die Verbindung erscheint in Jellyfin unter **Geräte** als *BurrowCinema MCP* und lässt sich dort trennen.
+Technisch: OAuth 2.1 mit Discovery (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), dynamischer Client Registrierung, PKCE (S256), Access Tokens für eine Stunde und rotierenden Refresh Tokens für 90 Tage. Die Verbindung erscheint in Jellyfin unter **Geräte** als *Burrow Cinema MCP* und lässt sich dort trennen.
 
 ## Android App
 Im Ordner `app/` liegt eine native App (Expo), die genauso aussieht und funktioniert wie die Web App und dieselbe Logik aus `shared/` nutzt. Dazu kommen native Extras: Haptik, Benachrichtigungen zu Auslosungen, Hintergrundprüfung auf neue Einladungen, Offline Cache und HTTP Zugriff im Heimnetz.
 
-Das APK zum Installieren liegt bei den [Releases](https://github.com/MaxGierlachowski/BurrowCinema/releases). Der Workflow `android.yml` baut es bei jeder Änderung an `app/` oder `shared/` und veröffentlicht es bei jedem Tag wie `001` als Release. Details in [app/README.md](app/README.md) und [docs/expo-plan.md](docs/expo-plan.md).
+Das APK zum Installieren liegt bei den [Releases](https://github.com/MaxGierlachowski/burrow-cinema/releases). Der Workflow `android.yml` baut es bei jeder Änderung an `app/` oder `shared/` und veröffentlicht es bei jedem Tag wie `001` als Release. Details in [app/README.md](app/README.md) und [docs/expo-plan.md](docs/expo-plan.md).
 
 ## Wichtig: HTTPS für Jellyfin, Radarr und Sonarr
 Die App spricht Jellyfin, Radarr und Sonarr direkt aus dem Browser an. Weil die App per HTTPS läuft, blockiert der Browser Aufrufe an `http://` Adressen. Alle drei müssen deshalb im Browser per **HTTPS** erreichbar sein, zum Beispiel über denselben Reverse Proxy. Ihre CORS Einstellungen erlauben das bereits standardmäßig.
@@ -87,7 +87,7 @@ Radarr und Sonarr werden in der App unter **Einstellungen** verbunden. Den API K
 Der Server speichert keine Passwörter. Für die Auslosung prüft er bei jeder Anfrage den Jellyfin Login direkt bei Jellyfin. Für MCP hebt er den Jellyfin Token der Anmeldung auf, damit Claude im Namen des Benutzers handeln kann. Das Volume unter `/data` sollte deshalb nicht öffentlich zugänglich sein.
 
 ## Alternative: GitHub Pages
-Ohne eigenen Container läuft die App auch unter `https://maxgierlachowski.github.io/BurrowCinema/` (Workflow `deploy.yml`, Pages Source „GitHub Actions“). Die Auslosung braucht dann trotzdem den Container, dessen Adresse in der App unter **Einstellungen, Auslosung** eingetragen wird.
+Ohne eigenen Container läuft die App auch unter `https://maxgierlachowski.github.io/burrow-cinema/` (Workflow `deploy.yml`, Pages Source „GitHub Actions“). Die Auslosung braucht dann trotzdem den Container, dessen Adresse in der App unter **Einstellungen, Auslosung** eingetragen wird.
 
 ## Entwicklung
 ```bash

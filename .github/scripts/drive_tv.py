@@ -201,8 +201,8 @@ def resume_arrival():
 def mpv_player():
     """Whiplash (XviD AVI) opened by link: plays directly in mpv, the TV's low memory settings included."""
     step('Whiplash in mpv')
-    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'burrowcinema://player/m5', PKG)
-    for_mpv = lambda r: any(p['ItemId'] == 'm5' and p.get('Profile') == 'BurrowCinema mpv' for p in r.get('playbackInfo', []))
+    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'burrow-cinema://player/m5', PKG)
+    for_mpv = lambda r: any(p['ItemId'] == 'm5' and p.get('Profile') == 'Burrow Cinema mpv' for p in r.get('playbackInfo', []))
     check('m5: PlaybackInfo with the mpv profile', wait_report(for_mpv, 20))
     check('m5: plays in mpv', wait_report(lambda r: max_position(r, 'm5') >= 5 * SECOND, 30), str(max_position(report(), 'm5')))
     shot('tour-mpv-player')

@@ -23,7 +23,7 @@ const INTRO: Record<Step, { title: string; text: string }> = {
   server: { title: t('Willkommen'), text: t('Gib die Adresse deines Jellyfin Servers ein.') },
   quick: {
     title: t('Mit dem Handy anmelden'),
-    text: t('Scanne den QR Code und tippe in Jellyfin auf Autorisieren. Oder gib den Code in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden ein.'),
+    text: t('Scanne den QR Code und tippe in Jellyfin auf Autorisieren. Oder gib den Code in Burrow Cinema auf dem Handy unter Einstellungen, TV verbinden ein.'),
   },
   password: { title: t('Mit Passwort anmelden'), text: t('Mit deinem Jellyfin Benutzernamen und Passwort.') },
 }

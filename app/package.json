@@ -1,5 +1,5 @@
 {
-  "name": "burrowcinema-app",
+  "name": "burrow-cinema-app",
   "version": "0.0.1",
   "main": "index.ts",
   "dependencies": {

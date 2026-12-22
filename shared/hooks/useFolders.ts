@@ -32,7 +32,7 @@ const toggle = (item: FolderItem) => (f: Folder) => ({
 })
 
 /**
- * Personal folders (Jellyfin display preferences) and shared ones (BurrowCinema server) as one list. Every change
+ * Personal folders (Jellyfin display preferences) and shared ones (Burrow Cinema server) as one list. Every change
  * shows right away and goes to whichever of the two holds the folder.
  */
 export function useFolders() {

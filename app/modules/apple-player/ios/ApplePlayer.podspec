@@ -5,10 +5,10 @@
 Pod::Spec.new do |s|
   s.name           = 'ApplePlayer'
   s.version        = '1.0.0'
-  s.summary        = 'Native Apple player (AVPlayerViewController) for BurrowCinema'
+  s.summary        = 'Native Apple player (AVPlayerViewController) for Burrow Cinema'
   s.license        = { :type => 'Proprietary' }
-  s.author         = 'BurrowCinema'
-  s.homepage       = 'https://github.com/MaxGierlachowski/BurrowCinema'
+  s.author         = 'Burrow Cinema'
+  s.homepage       = 'https://github.com/MaxGierlachowski/burrow-cinema'
   s.platforms      = { :ios => '26.0', :tvos => '26.0' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }

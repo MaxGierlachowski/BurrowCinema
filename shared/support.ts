@@ -2,13 +2,13 @@ import { t } from './i18n'
 import { getPlatform, uuid } from './platform'
 import { load, save } from './storage'
 
-// Support chat with the BurrowCinema team (server/src/support.ts). It works without a Jellyfin login: a random id,
+// Support chat with the Burrow Cinema team (server/src/support.ts). It works without a Jellyfin login: a random id,
 // created with the first message, is all the server knows about this device.
 export type SupportMessage = { id: number; text: string; fromTeam: boolean; author: string | null; at: number }
 
 /** The chat in the browser, for the QR code on the TV. */
-export const SUPPORT_PAGE = 'https://maxgierlachowski.github.io/BurrowCinema/#/support'
-export const ISSUES_PAGE = 'https://github.com/MaxGierlachowski/BurrowCinema/issues'
+export const SUPPORT_PAGE = 'https://maxgierlachowski.github.io/burrow-cinema/#/support'
+export const ISSUES_PAGE = 'https://github.com/MaxGierlachowski/burrow-cinema/issues'
 
 const DEVICE_KEY = 'bc.support.device'
 const SEEN_KEY = 'bc.support.seen'

@@ -92,7 +92,7 @@ async function jellyfinLogin(jellyfinUrl: string, clientId: string, clientName: 
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `MediaBrowser Client="BurrowCinema MCP", Device="${clientName.replace(/"/g, '')}", DeviceId="${deviceId}", Version="1.0"`,
+      Authorization: `MediaBrowser Client="Burrow Cinema MCP", Device="${clientName.replace(/"/g, '')}", DeviceId="${deviceId}", Version="1.0"`,
     },
     body: JSON.stringify({ Username: username, Pw: password }),
   }).catch(() => null)
@@ -104,11 +104,11 @@ async function jellyfinLogin(jellyfinUrl: string, clientId: string, clientName: 
 
 const escape = (value: string) => value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`)
 
-/** The login page: BurrowCinema colors, German, one form. */
+/** The login page: Burrow Cinema colors, German, one form. */
 function loginPage({ requestId, clientName, error, username = '' }: { requestId: string; clientName: string; error?: string; username?: string }) {
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BurrowCinema verbinden</title>
+<title>Burrow Cinema verbinden</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -128,8 +128,8 @@ function loginPage({ requestId, clientName, error, username = '' }: { requestId:
   small { display: block; margin-top: 18px; color: #a9a094; font-size: 12px; }
 </style></head>
 <body><main>
-  <h1>BurrowCinema verbinden</h1>
-  <p><strong>${escape(clientName)}</strong> möchte mit deinem Jellyfin Account auf BurrowCinema zugreifen: Bibliothek durchsuchen, Bewertungen und Ordner lesen und ändern, Downloads ansehen und Titel anfragen.</p>
+  <h1>Burrow Cinema verbinden</h1>
+  <p><strong>${escape(clientName)}</strong> möchte mit deinem Jellyfin Account auf Burrow Cinema zugreifen: Bibliothek durchsuchen, Bewertungen und Ordner lesen und ändern, Downloads ansehen und Titel anfragen.</p>
   <form method="post" action="/oauth/authorize">
     <input type="hidden" name="request_id" value="${escape(requestId)}">
     <label for="username">Jellyfin Benutzername</label>
@@ -142,12 +142,12 @@ function loginPage({ requestId, clientName, error, username = '' }: { requestId:
       <button class="allow" name="action" value="allow">Anmelden und erlauben</button>
     </div>
   </form>
-  <small>Die Verbindung lässt sich jederzeit in Jellyfin unter Geräte (BurrowCinema MCP) trennen.</small>
+  <small>Die Verbindung lässt sich jederzeit in Jellyfin unter Geräte (Burrow Cinema MCP) trennen.</small>
 </main></body></html>`
 }
 
 function errorPage(message: string) {
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BurrowCinema</title>
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Burrow Cinema</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#110d0a;color:#f6f1e9;font:16px/1.5 system-ui,sans-serif}main{max-width:380px;background:#1b1612;border-radius:16px;padding:28px}</style>
 </head><body><main><h1 style="margin:0 0 8px;font-size:20px">Verbindung nicht möglich</h1><p style="margin:0;color:#a9a094">${escape(message)}</p></main></body></html>`
 }
@@ -180,7 +180,7 @@ export function mountOAuth(app: Hono<any>, jellyfinUrl: string) {
       authorization_servers: [baseUrl(c)],
       scopes_supported: [SCOPE],
       bearer_methods_supported: ['header'],
-      resource_name: 'BurrowCinema',
+      resource_name: 'Burrow Cinema',
     })
   app.get('/.well-known/oauth-protected-resource', protectedResource)
   app.get('/.well-known/oauth-protected-resource/mcp', protectedResource)
@@ -230,7 +230,7 @@ export function mountOAuth(app: Hono<any>, jellyfinUrl: string) {
     const uris = client ? (JSON.parse(client.redirect_uris) as string[]) : []
     const redirectUri = q.redirect_uri ?? (uris.length === 1 ? uris[0] : undefined)
     // Without a known client and redirect there is nowhere safe to send an error to.
-    if (!client) return c.html(errorPage('Diese App ist bei BurrowCinema nicht registriert. Bitte die Verbindung neu einrichten.'), 400)
+    if (!client) return c.html(errorPage('Diese App ist bei Burrow Cinema nicht registriert. Bitte die Verbindung neu einrichten.'), 400)
     if (!redirectUri || !uris.includes(redirectUri)) return c.html(errorPage('Die Rücksprungadresse dieser App ist nicht registriert.'), 400)
 
     if (q.response_type !== 'code') return c.redirect(redirectWith(redirectUri, { error: 'unsupported_response_type', state: q.state }))

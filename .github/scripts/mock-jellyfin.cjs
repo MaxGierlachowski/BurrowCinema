@@ -146,7 +146,7 @@ const severanceEpisodes = [
   ...Array.from({ length: 10 }, (_, i) => ({ id: 201 + i, seriesId: 1, seasonNumber: 2, episodeNumber: i + 1, title: `Neue Folge ${i + 1}`, hasFile: false, monitored: false })),
 ]
 
-/** Radarr and Sonarr tags, like the "download" tag that BurrowCinema sets for downloads instead of streaming. */
+/** Radarr and Sonarr tags, like the "download" tag that Burrow Cinema sets for downloads instead of streaming. */
 const radarrTags = [{ id: 1, label: 'download' }]
 const sonarrTags = [{ id: 1, label: 'download' }]
 function tags(store, res, m, body) {
@@ -367,7 +367,7 @@ function appleStream(req, res, p, q) {
 }
 
 // Tenet is a Blu-ray remux (make-media.sh test.mkv): DTS 5.1 and PGS, which Apple's player only gets converted by the
-// server. The Apple TV app's second player (AetherEngine, profile "BurrowCinema AetherEngine") plays the file directly.
+// server. The Apple TV app's second player (AetherEngine, profile "Burrow Cinema AetherEngine") plays the file directly.
 const REMUX = 'm6'
 
 function mediaSource(item, directPlay = true, profile = '') {
@@ -513,7 +513,7 @@ function handle(req, res, body) {
   if (p === '/__report') return json(res, report)
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
   if (p.startsWith('/sonarr/')) return sonarr(res, p, q, m, body)
-  // Support chat of the BurrowCinema server: every message gets an answer.
+  // Support chat of the Burrow Cinema server: every message gets an answer.
   if (p === '/api/support/messages') {
     if (m === 'POST') {
       const { text, app } = JSON.parse(body)

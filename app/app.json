@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "BurrowCinema",
-    "slug": "burrowcinema",
+    "name": "Burrow Cinema",
+    "slug": "burrow-cinema",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "burrowcinema",
+    "scheme": "burrow-cinema",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#110d0a",
     "android": {
@@ -30,7 +30,7 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "NSLocalNetworkUsageDescription": "BurrowCinema connects to Jellyfin, Radarr and Sonarr on your home network.",
+        "NSLocalNetworkUsageDescription": "Burrow Cinema connects to Jellyfin, Radarr and Sonarr on your home network.",
         "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
           "de",

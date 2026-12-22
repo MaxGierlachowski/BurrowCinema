@@ -67,7 +67,7 @@ function DrawServerCard() {
   )
 }
 
-/** The MCP address of the BurrowCinema server, for Claude and other MCP clients. Long press copies it. */
+/** The MCP address of the Burrow Cinema server, for Claude and other MCP clients. Long press copies it. */
 function McpCard() {
   const server = getDrawServer()
   if (!server) return null
@@ -84,7 +84,7 @@ function McpCard() {
   )
 }
 
-/** After a crash without a report: sends the Android log of the last run to the BurrowCinema server. */
+/** After a crash without a report: sends the Android log of the last run to the Burrow Cinema server. */
 function DiagnosticsCard() {
   const session = useSession()
   const send = useMutation({
@@ -97,7 +97,7 @@ function DiagnosticsCard() {
     <Card>
       <CardTitle>{t('Absturz melden')}</CardTitle>
       <CardDescription>
-        {t('Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den BurrowCinema Server schicken.')}
+        {t('Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den Burrow Cinema Server schicken.')}
       </CardDescription>
       <Button variant="secondary" size="lg" icon={Bug} loading={send.isPending} onPress={() => send.mutate()}>
         {t('Protokoll senden')}
