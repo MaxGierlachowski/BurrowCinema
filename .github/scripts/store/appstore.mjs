@@ -112,4 +112,11 @@ const reviewAttributes = { notes: config.reviewNotes, demoAccountRequired: false
 if (review?.data) await api('PATCH', `/v1/appStoreReviewDetails/${review.data.id}`, data('appStoreReviewDetails', reviewAttributes, undefined, review.data.id))
 else await api('POST', '/v1/appStoreReviewDetails', data('appStoreReviewDetails', reviewAttributes, { appStoreVersion: rel('appStoreVersions', version.id) }))
 console.log('Review notes')
+// TestFlight: the newest build, how far App Store Connect has processed it and which groups have it
+const build = (await api('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=1&include=betaGroups`))
+const latest = build.data[0]
+if (latest) {
+  const groups = (build.included ?? []).map((g) => g.attributes.name).join(', ') || 'none'
+  console.log(`Build ${latest.attributes.version}: ${latest.attributes.processingState}, export compliance ${latest.attributes.usesNonExemptEncryption === false ? 'answered (no encryption)' : 'open'}, groups ${groups}`)
+}
 console.log('Done. Nothing was submitted.')
