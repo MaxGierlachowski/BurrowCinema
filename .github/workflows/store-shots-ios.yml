@@ -44,7 +44,7 @@ jobs:
             xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
             for locale in de-DE en-US; do
               run="$kind-$locale" dest="store/graphics/ios-$kind/$locale"
-              xcrun simctl uninstall "$udid" app.burrowcinema || true
+              xcrun simctl uninstall "$udid" io.mxgi.burrowcinema || true
               xcrun simctl install "$udid" "$app"
               TEST_RUNNER_SHOT_LANG=${locale%-*} xcodebuild test -project .github/ios-uitests/BurrowCinemaPhoneUITests.xcodeproj \
                 -scheme BurrowCinemaPhoneUITests -destination "id=$udid" -only-testing:BurrowCinemaPhoneUITests/PhoneUITests/testStoreScreenshots \

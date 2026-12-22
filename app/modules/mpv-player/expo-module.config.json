@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["app.burrowcinema.mpv.MpvPlayerModule"]
+    "modules": ["io.mxgi.burrowcinema.mpv.MpvPlayerModule"]
   }
 }

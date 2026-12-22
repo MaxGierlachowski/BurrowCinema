@@ -8,7 +8,7 @@ import XCTest
 /// Screenshots are attachments of the result bundle; the accessibility tree of every step too (for new checks).
 final class PhoneUITests: XCTestCase {
   // APP_BUNDLE (TEST_RUNNER_APP_BUNDLE) for builds under another bundle id, e.g. a developer's own device.
-  let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_BUNDLE"] ?? "app.burrowcinema")
+  let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_BUNDLE"] ?? "io.mxgi.burrowcinema")
   let environment = ProcessInfo.processInfo.environment
 
   override func setUp() {

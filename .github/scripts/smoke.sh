@@ -5,7 +5,7 @@
 set -u
 MODE=${1:-phone}
 APK=${APK:-app/android/app/build/outputs/apk/release/app-release.apk}
-PKG=app.burrowcinema
+PKG=io.mxgi.burrowcinema
 SCRIPTS=.github/scripts
 export MEDIA_DIR=${MEDIA_DIR:-/tmp/bc-media}
 failed=0
@@ -19,7 +19,7 @@ node "$SCRIPTS/mock-jellyfin.cjs" > "smoke-$MODE-mock.txt" 2>&1 &
 for _ in $(seq 20); do curl -sf http://127.0.0.1:8096/System/Info/Public > /dev/null && break; sleep 0.5; done
 adb install -r "$APK" || fail "adb install failed"
 # The checks look for the German texts; the emulator itself is English.
-adb shell cmd locale set-app-locales app.burrowcinema --locales de-DE
+adb shell cmd locale set-app-locales io.mxgi.burrowcinema --locales de-DE
 # The first full screen video shows a system hint that takes the focus; real devices show it once.
 adb shell settings put secure immersive_mode_confirmations confirmed
 

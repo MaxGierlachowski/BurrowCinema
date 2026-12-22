@@ -8,9 +8,9 @@ CATEGORY=android.intent.category.LAUNCHER
 cd "$(dirname "$0")"
 adb install -r "$APK"
 for LOCALE in de-DE en-US; do
-  adb shell pm clear app.burrowcinema
-  adb shell cmd locale set-app-locales app.burrowcinema --locales "$LOCALE"
-  adb shell monkey -p app.burrowcinema -c "$CATEGORY" 1
+  adb shell pm clear io.mxgi.burrowcinema
+  adb shell cmd locale set-app-locales io.mxgi.burrowcinema --locales "$LOCALE"
+  adb shell monkey -p io.mxgi.burrowcinema -c "$CATEGORY" 1
   sleep 20
   SHOT_LANG=${LOCALE%-*} python3 "${MODE}_store_shots.py"
   OUT=../../store/graphics/$MODE/$LOCALE

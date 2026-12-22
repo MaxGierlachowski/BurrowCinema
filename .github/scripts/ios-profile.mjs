@@ -29,7 +29,9 @@ async function api(method, path, body) {
   return res.status === 204 ? null : res.json()
 }
 
+// Registers the bundle id on first use (an iOS bundle id also covers tvOS).
 const bundle = (await api('GET', `/v1/bundleIds?filter[identifier]=${bundleId}&filter[platform]=IOS`)).data.find((b) => b.attributes.identifier === bundleId)
+  ?? (await api('POST', '/v1/bundleIds', { data: { type: 'bundleIds', attributes: { identifier: bundleId, name: bundleId.replaceAll('.', ' '), platform: 'IOS' } } })).data
 const certificates = (await api('GET', '/v1/certificates?filter[certificateType]=DISTRIBUTION,IOS_DISTRIBUTION&limit=200')).data
 if (!bundle || !certificates.length) throw new Error(`bundle id or distribution certificate missing (${!!bundle}, ${certificates.length})`)
 
