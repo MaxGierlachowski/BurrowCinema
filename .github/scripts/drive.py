@@ -246,7 +246,7 @@ def open_search():
     tap_text('Entdecken', last=True)
     time.sleep(3)
     for _ in range(8):
-        if [n for n in nodes() if n.get('class') == 'android.widget.EditText']:
+        if find('Neu, beliebt und passend zu dir'):  # the header right above the search field
             return
         swipe(up=False)
 
