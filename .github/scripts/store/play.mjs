@@ -6,7 +6,7 @@ import { createSign } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 const PACKAGE = 'io.mxgi.burrowcinema'
-const WEBSITE = 'https://github.com/MaxGierlachowski/BurrowCinema'
+const WEBSITE = 'https://github.com/MaxGierlachowski/burrow-cinema'
 // Screenshots per language (store/graphics/phone/de-DE, …), the rest is the same for every language.
 const images = (locale) => ({
   icon: ['store/graphics/icon-512.png'],

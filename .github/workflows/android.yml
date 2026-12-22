@@ -78,14 +78,16 @@ jobs:
         run: |
           version=${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || format('main-{0}', github.run_number) }}
           out=android/app/build/outputs/apk/release
-          cp "$out/app-universal-release.apk" "../BurrowCinema-$version.apk"
-          for abi in arm64-v8a armeabi-v7a; do cp "$out/app-$abi-release.apk" "../BurrowCinema-$version-$abi.apk"; done
-          ls -lh ../BurrowCinema-*.apk
+          cp "$out/app-universal-release.apk" "../burrow-cinema-$version.apk"
+          for abi in arm64-v8a armeabi-v7a; do cp "$out/app-$abi-release.apk" "../burrow-cinema-$version-$abi.apk"; done
+          # Apps up to release 045 look for their update under the old file name.
+          for apk in ../burrow-cinema-*.apk; do cp "$apk" "${apk/burrow-cinema-/BurrowCinema-}"; done
+          ls -lh ../*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BurrowCinema-apk
-          path: BurrowCinema-*.apk
+          name: burrow-cinema-apk
+          path: burrow-cinema-*.apk
 
       - name: Publish release
         if: github.ref_type == 'tag' || inputs.release != ''
@@ -93,12 +95,14 @@ jobs:
         with:
           tag_name: ${{ inputs.release || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: BurrowCinema ${{ inputs.release || github.ref_name }}
-          files: BurrowCinema-*.apk
+          name: Burrow Cinema ${{ inputs.release || github.ref_name }}
+          files: |
+            burrow-cinema-*.apk
+            BurrowCinema-*.apk
           body: |
             Android App zum direkten Installieren.
 
-            1. `BurrowCinema-${{ inputs.release || github.ref_name }}.apk` unten herunterladen und auf dem Handy öffnen. Kleiner: `-arm64-v8a` für Handys, `-armeabi-v7a` für 32 Bit TVs.
+            1. `burrow-cinema-${{ inputs.release || github.ref_name }}.apk` unten herunterladen und auf dem Handy öffnen. Kleiner: `-arm64-v8a` für Handys, `-armeabi-v7a` für 32 Bit TVs.
             2. Falls nachgefragt, die Installation aus dieser Quelle erlauben.
             3. In der App mit dem Jellyfin Account anmelden. Radarr, Sonarr und der Auslosung Server kommen automatisch aus dem Jellyfin Profil.
 
@@ -106,4 +110,4 @@ jobs:
 
             Ab Version 014 sucht die App selbst nach Updates (beim Start und unter Einstellungen, App Update) und installiert sie direkt.
 
-            Auf dem TV: APK mit einer Downloader App oder per `adb install` installieren. BurrowCinema erscheint im TV Launcher. Anmeldung per Quick Connect: Code am TV anzeigen und in Jellyfin (Web, Quick Connect) oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden, bestätigen.
+            Auf dem TV: APK mit einer Downloader App oder per `adb install` installieren. Burrow Cinema erscheint im TV Launcher. Anmeldung per Quick Connect: Code am TV anzeigen und in Jellyfin (Web, Quick Connect) oder in Burrow Cinema auf dem Handy unter Einstellungen, TV verbinden, bestätigen.

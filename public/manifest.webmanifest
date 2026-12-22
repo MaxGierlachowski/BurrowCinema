@@ -1,6 +1,6 @@
 {
-  "name": "BurrowCinema",
-  "short_name": "BurrowCinema",
+  "name": "Burrow Cinema",
+  "short_name": "Burrow Cinema",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#16120e",

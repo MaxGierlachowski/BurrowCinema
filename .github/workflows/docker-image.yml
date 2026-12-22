@@ -26,4 +26,4 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/maxgierlachowski/burrowcinema:latest
+          tags: ghcr.io/maxgierlachowski/burrow-cinema:latest

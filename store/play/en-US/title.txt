@@ -1,1 +1,1 @@
-BurrowCinema for Jellyfin
+Burrow Cinema for Jellyfin

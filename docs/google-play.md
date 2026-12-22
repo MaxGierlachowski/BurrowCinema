@@ -9,7 +9,7 @@ Gebaut wird mit dem Workflow **Google Play** (`.github/workflows/play.yml`, von 
 
 ## Einmalig einrichten
 
-1. **App anlegen** in der [Play Console](https://play.google.com/console): App erstellen, Name `BurrowCinema`,
+1. **App anlegen** in der [Play Console](https://play.google.com/console): App erstellen, Name `Burrow Cinema`,
    Standardsprache Deutsch, App, kostenlos. Play App Signing bleibt an (Standard).
 2. **Secrets** in GitHub unter Settings → Secrets and variables → Actions:
    - `ANDROID_KEYSTORE_BASE64`: der gemeinsame Upload Schlüssel (PKCS12) als Base64
@@ -22,7 +22,7 @@ Gebaut wird mit dem Workflow **Google Play** (`.github/workflows/play.yml`, von 
    TV öffnen.
 5. **Automatischer Upload (optional)**: In der Google Cloud Console ein Projekt und einen Service Account anlegen,
    die „Google Play Android Developer API“ aktivieren, einen JSON Schlüssel erzeugen. In der Play Console unter
-   Nutzer und Berechtigungen den Service Account einladen und ihm für BurrowCinema „Releases für Test-Tracks
+   Nutzer und Berechtigungen den Service Account einladen und ihm für Burrow Cinema „Releases für Test-Tracks
    verwalten“ geben. Den JSON Inhalt als Secret `PLAY_SERVICE_ACCOUNT_JSON` speichern. Ab dann lädt der Workflow
    selbst in den internen Test hoch: `status` auf `draft` lassen, bis die App einmal einen Release hatte, danach
    `completed`.
@@ -32,14 +32,14 @@ zurückgesetzt werden.
 
 ## Angaben in der Play Console
 
-- **Datenschutzerklärung**: https://maxgierlachowski.github.io/BurrowCinema/privacy.html
+- **Datenschutzerklärung**: https://maxgierlachowski.github.io/burrow-cinema/privacy.html
 - **App Zugriff**: Anmeldung nötig, aber ohne Zugangsdaten prüfbar. Hinweis für die Prüfung: „Auf dem Anmeldebildschirm
   auf ‚Demo ansehen‘ tippen (auf dem TV: ‚Ohne Server: Demo ansehen‘). Die App startet dann mit ausgedachten Filmen und
   Serien und zeigt alles, was ein angemeldeter Nutzer sieht. Beenden unter Einstellungen, Demo beenden.“
 - **Werbung**: keine.
 - **Datensicherheit**: An den Entwickler gehen nur Nachrichten aus dem Support Chat: Nachrichten → „Andere In App
   Nachrichten“ und „Geräte- oder andere IDs“ (zufällige Kennung), erhoben, nicht geteilt, optional, Zweck App Funktionen,
-  verschlüsselt übertragen, Löschung auf Anfrage. Alles andere geht nur an Server, die der Nutzer selbst einträgt (Jellyfin, optional BurrowCinema Server, Radarr, Sonarr). Je nach Auslegung von Google dazu Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
+  verschlüsselt übertragen, Löschung auf Anfrage. Alles andere geht nur an Server, die der Nutzer selbst einträgt (Jellyfin, optional Burrow Cinema Server, Radarr, Sonarr). Je nach Auslegung von Google dazu Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
   übertragen, wenn der Server HTTPS nutzt.
 - **Altersfreigabe**: Fragebogen ausfüllen; die App zeigt Inhalte des eigenen Servers, keine eigenen Inhalte.
 - **Zielgruppe**: ab 18 (Medieninhalte des eigenen Servers).

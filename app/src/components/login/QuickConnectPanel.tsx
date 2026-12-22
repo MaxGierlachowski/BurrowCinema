@@ -25,7 +25,7 @@ export function errorText(err: unknown) {
 
 /**
  * Quick Connect sign in: gets a code from the server and polls once a second until another signed in device
- * confirms it (Jellyfin web or BurrowCinema on the phone), for at most 10 minutes.
+ * confirms it (Jellyfin web or Burrow Cinema on the phone), for at most 10 minutes.
  */
 export function useQuickConnect(server: string, onSignedIn: (s: Session) => void) {
   const [code, setCode] = useState('')
@@ -115,7 +115,7 @@ export function QuickConnectPanel({
     <Card>
       <CardTitle>Quick Connect</CardTitle>
       <CardDescription>
-        {t('Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in Jellyfin unter Quick Connect ein, oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden.')}
+        {t('Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in Jellyfin unter Quick Connect ein, oder in Burrow Cinema auf dem Handy unter Einstellungen, TV verbinden.')}
       </CardDescription>
       <QuickConnectCode quick={quick} size={180} />
       <View className="flex-row gap-3">

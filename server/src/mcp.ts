@@ -41,9 +41,9 @@ function jellyfin(base: string, user: McpUser) {
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(`${base}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Client="BurrowCinema MCP", Token="${user.jellyfinToken}"` },
+      headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Client="Burrow Cinema MCP", Token="${user.jellyfinToken}"` },
     })
-    if (res.status === 401) throw new JellyfinAuthError('Die Jellyfin Anmeldung ist nicht mehr gültig. Bitte BurrowCinema in Claude neu verbinden.')
+    if (res.status === 401) throw new JellyfinAuthError('Die Jellyfin Anmeldung ist nicht mehr gültig. Bitte Burrow Cinema in Claude neu verbinden.')
     if (!res.ok) throw new Error(`Jellyfin antwortet mit ${res.status}`)
     return (res.status === 204 ? undefined : await res.json().catch(() => undefined)) as T
   }
@@ -87,7 +87,7 @@ type Folder = { id: string; name: string; items: { key: string; source: string; 
 
 function buildServer(base: string, publicJellyfin: string | undefined, user: McpUser) {
   const { call, query } = jellyfin(base, user)
-  const server = new McpServer({ name: 'burrowcinema', version: '1.0.0' })
+  const server = new McpServer({ name: 'burrow-cinema', version: '1.0.0' })
 
   // Same documents and client as the app (shared/jellyfin.ts prefsPath).
   const prefs = (doc: string) => `/DisplayPreferences/${doc}?${query({ client: 'BurrowCinema' })}`
@@ -103,11 +103,11 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
   const arr = async (kind: ArrKind) => {
     const settings = await readPref<Settings>('burrowcinema-settings', 'settings', {})
     const config = settings.arr?.[kind]
-    if (!config) throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} ist in BurrowCinema nicht eingerichtet (Einstellungen in der App).`)
+    if (!config) throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} ist in Burrow Cinema nicht eingerichtet (Einstellungen in der App).`)
     const label = kind === 'radarr' ? 'Radarr' : 'Sonarr'
     const fetchArr = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
       const res = await fetch(`${config.url}/api/v3${path}`, { ...init, headers: { 'X-Api-Key': config.apiKey, 'Content-Type': 'application/json' } }).catch(() => {
-        throw new Error(`${label} ist vom BurrowCinema Server aus nicht erreichbar (${config.url}).`)
+        throw new Error(`${label} ist vom Burrow Cinema Server aus nicht erreichbar (${config.url}).`)
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { errorMessage?: string }[] | { message?: string } | null
@@ -314,7 +314,7 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
 
   register(
     'list_folders',
-    { title: 'Ordner', description: 'The user\'s BurrowCinema folders (own collections like a watchlist, some shared with other users) with their titles.', inputSchema: {}, annotations: readOnly },
+    { title: 'Ordner', description: 'The user\'s Burrow Cinema folders (own collections like a watchlist, some shared with other users) with their titles.', inputSchema: {}, annotations: readOnly },
     async () => {
       const folders = await allFolders()
       return result(
@@ -479,7 +479,7 @@ function buildServer(base: string, publicJellyfin: string | undefined, user: Mcp
     {
       title: 'Titel anfragen',
       description:
-        'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in BurrowCinema. quality_profile is a profile name; without it the one chosen last in the app is used. A title that is already there (e.g. nothing found with its profile, or downloaded in the wrong quality) switches to the given quality_profile and is searched again. With season only that season of a series is monitored and searched (the series is added with just that season when needed). Titles are streamed on demand by default; download: true sets the "download" tag so they get downloaded instead.',
+        'Adds a movie to Radarr or a series to Sonarr and starts the search, like the request button in Burrow Cinema. quality_profile is a profile name; without it the one chosen last in the app is used. A title that is already there (e.g. nothing found with its profile, or downloaded in the wrong quality) switches to the given quality_profile and is searched again. With season only that season of a series is monitored and searched (the series is added with just that season when needed). Titles are streamed on demand by default; download: true sets the "download" tag so they get downloaded instead.',
       inputSchema: {
         id: z.string().describe('TMDB id (movie) or TVDB id (series) from search_requestable'),
         type: z.enum(['movie', 'series']),

@@ -1,6 +1,6 @@
 import TVServices
 
-/// The app's row on the Apple TV home screen (Top Shelf) when BurrowCinema sits in the top row: what the app last
+/// The app's row on the Apple TV home screen (Top Shelf) when Burrow Cinema sits in the top row: what the app last
 /// published (modules/top-shelf), as sections of landscape stills with progress. Selecting one opens the title,
 /// Play starts it.
 final class ContentProvider: TVTopShelfContentProvider {

@@ -3,8 +3,8 @@
 Texts for the Play Console (Grow users → Store presence → Main store listing). Graphics in `graphics/`. The setup
 steps are in `docs/google-play.md`.
 
-- Privacy policy: https://maxgierlachowski.github.io/BurrowCinema/privacy.html
-- Website: https://github.com/MaxGierlachowski/BurrowCinema
+- Privacy policy: https://maxgierlachowski.github.io/burrow-cinema/privacy.html
+- Website: https://github.com/MaxGierlachowski/burrow-cinema
 - Contact e-mail: play-store@alias.mxgi.io
 - Category: Video Players & Editors. Tags: Entertainment, Video players
 - Price: free, no ads, no in-app purchases
@@ -21,7 +21,7 @@ media you have the rights to show (for example the Blender open movies), never p
 Titel (max. 30):
 
 ```text
-BurrowCinema für Jellyfin
+Burrow Cinema für Jellyfin
 ```
 
 Kurzbeschreibung (max. 80):
@@ -33,7 +33,7 @@ Deine Jellyfin Filme und Serien auf Handy und TV, mit Ordnern und Auslosung.
 Beschreibung (max. 4000):
 
 ```text
-BurrowCinema ist ein schlanker Client für deinen eigenen Jellyfin Server. Melde dich mit deinem Jellyfin Konto an und schau deine Filme und Serien auf dem Handy oder dem Fernseher.
+Burrow Cinema ist ein schlanker Client für deinen eigenen Jellyfin Server. Melde dich mit deinem Jellyfin Konto an und schau deine Filme und Serien auf dem Handy oder dem Fernseher.
 
 DEINE BIBLIOTHEK
 • Weiterschauen, nächste Folgen und Neuzugänge auf einen Blick
@@ -52,7 +52,7 @@ ORDNER
 
 AUSLOSUNG
 • Gemeinsam mit anderen Jellyfin Benutzern durch Filme und Serien swipen und sehen, worauf alle Lust haben
-• Benötigt einen selbst betriebenen BurrowCinema Server (Open Source)
+• Benötigt einen selbst betriebenen Burrow Cinema Server (Open Source)
 
 ANDROID TV
 • Eigene Oberfläche für die Fernbedienung
@@ -65,7 +65,7 @@ DATENSCHUTZ
 • Kein Konto beim Entwickler, keine Werbung, keine Analyse, kein Tracking
 • Die App spricht nur mit den Servern, die du selbst einträgst
 
-Hinweis: BurrowCinema enthält keine Inhalte. Du brauchst einen eigenen Jellyfin Server mit Medien, die du nutzen darfst. BurrowCinema ist ein inoffizielles Open Source Projekt und nicht mit dem Jellyfin Projekt verbunden.
+Hinweis: Burrow Cinema enthält keine Inhalte. Du brauchst einen eigenen Jellyfin Server mit Medien, die du nutzen darfst. Burrow Cinema ist ein inoffizielles Open Source Projekt und nicht mit dem Jellyfin Projekt verbunden.
 ```
 
 Versionshinweise (max. 500):
@@ -79,7 +79,7 @@ Die erste Version bei Google Play.
 Title (max 30):
 
 ```text
-BurrowCinema for Jellyfin
+Burrow Cinema for Jellyfin
 ```
 
 Short description (max 80):
@@ -91,7 +91,7 @@ Your Jellyfin movies and shows on phone and TV, with folders and group votes.
 Full description (max 4000):
 
 ```text
-BurrowCinema is a lean client for your own Jellyfin server. Sign in with your Jellyfin account and watch your movies and shows on your phone or TV. The app is in German.
+Burrow Cinema is a lean client for your own Jellyfin server. Sign in with your Jellyfin account and watch your movies and shows on your phone or TV. The app is in German.
 
 YOUR LIBRARY
 • Continue watching, next up and recently added at a glance
@@ -110,7 +110,7 @@ FOLDERS
 
 GROUP VOTE
 • Swipe through movies and shows together with other Jellyfin users and see what everyone wants to watch
-• Needs a self-hosted BurrowCinema server (open source)
+• Needs a self-hosted Burrow Cinema server (open source)
 
 ANDROID TV
 • A dedicated interface for the remote
@@ -123,7 +123,7 @@ PRIVACY
 • No developer account, no ads, no analytics, no tracking
 • The app only talks to the servers you enter
 
-Note: BurrowCinema contains no content. You need your own Jellyfin server with media you are allowed to use. BurrowCinema is an unofficial open source project and not affiliated with the Jellyfin project.
+Note: Burrow Cinema contains no content. You need your own Jellyfin server with media you are allowed to use. Burrow Cinema is an unofficial open source project and not affiliated with the Jellyfin project.
 ```
 
 Release notes (max 500):
@@ -144,7 +144,7 @@ The first version on Google Play.
   purchases. Answer the content questions with "no" (the app itself depicts nothing); mark "users can interact" no.
 - **Target audience:** 18+ (media from the user's own server).
 - **Data safety:** no data collected or shared by the developer. All transfers go to servers the user enters
-  (Jellyfin, optional BurrowCinema server, Radarr, Sonarr); Google Cast SDK only when casting. Google's guidance
+  (Jellyfin, optional Burrow Cinema server, Radarr, Sonarr); Google Cast SDK only when casting. Google's guidance
   excludes data sent to servers the user chooses and controls. If the form is answered conservatively instead:
   Personal info → User IDs (Jellyfin user name), App activity → Other actions (playback progress), collected, not
   shared, required, app functionality, not encrypted in transit when a http address is used.

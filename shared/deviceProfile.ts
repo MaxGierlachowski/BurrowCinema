@@ -55,7 +55,7 @@ export function choosePlayer(source: MediaSourceInfo, caps: DeviceCaps, audioStr
  */
 export function buildCastProfile(maxBitrate: number): DeviceProfile {
   return {
-    Name: 'BurrowCinema Chromecast',
+    Name: 'Burrow Cinema Chromecast',
     MaxStaticBitrate: maxBitrate,
     MaxStreamingBitrate: maxBitrate,
     DirectPlayProfiles: [
@@ -115,7 +115,7 @@ function buildAvPlayerProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfi
   // Apple devices decode Dolby Digital (Plus) themselves.
   const dolby = 'ac3,eac3'
   return {
-    Name: 'BurrowCinema AVPlayer',
+    Name: 'Burrow Cinema AVPlayer',
     MaxStaticBitrate: maxBitrate,
     MaxStreamingBitrate: maxBitrate,
     DirectPlayProfiles: [
@@ -190,7 +190,7 @@ function buildMpvDirectPlay() {
  */
 function buildAetherProfile(caps: DeviceCaps, maxBitrate: number): DeviceProfile {
   return {
-    Name: 'BurrowCinema AetherEngine',
+    Name: 'Burrow Cinema AetherEngine',
     MaxStaticBitrate: maxBitrate,
     MaxStreamingBitrate: maxBitrate,
     DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv,mp4,m4v,mov,ts,webm', VideoCodec: list('h264', 'hevc', caps.videoCodecs.includes('av1') && 'av1') }],
@@ -231,7 +231,7 @@ export function buildDeviceProfile(caps: DeviceCaps, maxBitrate: number, player:
   }
 
   return {
-    Name: player === 'mpv' ? 'BurrowCinema mpv' : 'BurrowCinema Media3',
+    Name: player === 'mpv' ? 'Burrow Cinema mpv' : 'Burrow Cinema Media3',
     MaxStaticBitrate: maxBitrate,
     MaxStreamingBitrate: maxBitrate,
     ...(player === 'mpv' ? buildMpvDirectPlay() : exo),

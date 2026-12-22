@@ -548,7 +548,7 @@ def mpv_player():
     """Whiplash: an XviD AVI, negotiated for mpv and played directly, without a transcode."""
     if play('m5', 'Whiplash') is None:
         return
-    for_mpv = lambda r: any(p['ItemId'] == 'm5' and p.get('Profile') == 'BurrowCinema mpv' for p in r.get('playbackInfo', []))
+    for_mpv = lambda r: any(p['ItemId'] == 'm5' and p.get('Profile') == 'Burrow Cinema mpv' for p in r.get('playbackInfo', []))
     check('m5: PlaybackInfo with the mpv profile', wait_report(for_mpv, 20))
     check('m5: plays in mpv', wait_report(lambda r: max_position(r, 'm5') >= 5 * SECOND, 30), str(max_position(report(), 'm5')))
     check('m5: direct play, no transcode', all(e['PlayMethod'] == 'DirectPlay' for e in reports(report(), 'm5', ('playing',))))
@@ -938,7 +938,7 @@ def app_update():
         focus = ''.join(re.findall(r'mCurrentFocus=.*', sh('dumpsys', 'window')))
         if 'packageinstaller' in focus:
             break
-    # Either the install dialog or Android's question to allow installs from BurrowCinema.
+    # Either the install dialog or Android's question to allow installs from Burrow Cinema.
     check('APK downloaded and handed to the Android installer', 'packageinstaller' in focus, focus, must=False)
     key('KEYCODE_BACK', 'KEYCODE_BACK')
 

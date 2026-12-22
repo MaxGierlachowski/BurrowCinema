@@ -133,8 +133,8 @@ export const en: Record<string, string> = {
   'Willkommen': 'Welcome',
   'Gib die Adresse deines Jellyfin Servers ein.': 'Enter the address of your Jellyfin server.',
   'Mit dem Handy anmelden': 'Sign in with your phone',
-  'Scanne den QR Code und tippe in Jellyfin auf Autorisieren. Oder gib den Code in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden ein.':
-    'Scan the QR code and tap Authorize in Jellyfin. Or enter the code in BurrowCinema on your phone under Settings, Connect TV.',
+  'Scanne den QR Code und tippe in Jellyfin auf Autorisieren. Oder gib den Code in Burrow Cinema auf dem Handy unter Einstellungen, TV verbinden ein.':
+    'Scan the QR code and tap Authorize in Jellyfin. Or enter the code in Burrow Cinema on your phone under Settings, Connect TV.',
   'Mit Passwort anmelden': 'Sign in with password',
   'Mit deinem Jellyfin Benutzernamen und Passwort.': 'With your Jellyfin username and password.',
   'Ohne Server: Demo ansehen': 'No server: try the demo',
@@ -151,8 +151,8 @@ export const en: Record<string, string> = {
   'Quick Connect ist auf dem Server ausgeschaltet.': 'Quick Connect is turned off on the server.',
   'Der Code ist abgelaufen. Bitte starte Quick Connect neu.': 'The code has expired. Please start Quick Connect again.',
   'Warte auf Bestätigung': 'Waiting for confirmation',
-  'Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in Jellyfin unter Quick Connect ein, oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden.':
-    'Scan the QR code with your phone: Jellyfin opens with the code, just tap Authorize. Or enter the code in Jellyfin under Quick Connect, or in BurrowCinema on your phone under Settings, Connect TV.',
+  'Scanne den QR Code mit dem Handy: Jellyfin öffnet sich mit dem Code, dort nur noch auf Autorisieren tippen. Oder gib den Code in Jellyfin unter Quick Connect ein, oder in Burrow Cinema auf dem Handy unter Einstellungen, TV verbinden.':
+    'Scan the QR code with your phone: Jellyfin opens with the code, just tap Authorize. Or enter the code in Jellyfin under Quick Connect, or in Burrow Cinema on your phone under Settings, Connect TV.',
   'QR Code für Quick Connect': 'QR code for Quick Connect',
   'Quick Connect fehlgeschlagen ({0})': 'Quick Connect failed ({0})',
   'Code ungültig oder abgelaufen': 'Code invalid or expired',
@@ -572,14 +572,14 @@ export const en: Record<string, string> = {
   'Neues Passwort': 'New password',
   'Neues Passwort wiederholen': 'Repeat new password',
   'Das aktuelle Passwort stimmt nicht': 'The current password is wrong',
-  'Adresse des BurrowCinema Servers, der die Auslosungen für alle speichert.': 'Address of the BurrowCinema server that stores the draws for everyone.',
+  'Adresse des Burrow Cinema Servers, der die Auslosungen für alle speichert.': 'Address of the Burrow Cinema server that stores the draws for everyone.',
   'Auslosung Server verbunden': 'Draw server connected',
   'Server: {0}': 'Server: {0}',
   'TV verbunden': 'TV connected',
   'TV verbinden': 'Connect TV',
   'Wähle auf dem Fernseher „Mit Quick Connect anmelden“ und gib den angezeigten Code hier ein.': 'On the TV, choose “Sign in with Quick Connect” and enter the code shown there.',
   'TV Code': 'TV code',
-  'BurrowCinema ist auf dem neuesten Stand': 'BurrowCinema is up to date',
+  'Burrow Cinema ist auf dem neuesten Stand': 'Burrow Cinema is up to date',
   'Suche fehlgeschlagen: {0}': 'Check failed: {0}',
   'Installiert ist Version {0}.': 'Version {0} is installed.',
   'Diese Version wurde ohne Release Nummer gebaut.': 'This version was built without a release number.',
@@ -601,8 +601,8 @@ export const en: Record<string, string> = {
   'Protokoll gesendet': 'Log sent',
   'Senden fehlgeschlagen: {0}': 'Sending failed: {0}',
   'Absturz melden': 'Report a crash',
-  'Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den BurrowCinema Server schicken.':
-    'Did the app crash without showing a report afterwards? Then send the log to the BurrowCinema server right after restarting.',
+  'Ist die App abgestürzt, ohne danach einen Bericht zu zeigen? Dann direkt nach dem Neustart hier das Protokoll an den Burrow Cinema Server schicken.':
+    'Did the app crash without showing a report afterwards? Then send the log to the Burrow Cinema server right after restarting.',
   'Protokoll senden': 'Send log',
   'Kein Protokoll vorhanden': 'No log available',
   'Der Player nutzt AetherEngine und FFmpeg. Ihre Lizenzen und Hinweise.': 'The player uses AetherEngine and FFmpeg. Their licenses and notices.',
@@ -645,7 +645,7 @@ export const en: Record<string, string> = {
   'Download unvollständig. Ist genug Speicher frei?': 'Download incomplete. Is there enough free space?',
   'Update fehlgeschlagen: {0}': 'Update failed: {0}',
   'Update verfügbar': 'Update available',
-  'BurrowCinema {0} ist da. Jetzt installieren? Deine Anmeldung und Einstellungen bleiben erhalten.': 'BurrowCinema {0} is available. Install now? Your sign in and settings are kept.',
+  'Burrow Cinema {0} ist da. Jetzt installieren? Deine Anmeldung und Einstellungen bleiben erhalten.': 'Burrow Cinema {0} is available. Install now? Your sign in and settings are kept.',
   'Die App ist abgestürzt': 'The app crashed',
   'Bitte schick diesen Bericht weiter. Mit „Weiter zur App“ oder Zurück geht es normal weiter.': 'Please share this report. “Continue to app” or Back carries on as usual.',
   'Weiter zur App': 'Continue to app',
@@ -709,8 +709,8 @@ export const en: Record<string, string> = {
   'Server verbinden': 'Connect server',
   'Auslosung Server verbinden': 'Connect draw server',
   'Gemeinsam aussuchen': 'Choose together',
-  'Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den BurrowCinema Server.':
-    'Invite others, swipe through movies and shows and find out what everyone is in the mood for. This needs the BurrowCinema server.',
+  'Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den Burrow Cinema Server.':
+    'Invite others, swipe through movies and shows and find out what everyone is in the mood for. This needs the Burrow Cinema server.',
   'Swipen und gemeinsam entscheiden': 'Swipe and decide together',
   'Noch keine Auslosungen': 'No draws yet',
   'Leg die erste an und lade jemanden ein.': 'Create the first one and invite someone.',

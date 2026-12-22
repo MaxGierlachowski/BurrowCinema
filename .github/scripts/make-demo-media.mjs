@@ -131,7 +131,7 @@ for (const { id, label } of playable) {
     const text = label.replace(/[:']/g, ' ')
     ff('-loop', '1', '-i', image, '-f', 'lavfi', '-i', `aevalsrc=0.05*(${chord})*(0.6+0.4*sin(2*PI*0.1*t)):s=44100:d=${DEMO_CLIP_SECONDS}`,
       '-filter_complex', `[0]scale=1920:1080,zoompan=z='1+0.15*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=960x540:fps=${fps},` +
-        `drawtext=fontfile=/usr/share/fonts/opentype/inter/Inter-SemiBold.otf:text='BurrowCinema Demo  ·  ${text}':x=24:y=h-44:fontsize=20:fontcolor=white@0.8,format=yuv420p[v]`,
+        `drawtext=fontfile=/usr/share/fonts/opentype/inter/Inter-SemiBold.otf:text='Burrow Cinema Demo  ·  ${text}':x=24:y=h-44:fontsize=20:fontcolor=white@0.8,format=yuv420p[v]`,
       '-map', '[v]', '-map', '1', '-t', String(DEMO_CLIP_SECONDS), '-c:v', 'libx264', '-profile:v', 'main', '-crf', '30', '-preset', 'slow', '-g', '50',
       '-c:a', 'aac', '-b:a', '64k', '-ac', '2', '-af', `afade=t=in:d=2,afade=t=out:st=${DEMO_CLIP_SECONDS - 3}:d=3`, '-movflags', '+faststart', video)
   }
@@ -145,7 +145,7 @@ for (const { id, label } of playable) {
 writeFileSync(`${OUT}/subs/de.vtt`, `WEBVTT
 
 00:00:02.000 --> 00:00:07.000
-Willkommen im Demo Modus von BurrowCinema.
+Willkommen im Demo Modus von Burrow Cinema.
 
 00:00:09.000 --> 00:00:15.000
 Alles hier ist ausgedacht: Filme, Serien und Bilder.

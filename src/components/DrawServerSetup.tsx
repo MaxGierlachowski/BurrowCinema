@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { getDrawServer, setDrawServer, testDrawServer } from '@shared/draws'
 import { isMixedContent, normalizeUrl } from '@shared/storage'
 
-export const DRAW_SERVER_HINT = 'Adresse des BurrowCinema Servers, der die Auslosungen für alle speichert.'
+export const DRAW_SERVER_HINT = 'Adresse des Burrow Cinema Servers, der die Auslosungen für alle speichert.'
 
 export function DrawServerForm({ onChange }: { onChange?: (connected: boolean) => void }) {
   const saved = getDrawServer()

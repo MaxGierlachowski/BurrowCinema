@@ -117,4 +117,4 @@ app.onError((err, c) => {
   return c.json({ message: 'Interner Fehler' }, 500)
 })
 
-serve({ fetch: app.fetch, port: PORT }, () => console.log(`BurrowCinema on :${PORT}, Jellyfin at ${JELLYFIN_URL}`))
+serve({ fetch: app.fetch, port: PORT }, () => console.log(`Burrow Cinema on :${PORT}, Jellyfin at ${JELLYFIN_URL}`))

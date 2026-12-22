@@ -1,4 +1,4 @@
-# BurrowCinema App (Expo)
+# Burrow Cinema App (Expo)
 
 Native App zur Web App im Hauptordner. Plan und Begründung: [../docs/expo-plan.md](../docs/expo-plan.md).
 

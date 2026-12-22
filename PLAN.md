@@ -1,4 +1,4 @@
-# BurrowCinema: Projektplan
+# Burrow Cinema: Projektplan
 
 Ein kleiner, mobil optimierter Web Client, der direkt mit der Jellyfin API spricht. Man meldet sich mit dem eigenen Jellyfin Account an, stöbert durch Filme und Serien, sieht Detailseiten und sortiert Titel in eigene Ordner. Über Radarr und Sonarr lassen sich auch Titel finden und einsortieren, die noch nicht heruntergeladen sind. Gehostet wird alles kostenlos über GitHub Pages.
 

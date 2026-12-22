@@ -20,7 +20,7 @@ export function UpdateCard() {
     try {
       const found = await findUpdate()
       setUpdate(found)
-      if (!found) toast.success(t('BurrowCinema ist auf dem neuesten Stand'))
+      if (!found) toast.success(t('Burrow Cinema ist auf dem neuesten Stand'))
     } catch (err) {
       toast.error(t`Suche fehlgeschlagen: ${(err as Error).message}`)
     } finally {

@@ -1,6 +1,6 @@
 # JellyWatch Analyse: Video Player und Jellyfin Browsing für die App (Handy und Android TV)
 
-Stand: 27.11.2026. Grundlage für den Plan, der BurrowCinema (`app/`) um Wiedergabe, Jellyfin Browsing und Android TV erweitert.
+Stand: 27.11.2026. Grundlage für den Plan, der Burrow Cinema (`app/`) um Wiedergabe, Jellyfin Browsing und Android TV erweitert.
 
 Markierungen im Text:
 * **[verifiziert]**: im Quellcode, in der OpenAPI Spezifikation oder per `npm view` geprüft.
@@ -301,7 +301,7 @@ Versionen [verifiziert, `gradle/libs.versions.toml`]: Media3 `1.11.1`, `jellyfin
 
 ## 5. Jellyfin REST Endpunkte
 
-Alle Pfade gegen die OpenAPI Spezifikation 10.11.5 geprüft [verifiziert]. Auth Header wie heute in `shared/jellyfin.ts`: `Authorization: MediaBrowser Client="BurrowCinema", Device="...", DeviceId="...", Version="1.0.0", Token="..."`. Wo der Player oder ein Bild keinen Header setzen kann, Query `ApiKey={token}` (so machen es Streamyfin und jellyfin-web). [unverifiziert: In 10.11 ist der alte Query Parameter `api_key` standardmäßig abgeschaltet, `ApiKey` funktioniert; im Prototyp prüfen.] react-native-video und expo-image können Header mitschicken, das ist sauberer als Tokens in URLs (Logcat).
+Alle Pfade gegen die OpenAPI Spezifikation 10.11.5 geprüft [verifiziert]. Auth Header wie heute in `shared/jellyfin.ts`: `Authorization: MediaBrowser Client="Burrow Cinema", Device="...", DeviceId="...", Version="1.0.0", Token="..."`. Wo der Player oder ein Bild keinen Header setzen kann, Query `ApiKey={token}` (so machen es Streamyfin und jellyfin-web). [unverifiziert: In 10.11 ist der alte Query Parameter `api_key` standardmäßig abgeschaltet, `ApiKey` funktioniert; im Prototyp prüfen.] react-native-video und expo-image können Header mitschicken, das ist sauberer als Tokens in URLs (Logcat).
 
 Zeiten in Jellyfin sind **Ticks**: 1 s = 10 000 000 Ticks.
 
@@ -501,7 +501,7 @@ Als Ausgangspunkt, Werte im Prototyp prüfen:
 
 ```json
 {
-  "Name": "BurrowCinema Media3",
+  "Name": "Burrow Cinema Media3",
   "MaxStaticBitrate": 120000000,
   "MaxStreamingBitrate": "<aus Einstellung, Standard 120000000>",
   "DirectPlayProfiles": [

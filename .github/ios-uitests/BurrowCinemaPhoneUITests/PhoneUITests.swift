@@ -42,7 +42,7 @@ final class PhoneUITests: XCTestCase {
 
   /// Opens a title in the player from its start (the app's deep link, like a tap on Abspielen).
   func play(_ id: String) {
-    app.open(URL(string: "burrowcinema://player/\(id)?start=beginning")!)
+    app.open(URL(string: "burrow-cinema://player/\(id)?start=beginning")!)
   }
 
   /// A tap on the picture toggles Apple's controls: tapped only once they are gone (they fade out after a few seconds),
@@ -142,7 +142,7 @@ final class PhoneUITests: XCTestCase {
     sleep(4)
     shot("store-1-home")
     for (path, name) in [("item/dm2", "store-2-movie"), ("item/ds1", "store-3-series"), ("library/Movie", "store-4-movies"), ("folders", "store-5-folders")] {
-      app.open(URL(string: "burrowcinema://\(path)")!)
+      app.open(URL(string: "burrow-cinema://\(path)")!)
       sleep(6)
       shot(name)
     }

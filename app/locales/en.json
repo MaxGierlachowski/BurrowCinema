@@ -1,5 +1,5 @@
 {
   "ios": {
-    "NSLocalNetworkUsageDescription": "BurrowCinema connects to Jellyfin, Radarr and Sonarr on your home network."
+    "NSLocalNetworkUsageDescription": "Burrow Cinema connects to Jellyfin, Radarr and Sonarr on your home network."
   }
 }

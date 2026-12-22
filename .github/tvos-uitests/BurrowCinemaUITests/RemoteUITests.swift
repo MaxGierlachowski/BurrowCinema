@@ -1,6 +1,6 @@
 import XCTest
 
-/// Drives the freshly installed BurrowCinema app with the Siri Remote, like a person on the couch, against the mock
+/// Drives the freshly installed Burrow Cinema app with the Siri Remote, like a person on the couch, against the mock
 /// Jellyfin (.github/scripts/mock-jellyfin.cjs). smoke_tvos.sh checks the mock's report afterwards.
 /// Screenshots go to the folder in SMOKE_OUT (passed as TEST_RUNNER_SMOKE_OUT to xcodebuild).
 final class RemoteUITests: XCTestCase {
@@ -110,7 +110,7 @@ final class RemoteUITests: XCTestCase {
     XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "signed in")
     sleep(5) // the app publishes the shelf once the home rows are loaded
     let home = XCUIApplication(bundleIdentifier: "com.apple.HeadBoard")
-    let icon = home.icons["BurrowCinema"]
+    let icon = home.icons["Burrow Cinema"]
     // tvOS fetches the shelf on its own schedule: about five minutes after the app first reports new content.
     func focusShelf(timeout: TimeInterval) {
       remote.press(.home)

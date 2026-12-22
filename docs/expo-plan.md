@@ -1,6 +1,6 @@
 # Native App mit Expo: Plan
 
-Ziel: BurrowCinema zusätzlich als native App (zuerst Android als APK), die genauso aussieht und funktioniert wie die Web App und möglichst viel Code mit ihr teilt.
+Ziel: Burrow Cinema zusätzlich als native App (zuerst Android als APK), die genauso aussieht und funktioniert wie die Web App und möglichst viel Code mit ihr teilt.
 
 ## 1. Strategie zum Teilen
 

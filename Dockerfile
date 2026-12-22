@@ -1,4 +1,4 @@
-# BurrowCinema all in one image: web app and Auslosung API under one address.
+# Burrow Cinema all in one image: web app and Auslosung API under one address.
 # Required: JELLYFIN_URL. Data lives in /data, mount a volume there.
 
 # 1. Build the web app

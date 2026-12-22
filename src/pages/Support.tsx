@@ -30,7 +30,7 @@ function Bubble({ text, fromTeam, author, at }: Omit<SupportMessage, 'id'>) {
 
 /** The support chat. Needs no login, so it also helps when signing in fails. */
 export default function Support() {
-  const { messages, failed, send } = useSupport('BurrowCinema Web')
+  const { messages, failed, send } = useSupport('Burrow Cinema Web')
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
 
@@ -59,7 +59,7 @@ export default function Support() {
           {t('Die Antwort erscheint hier in diesem Browser. Schau später einfach noch einmal vorbei.')}{' '}
           {t('Bitte keine Passwörter oder API Keys schicken.')}
         </p>
-        <Bubble text={t('Hallo! Wobei können wir helfen?')} fromTeam author="BurrowCinema" at={0} />
+        <Bubble text={t('Hallo! Wobei können wir helfen?')} fromTeam author="Burrow Cinema" at={0} />
         {messages.map(({ id, ...message }) => (
           <Bubble key={id} {...message} />
         ))}

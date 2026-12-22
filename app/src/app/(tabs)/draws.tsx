@@ -133,7 +133,7 @@ export default function Draws() {
         <EmptyState
           icon={BurrowMark}
           title={t('Gemeinsam aussuchen')}
-          text={t('Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den BurrowCinema Server.')}
+          text={t('Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den Burrow Cinema Server.')}
         >
           <ConnectServer onConnected={() => setServer(getDrawServer())} />
         </EmptyState>

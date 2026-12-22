@@ -66,7 +66,7 @@ export async function testDrawServer(url: string) {
   if (!res.ok) throw new Error(t`Fehler ${res.status}`)
 }
 
-/** Call to the BurrowCinema server (draws, shared folders), signed in with the Jellyfin token. */
+/** Call to the Burrow Cinema server (draws, shared folders), signed in with the Jellyfin token. */
 export async function api<T>(s: Session, path: string, init: RequestInit = {}): Promise<T> {
   const server = getDrawServer()
   if (!server) throw new Error(t('Der Auslosung Server ist auf diesem Gerät nicht eingerichtet'))

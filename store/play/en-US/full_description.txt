@@ -1,4 +1,4 @@
-BurrowCinema is a lean client for your own Jellyfin server. Sign in with your Jellyfin account and watch your movies and shows on your phone or TV. The app is available in English and German.
+Burrow Cinema is a lean client for your own Jellyfin server. Sign in with your Jellyfin account and watch your movies and shows on your phone or TV. The app is available in English and German.
 
 YOUR LIBRARY
 • Continue watching, next up and recently added at a glance
@@ -17,7 +17,7 @@ FOLDERS
 
 GROUP VOTE
 • Swipe through movies and shows together with other Jellyfin users and see what everyone wants to watch
-• Needs a self-hosted BurrowCinema server (open source)
+• Needs a self-hosted Burrow Cinema server (open source)
 
 ANDROID TV
 • A dedicated interface for the remote
@@ -30,4 +30,4 @@ PRIVACY
 • No developer account, no ads, no analytics, no tracking
 • The app only talks to the servers you enter
 
-Note: BurrowCinema contains no content. You need your own Jellyfin server with media you are allowed to use. BurrowCinema is an unofficial open source project and not affiliated with the Jellyfin project.
+Note: Burrow Cinema contains no content. You need your own Jellyfin server with media you are allowed to use. Burrow Cinema is an unofficial open source project and not affiliated with the Jellyfin project.

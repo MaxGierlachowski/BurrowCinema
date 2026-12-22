@@ -65,7 +65,7 @@ export default function Draws() {
         <EmptyState
           icon={BurrowMark}
           title="Gemeinsam aussuchen"
-          text="Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den BurrowCinema Server."
+          text="Lade andere ein, swiped durch Filme und Serien und findet heraus, worauf alle Lust haben. Dafür braucht es den Burrow Cinema Server."
         >
           <DrawServerDialog onChange={() => setServer(getDrawServer())}>
             <Button size="lg"><Server /> Server verbinden</Button>

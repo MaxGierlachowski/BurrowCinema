@@ -19,7 +19,7 @@ export type FolderItem = {
 
 export type FolderMember = { id: string; name: string }
 
-/** Personal folders live in Jellyfin; shared ones on the BurrowCinema server, with owner and members. */
+/** Personal folders live in Jellyfin; shared ones on the Burrow Cinema server, with owner and members. */
 export type Folder = {
   id: string
   name: string

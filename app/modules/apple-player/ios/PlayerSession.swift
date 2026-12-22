@@ -34,7 +34,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
     #else
       let system = "iOS"
     #endif
-    return "BurrowCinema/\(version) \(system)/\(os.majorVersion).\(os.minorVersion)"
+    return "burrow-cinema/\(version) \(system)/\(os.majorVersion).\(os.minorVersion)"
   }()
 
   private let controller = AVPlayerViewController()
@@ -50,7 +50,7 @@ final class PlayerSession: NSObject, AVPlayerViewControllerDelegate {
   private let notice = NoticeView()
   private var chrome: PlatformChrome!
   /// What actually plays, readable with `log stream` or Console: no addresses, tokens or titles.
-  private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "BurrowCinema", category: "player")
+  private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Burrow Cinema", category: "player")
   private var closed = false
   /// iPhone: the tracks selected in the item, to tell which one the viewer changed (observeTrackChoice).
   private var selectionObserver: NSObjectProtocol?

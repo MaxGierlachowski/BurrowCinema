@@ -6,9 +6,11 @@ import type { BaseItem, MediaSourceInfo, Person, Session, UserData } from './jel
 import { DEMO_CLIP_SECONDS, demoMovies, demoSeries, type DemoTitle } from './demoCatalog'
 import { t } from './i18n'
 
-export const DEMO_SERVER = 'https://maxgierlachowski.github.io/BurrowCinema/demo'
+export const DEMO_SERVER = 'https://maxgierlachowski.github.io/burrow-cinema/demo'
+/** From before the repository was renamed; sessions saved back then still carry it. */
+const OLD_DEMO_SERVER = 'https://maxgierlachowski.github.io/BurrowCinema/demo'
 export const demoSession: Session = { server: DEMO_SERVER, token: 'demo', userId: 'demo', userName: 'Demo' }
-export const isDemo = (s: Pick<Session, 'server'>) => s.server === DEMO_SERVER
+export const isDemo = (s: Pick<Session, 'server'>) => [DEMO_SERVER, OLD_DEMO_SERVER].includes(s.server)
 
 export function demoImageUrl(id: string, type: string) {
   if (type === 'Logo') return `${DEMO_SERVER}/img/${id}-Logo.png`
@@ -24,7 +26,7 @@ const people = (item: DemoTitle): Person[] => item.cast.map((Name, i) => ({ Id: 
 function title(t: DemoTitle, Type: string, added: number): BaseItem {
   return {
     Id: t.id, Name: t.name, Type, ProductionYear: t.year, Genres: t.genres, CommunityRating: t.rating, OfficialRating: 'FSK 12',
-    Overview: t.overview, Taglines: [t.tagline], People: people(t), Studios: [{ Name: 'BurrowCinema Demo' }],
+    Overview: t.overview, Taglines: [t.tagline], People: people(t), Studios: [{ Name: 'Burrow Cinema Demo' }],
     ImageTags: { Primary: 'p', Logo: 'l' }, BackdropImageTags: ['b'], DateCreated: day(added), PremiereDate: `${t.year}-05-01T00:00:00Z`,
   }
 }

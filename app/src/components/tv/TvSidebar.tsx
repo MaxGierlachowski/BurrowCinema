@@ -94,7 +94,7 @@ export function SidebarLogo() {
     <View className="mb-6 h-12 flex-row items-center gap-4" style={{ width: ITEM, paddingLeft: 12 }}>
       <BurrowMark size={24} color={colors.primary} />
       <Animated.View style={label}>
-        <Text className="text-lg font-bold tracking-tight">BurrowCinema</Text>
+        <Text className="text-lg font-bold tracking-tight">Burrow Cinema</Text>
       </Animated.View>
     </View>
   )

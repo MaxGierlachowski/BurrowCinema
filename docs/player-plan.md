@@ -59,7 +59,7 @@ Regeln:
   * Benachrichtigungen und Hintergrundaufgabe der Auslosung (`useDrawNotifications` nur wenn `!isTV`).
   * Hochformat Sperre.
   * Auslosung in der Navigation.
-* `deviceName` auf TV: `BurrowCinema Android TV` (Jellyfin Dashboard).
+* `deviceName` auf TV: `Burrow Cinema Android TV` (Jellyfin Dashboard).
 
 ### 1.4 DeviceProfile
 
@@ -289,7 +289,7 @@ npx expo install "react-native@npm:react-native-tvos@0.88.1-0"
 -dontwarn com.google.ads.interactivemedia.**
 ```
   Das kostet etwas APK Größe und vermeidet einen zweiten R8 Vorfall wie bei WorkManager. Der Smoke Test läuft mit dem Release Build und würde fehlende Klassen zeigen.
-* Banner erzeugen: `assets/images/tv-banner.png`, 320×180, Hintergrund `#110d0a`, links das App Icon, rechts „BurrowCinema“ in `#f3bd5c`. Zum Beispiel mit ImageMagick `convert` oder Python Pillow, beide sind lokal vorhanden.
+* Banner erzeugen: `assets/images/tv-banner.png`, 320×180, Hintergrund `#110d0a`, links das App Icon, rechts „Burrow Cinema“ in `#f3bd5c`. Zum Beispiel mit ImageMagick `convert` oder Python Pillow, beide sind lokal vorhanden.
 
 ### 3.3 CI `android.yml`
 
@@ -299,7 +299,7 @@ npx expo install "react-native@npm:react-native-tvos@0.88.1-0"
   * Die APK Größe ausgeben.
 * Release Text ergänzen:
   * „Läuft auf Handys und Android TV (64 und 32 Bit ARM).“
-  * „Auf dem TV: APK mit einer Downloader App oder per `adb install` installieren. BurrowCinema erscheint im TV Launcher. Anmeldung per Quick Connect: Code am TV anzeigen und in Jellyfin (Web, Quick Connect) oder in BurrowCinema auf dem Handy unter Einstellungen, TV verbinden, bestätigen.“
+  * „Auf dem TV: APK mit einer Downloader App oder per `adb install` installieren. Burrow Cinema erscheint im TV Launcher. Anmeldung per Quick Connect: Code am TV anzeigen und in Jellyfin (Web, Quick Connect) oder in Burrow Cinema auf dem Handy unter Einstellungen, TV verbinden, bestätigen.“
 
 ### 3.4 Prüfbefehle (Gate für Phase 0 und jeden Checkpoint)
 
@@ -323,7 +323,7 @@ Ein lokaler Gradle Build ist nicht möglich (kein Android SDK), APK und Emulator
 | `app/src/lib/queryKeys.ts` | neu, siehe 4.6 |
 | `app/src/lib/features.ts` | neu: `export const features = { player: true, tvShell: true, quickConnect: true }` als Not Aus für die Nacht |
 | `app/src/lib/haptics.ts` | alle Funktionen No Op, wenn `isTV` |
-| `app/src/lib/platform.ts` | `deviceName` auf TV `BurrowCinema Android TV` |
+| `app/src/lib/platform.ts` | `deviceName` auf TV `Burrow Cinema Android TV` |
 | `app/src/lib/queryClient.ts` | `buster` auf `'0.0.2'`, weil Items jetzt `UserData` und weitere Felder brauchen |
 | `app/src/components/ui/button.tsx` | nutzt intern `Focusable`, also Fokusring auf TV und auf dem Handy unverändert |
 | `app/src/app/_layout.tsx` | neue Stack Screens im geschützten Bereich: `player/[id]` (`animation: 'fade'`, `gestureEnabled: false`, `statusBarHidden: true`, `navigationBarHidden: true`), `season/[id]`, `person/[id]`, `library/[type]` (alle `slide_from_right`). Hochformat Sperre auf dem Handy. `useDrawNotifications(ready && !!session && !isTV)` |

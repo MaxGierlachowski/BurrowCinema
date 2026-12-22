@@ -69,7 +69,7 @@ function Chat() {
           onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         >
           <PageHeader title={t('Hilfe und Support')} subtitle={`${t('Die Antwort erscheint hier.')} ${t('Bitte keine Passwörter oder API Keys schicken.')}`} />
-          <Bubble text={t('Hallo! Wobei können wir helfen?')} fromTeam author="BurrowCinema" at={0} />
+          <Bubble text={t('Hallo! Wobei können wir helfen?')} fromTeam author="Burrow Cinema" at={0} />
           {messages.map(({ id, ...message }) => (
             <Bubble key={id} {...message} />
           ))}
