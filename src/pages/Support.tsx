@@ -34,7 +34,9 @@ export default function Support() {
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [messages.length])
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [messages.length])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
