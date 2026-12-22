@@ -22,6 +22,8 @@ type Platform = {
   notify: Notify
   /** Address of the draw server when the app is served by the all in one container. */
   bundledServer?: string
+  /** Server of the support chat, set at build time. Without it the apps hide the chat. */
+  supportServer?: string
   /** True where the page itself runs on https and therefore cannot call http servers (browsers). */
   blocksInsecureRequests: boolean
 }

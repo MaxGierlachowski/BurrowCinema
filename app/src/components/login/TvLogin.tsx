@@ -1,8 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient'
+import { router } from 'expo-router'
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
 import { login, type Session } from '@shared/jellyfin'
 import { load } from '@shared/storage'
+import { supportAvailable } from '@shared/support'
 import { colors } from '@shared/theme'
 import { Logo } from '@/components/BurrowMark'
 import { errorText, QuickConnectCode, useQuickConnect } from '@/components/login/QuickConnectPanel'
@@ -91,6 +93,11 @@ function ServerStep({ server, onChange, onNext, onDemo }: { server: string; onCh
       <Button variant="ghost" size="lg" onPress={onDemo}>
         {t('Ohne Server: Demo ansehen')}
       </Button>
+      {supportAvailable() && (
+        <Button variant="ghost" size="lg" onPress={() => router.push('/support')}>
+          {t('Hilfe und Support')}
+        </Button>
+      )}
     </Card>
   )
 }

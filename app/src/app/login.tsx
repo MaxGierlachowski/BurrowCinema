@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { Eye, EyeOff } from 'lucide-react-native'
 import { useRef, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
@@ -6,6 +7,7 @@ import { demoSession } from '@shared/demo'
 import { useAuth } from '@shared/hooks/useAuth'
 import { login, type Session } from '@shared/jellyfin'
 import { load, save } from '@shared/storage'
+import { supportAvailable } from '@shared/support'
 import { colors } from '@shared/theme'
 import { Logo, PeekingEars } from '@/components/BurrowMark'
 import { errorText, QuickConnectPanel } from '@/components/login/QuickConnectPanel'
@@ -153,6 +155,11 @@ export default function Login() {
               <Button variant="ghost" onPress={startDemo}>
                 {t('Demo ansehen')}
               </Button>
+              {supportAvailable() && (
+                <Button variant="ghost" onPress={() => router.push('/support')}>
+                  {t('Hilfe und Support')}
+                </Button>
+              )}
             </View>
           </View>
         </ScrollView>

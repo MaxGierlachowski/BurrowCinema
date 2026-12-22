@@ -7,16 +7,17 @@ import { getDrawServer, listDraws } from '@shared/draws'
 import type { Session } from '@shared/jellyfin'
 import { load } from '@shared/storage'
 import { syncSettings } from '@shared/userSettings'
-import { notifyInvitation, scheduleDrawReminders, takeNewInvitations, useNotificationTaps } from './notifications'
+import { notifyInvitation, notifySupportReply, scheduleDrawReminders, takeNewInvitations, useNotificationTaps } from './notifications'
 
 const TASK = 'burrowcinema-draws'
 
 /**
- * Runs every now and then while the app is closed: looks for new invitations and keeps the
+ * Runs every now and then while the app is closed: looks for support replies and new invitations and keeps the
  * start and end reminders in sync. Defined at module level so it also exists in a headless start.
  */
 TaskManager.defineTask(TASK, async () => {
   try {
+    await notifySupportReply()
     const session = load<Session | null>('bc.session', null)
     if (!session) return BackgroundTask.BackgroundTaskResult.Success
     await syncSettings(session)

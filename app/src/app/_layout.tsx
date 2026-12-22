@@ -102,6 +102,7 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" options={{ animation: 'fade' }} />
         </Stack.Protected>
+        <Stack.Screen name="support" options={{ animation: PUSH }} />
       </Stack>
       <CastMiniBar />
     </CastPlaybackProvider>

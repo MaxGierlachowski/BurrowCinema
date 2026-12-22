@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Bug, CircleCheck, KeyRound, LogOut, Scale } from 'lucide-react-native'
+import { Bug, CircleCheck, KeyRound, LogOut, MessageCircle, Scale } from 'lucide-react-native'
 import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner-native'
@@ -8,6 +8,7 @@ import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
 import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
+import { supportAvailable } from '@shared/support'
 import { NotificationsCard } from '@/components/draws/NotificationsCard'
 import { BackButton } from '@/components/media/DetailLayout'
 import { PlaybackSettingsCard } from '@/components/player/PlaybackSettingsCard'
@@ -105,6 +106,18 @@ function DiagnosticsCard() {
   )
 }
 
+function SupportCard() {
+  return (
+    <Card>
+      <CardTitle>{t('Hilfe und Support')}</CardTitle>
+      <CardDescription>{t('Etwas klappt nicht oder dir fehlt etwas? Schreib uns direkt.')}</CardDescription>
+      <Button variant="secondary" size="lg" icon={MessageCircle} onPress={() => router.push('/support')}>
+        {t('Schreib uns')}
+      </Button>
+    </Card>
+  )
+}
+
 /** Apple TV and iPhone: the player brings open source parts (AetherEngine, FFmpeg) whose licenses must be shown. */
 function LicensesCard() {
   return (
@@ -192,6 +205,7 @@ export default function Settings() {
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}
               {selfUpdates && <UpdateCard />}
+              {supportAvailable() && <SupportCard />}
               {diagnosticsAvailable && <DiagnosticsCard />}
               {Platform.OS === 'ios' && <LicensesCard />}
               <Text className="px-1 text-xs text-muted-foreground">

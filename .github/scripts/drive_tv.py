@@ -61,6 +61,7 @@ def login():
         key('KEYCODE_DPAD_DOWN')  # some TVs only show focus after the first key
     check('a node is focused on the login screen', focused())
     check('server step offers the demo', find('Ohne Server: Demo ansehen'))
+    check('server step offers the support', find('Hilfe und Support'))
     # The server field is the first input; typed keys reach a focused field without opening the keyboard.
     for _ in range(4):
         fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
@@ -341,6 +342,11 @@ def tour():
         if sidebar(label):
             shot(f'tour-{label.lower()}')
             if label == 'Einstellungen':
+                if focus_to('Schreib uns', 'DOWN', 40):
+                    key('KEYCODE_DPAD_CENTER', pause=3)
+                    check('support hands over to the phone', find('Scanne den Code mit dem Handy und schreib uns dort.'))
+                    shot('tour-support')
+                    key('KEYCODE_BACK', pause=3)
                 key('KEYCODE_BACK', pause=3)
 
 

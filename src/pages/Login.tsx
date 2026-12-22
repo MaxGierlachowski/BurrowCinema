@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { Logo } from '@/components/AppShell'
 import { PeekingEars } from '@/components/BurrowMark'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { demoSession } from '@shared/demo'
 import { useAuth } from '@shared/hooks/useAuth'
 import { login } from '@shared/jellyfin'
 import { isMixedContent, load, normalizeUrl, save } from '@shared/storage'
+import { supportAvailable } from '@shared/support'
 
 export default function Login() {
   const { session, signIn } = useAuth()
@@ -115,6 +116,13 @@ export default function Login() {
             <Button variant="link" className="px-1" onClick={() => signIn(demoSession)}>
               Demo ansehen
             </Button>
+            {supportAvailable() && (
+              <div>
+                <Button variant="link" className="px-1" asChild>
+                  <Link to="/support">Hilfe und Support</Link>
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>

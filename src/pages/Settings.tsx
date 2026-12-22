@@ -1,5 +1,6 @@
-import { Check, Copy, LogOut } from 'lucide-react'
+import { Check, Copy, LogOut, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Page, PageHeader } from '@/components/AppShell'
 import { PasswordDialog } from '@/components/PasswordDialog'
 import { PlayDefaultsCard } from '@/components/PlayDefaultsCard'
@@ -11,6 +12,7 @@ import { useAuth, useSession } from '@shared/hooks/useAuth'
 import { ARR_LABEL, getArrSettings, type ArrKind } from '@shared/arr'
 import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
+import { supportAvailable } from '@shared/support'
 
 function ArrCard({ kind }: { kind: ArrKind }) {
   const [connected, setConnected] = useState(() => Boolean(getArrSettings()[kind]))
@@ -80,6 +82,24 @@ function McpCard() {
   )
 }
 
+function SupportCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Hilfe und Support</CardTitle>
+        <CardDescription>Etwas klappt nicht oder dir fehlt etwas? Schreib uns direkt.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="secondary" size="lg" asChild>
+          <Link to="/support">
+            <MessageCircle /> Schreib uns
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function Settings() {
   const session = useSession()
   const demo = isDemo(session)
@@ -112,6 +132,7 @@ export default function Settings() {
         <PlayDefaultsCard />
         <DrawServerCard />
         <McpCard />
+        {supportAvailable() && <SupportCard />}
         <p className="px-1 text-xs text-muted-foreground">
           API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und
           sind auf allen Geräten verfügbar.
