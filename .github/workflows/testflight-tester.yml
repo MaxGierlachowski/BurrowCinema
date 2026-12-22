@@ -1,6 +1,6 @@
 name: TestFlight tester
 
-# Invites a person to App Store Connect and, once accepted, adds them to the TestFlight group "Intern".
+# Adds a person to the external TestFlight group "Extern" (and sends the newest build to Beta App Review once).
 # The address is read from the event and masked, it never shows up in the log.
 on:
   workflow_dispatch:

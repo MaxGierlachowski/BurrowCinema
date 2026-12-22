@@ -1,15 +1,20 @@
-// Brings one person into the internal TestFlight group "Intern": invites them to App Store Connect (role Marketing,
-// only this app) and adds them to the group once they have accepted. Run it again after they accepted.
-// Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and TESTER_EMAIL. Never prints the address.
+// Invites one person to the external TestFlight group "Extern": creates the group if needed, adds the newest build
+// with test notes, sends it to Beta App Review once and adds the tester. Apple mails the invitation as soon as the
+// build passes the review. Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and TESTER_EMAIL. Never prints the address.
 import { createPrivateKey, sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-const { bundleId } = JSON.parse(readFileSync('store/appstore/app.json', 'utf8'))
+const config = JSON.parse(readFileSync('store/appstore/app.json', 'utf8'))
 const email = process.env.TESTER_EMAIL.trim().toLowerCase()
 const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1)
 const [local, domain] = email.split('@')
-const firstName = capital(local.split(/[._+]/)[0])
-const lastName = capital(domain.split('.')[0])
+const tester = { email, firstName: capital(local.split(/[._+]/)[0]), lastName: capital(domain.split('.')[0]) }
+const WHAT_TO_TEST = {
+  'de-DE': 'Bitte alles ausprobieren, vor allem Abspielen, Downloads und den Demo Modus. Feedback gern direkt über TestFlight.',
+  'en-US': 'Please try everything, especially playback, downloads and the demo mode. Feedback is welcome through TestFlight.',
+}
+// Beta app description: first paragraph of the store description
+const description = (locale) => readFileSync(`store/appstore/${locale}/description.txt`, 'utf8').split('\n\n')[0].trim()
 
 function token() {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -29,26 +34,45 @@ async function api(method, path, body) {
   if (!res.ok) throw new Error(`${method} ${path.split('?')[0]}: ${res.status} ${(await res.text()).replaceAll(email, '<email>')}`)
   return res.status === 204 ? null : res.json()
 }
-const query = encodeURIComponent(email)
+const data = (type, attributes, relationships, id) => ({ data: { type, id, attributes, relationships } })
+const rel = (type, id) => ({ data: { type, id } })
 
-const app = (await api('GET', `/v1/apps?filter[bundleId]=${bundleId}`)).data[0]
-const group = (await api('GET', `/v1/apps/${app.id}/betaGroups`)).data.find((g) => g.attributes.name === 'Intern')
-const user = (await api('GET', `/v1/users?filter[username]=${query}`)).data[0]
+const app = (await api('GET', `/v1/apps?filter[bundleId]=${config.bundleId}`)).data[0]
 
-if (user) {
-  await api('POST', '/v1/betaTesters', {
-    data: { type: 'betaTesters', attributes: { email, firstName, lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } },
-  })
-  console.log('User exists, added to TestFlight group Intern.')
-} else if ((await api('GET', `/v1/userInvitations?filter[email]=${query}`)).data.length) {
-  console.log('Invitation is still open. Run again once it is accepted.')
-} else {
-  await api('POST', '/v1/userInvitations', {
-    data: {
-      type: 'userInvitations',
-      attributes: { email, firstName, lastName, roles: ['MARKETING'], allAppsVisible: false, provisioningAllowed: false },
-      relationships: { visibleApps: { data: [{ type: 'apps', id: app.id }] } },
-    },
-  })
-  console.log('Invited to App Store Connect. Run again once the invitation is accepted.')
+let group = (await api('GET', `/v1/apps/${app.id}/betaGroups`)).data.find((g) => g.attributes.name === 'Extern')
+group ??= (await api('POST', '/v1/betaGroups', data('betaGroups', { name: 'Extern' }, { app: rel('apps', app.id) }))).data
+console.log('Group Extern ready')
+
+const appLocs = (await api('GET', `/v1/apps/${app.id}/betaAppLocalizations`)).data
+for (const locale of Object.keys(WHAT_TO_TEST)) {
+  const attributes = { description: description(locale) }
+  const existing = appLocs.find((l) => l.attributes.locale === locale)
+  if (existing) await api('PATCH', `/v1/betaAppLocalizations/${existing.id}`, data('betaAppLocalizations', attributes, undefined, existing.id))
+  else await api('POST', '/v1/betaAppLocalizations', data('betaAppLocalizations', { ...attributes, locale }, { app: rel('apps', app.id) }))
 }
+
+const build = (await api('GET', `/v1/builds?filter[app]=${app.id}&filter[processingState]=VALID&sort=-uploadedDate&limit=1`)).data[0]
+const buildLocs = (await api('GET', `/v1/builds/${build.id}/betaBuildLocalizations`)).data
+for (const [locale, whatsNew] of Object.entries(WHAT_TO_TEST)) {
+  const existing = buildLocs.find((l) => l.attributes.locale === locale)
+  if (existing) await api('PATCH', `/v1/betaBuildLocalizations/${existing.id}`, data('betaBuildLocalizations', { whatsNew }, undefined, existing.id))
+  else await api('POST', '/v1/betaBuildLocalizations', data('betaBuildLocalizations', { whatsNew, locale }, { build: rel('builds', build.id) }))
+}
+await api('POST', `/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] })
+console.log(`Build ${build.attributes.version} in group Extern`)
+
+const submission = await api('GET', `/v1/builds/${build.id}/betaAppReviewSubmission`).catch(() => null)
+if (submission?.data) {
+  console.log(`Beta App Review: ${submission.data.attributes.betaReviewState}`)
+} else {
+  const detail = (await api('GET', `/v1/apps/${app.id}/betaAppReviewDetail`)).data
+  await api('PATCH', `/v1/betaAppReviewDetails/${detail.id}`, data('betaAppReviewDetails', { notes: config.reviewNotes, demoAccountRequired: false }, undefined, detail.id))
+  await api('POST', '/v1/betaAppReviewSubmissions', data('betaAppReviewSubmissions', undefined, { build: rel('builds', build.id) }))
+    .then(() => console.log('Sent to Beta App Review'))
+    .catch((err) => console.log(`Beta App Review not sent: ${err.message}`))
+}
+
+const existing = (await api('GET', `/v1/betaTesters?filter[email]=${encodeURIComponent(email)}`)).data[0]
+if (existing) await api('POST', `/v1/betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: existing.id }] })
+else await api('POST', '/v1/betaTesters', data('betaTesters', tester, { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } }))
+console.log('Tester added to group Extern')
