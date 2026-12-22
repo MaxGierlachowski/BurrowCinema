@@ -1,7 +1,7 @@
 name: Store metadata
 
 # Uploads the store texts and pictures from store/ to App Store Connect and Google Play (scripts in
-# .github/scripts/store). Nothing is submitted or published.
+# .github/scripts/store). Nothing is submitted or published, except the Play listing when send_for_review is set.
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +10,10 @@ on:
         type: choice
         options: [both, appstore, play]
         default: both
+      send_for_review:
+        description: Send the Play listing to Google for review
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,3 +44,4 @@ jobs:
       - run: node .github/scripts/store/play.mjs
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_SEND_FOR_REVIEW: ${{ inputs.send_for_review }}
