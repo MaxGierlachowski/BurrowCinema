@@ -344,7 +344,7 @@ def tour():
             if label == 'Einstellungen':
                 if focus_to('Schreib uns', 'DOWN', 40):
                     key('KEYCODE_DPAD_CENTER', pause=3)
-                    check('support shows the QR code', find('QR Code für den Support'))
+                    check('support hands over to the phone', find('Scanne den Code mit dem Handy und schreib uns dort.'))
                     shot('tour-support')
                     key('KEYCODE_BACK', pause=3)
                 key('KEYCODE_BACK', pause=3)
