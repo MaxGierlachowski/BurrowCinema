@@ -302,7 +302,9 @@ function radarr(res, p, q, m, body) {
 let sessionCounter = 0
 let connectPolls = 0
 
+const supportChat = []
 const report = {
+  supportMessages: [],
   playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
   // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
@@ -511,6 +513,17 @@ function handle(req, res, body) {
   if (p === '/__report') return json(res, report)
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
   if (p.startsWith('/sonarr/')) return sonarr(res, p, q, m, body)
+  // Support chat of the BurrowCinema server: every message gets an answer.
+  if (p === '/api/support/messages') {
+    if (m === 'POST') {
+      const { text, app } = JSON.parse(body)
+      report.supportMessages.push({ text, app, device: req.headers['x-support-device'] })
+      const add = (message) => supportChat.push({ id: supportChat.length + 1, at: Date.now(), ...message })
+      add({ text, fromTeam: false, author: null })
+      add({ text: 'Danke, wir schauen nach', fromTeam: true, author: 'Support' })
+    }
+    return json(res, supportChat)
+  }
   if (p === '/System/Info/Public') return json(res, { ServerName: 'Mock', Version: '10.11.5', Id: 'mock', StartupWizardCompleted: true })
   if (p === '/Users/AuthenticateByName') {
     const { Username, Pw } = JSON.parse(body || '{}')

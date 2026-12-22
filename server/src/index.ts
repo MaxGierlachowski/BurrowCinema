@@ -8,6 +8,7 @@ import { createDraw, deleteDraw, drawStats, endDraw, getDraw, listDraws, swipe, 
 import { addItem, deleteFolder, listFolders, removeItem, renameFolder, shareFolder } from './folders.ts'
 import { mountMcp } from './mcp.ts'
 import { mountOAuth } from './oauth.ts'
+import { mountSupport } from './support.ts'
 
 const JELLYFIN_URL = (process.env.JELLYFIN_URL ?? '').replace(/\/+$/, '')
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN ?? 'https://maxgierlachowski.github.io').split(',')
@@ -37,6 +38,7 @@ const app = new Hono<{ Variables: { user: User } }>()
 
 app.use('/api/*', cors({ origin: ALLOWED_ORIGINS, allowMethods: ['GET', 'POST', 'PUT', 'DELETE'] }))
 app.get('/api/health', (c) => c.json({ ok: true }))
+mountSupport(app)
 app.use('/api/*', async (c, next) => {
   c.set('user', await identify(c.req.header('Authorization')))
   await next()

@@ -5,6 +5,7 @@ import { createHashRouter, Navigate, RouterProvider } from 'react-router'
 import { AppShell } from '@/components/AppShell'
 import { BurrowMark } from '@/components/BurrowMark'
 import { Toaster } from '@/components/ui/sonner'
+import { getLanguage, setLanguage } from '@shared/i18n'
 import { configurePlatform } from '@shared/platform'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
 import { rememberBundledServer } from '@shared/draws'
@@ -22,6 +23,7 @@ import Login from '@/pages/Login'
 import NewDraw from '@/pages/NewDraw'
 import Search from '@/pages/Search'
 import Settings from '@/pages/Settings'
+import Support from '@/pages/Support'
 import { toast } from 'sonner'
 import './index.css'
 
@@ -32,7 +34,14 @@ configurePlatform({
   blocksInsecureRequests: location.protocol === 'https:',
   // The all in one Docker image serves the app and the API from the same address.
   bundledServer: import.meta.env.VITE_SAME_ORIGIN_API === 'true' ? location.origin : undefined,
+  supportServer: import.meta.env.VITE_SUPPORT_SERVER || undefined,
 })
+
+// The web app is German, but the support page is linked from the English store pages as well.
+if (location.hash.startsWith('#/support')) {
+  setLanguage(navigator.language)
+  document.documentElement.lang = getLanguage()
+}
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5 * 60_000, retry: 1, refetchOnWindowFocus: false } },
@@ -65,6 +74,8 @@ function Protected() {
 
 const router = createHashRouter([
   { path: '/login', element: <Login /> },
+  // Open to everyone: the store pages and the QR code on the TV lead here.
+  { path: '/support', element: <Support /> },
   {
     element: <Protected />,
     children: [

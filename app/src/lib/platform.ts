@@ -30,6 +30,7 @@ configurePlatform({
       },
   deviceName: `BurrowCinema ${isTV ? (Platform.OS === 'ios' ? 'Apple TV' : 'Android TV') : Platform.OS === 'ios' ? 'iOS' : 'Android'}`,
   notify: { success: (m) => toast.success(m), error: (m) => toast.error(m), warning: (m) => toast.warning(m) },
+  supportServer: process.env.EXPO_PUBLIC_SUPPORT_SERVER || undefined,
   // Native apps may talk to http servers in the home network.
   blocksInsecureRequests: false,
 })

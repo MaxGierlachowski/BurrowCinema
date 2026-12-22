@@ -349,8 +349,34 @@ def demo_mode():
     check('back at the login after the demo', wait_for('Benutzername', 15))
 
 
+def support_chat():
+    """Hilfe und Support on the login screen: write a message without being signed in and see the answer."""
+    step('support chat')
+    if not check('login offers Hilfe und Support', find_scrolling('Hilfe und Support', 3) is not None):
+        return
+    tap_text('Hilfe und Support')
+    if check('support chat greets', wait_for('Hallo! Wobei können wir helfen?', 10)):
+        field = next((n for n in nodes() if n.get('class') == 'android.widget.EditText'), None)
+        if check('support chat has a message field', field is not None):
+            tap(field)
+            time.sleep(1)
+            sh('input', 'text', 'Testnachricht')
+            time.sleep(1)
+            shot('support-typing')
+            tap_text('Senden')
+            time.sleep(2)
+            allow_notifications()
+            check('support answer shown', wait_for('Danke, wir schauen nach', 10))
+            check('support message sent once', len(report().get('supportMessages', [])) == 1, str(report().get('supportMessages')))
+            hide_keyboard()
+            shot('support-answer')
+    tap_text('Zurück')
+    check('back at the login after the support chat', wait_for('Benutzername', 10))
+
+
 def login_and_tabs():
     update_prompt()
+    support_chat()
     demo_mode()
     for index, value in enumerate(['http://10.0.2.2:8096', 'max', 'secret']):
         fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']

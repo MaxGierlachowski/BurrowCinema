@@ -56,6 +56,7 @@ jobs:
         # The release number goes into the JS bundle, so the app can compare it with the newest GitHub release.
         env:
           EXPO_PUBLIC_RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
+          EXPO_PUBLIC_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
           # One APK per ABI next to the universal one (plugins/withAbiSplits.js); the updater picks its own.
           BC_ABI_SPLITS: '1'
         # Phones are arm64, but many TV boxes still run a 32 bit system, so armeabi-v7a is built too.

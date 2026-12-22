@@ -44,6 +44,8 @@ jobs:
         # An old release number, so the drivers see the update prompt and can test the update.
         env:
           EXPO_PUBLIC_RELEASE: '001'
+          # The mock also answers the support chat.
+          EXPO_PUBLIC_SUPPORT_SERVER: http://10.0.2.2:8096
           # December easter egg: the first sleigh flies while the TV driver is on the start screen.
           EXPO_PUBLIC_SLEIGH_DELAY: '200'
         run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon

@@ -8,7 +8,7 @@ import { t } from '@shared/i18n'
 const QUIET = 2 // light border in modules, scanners need it
 
 /** Black on white QR code, drawn with one SVG path. */
-export function QrCode({ value, size }: { value: string; size: number }) {
+export function QrCode({ value, size, label = t('QR Code für Quick Connect') }: { value: string; size: number; label?: string }) {
   const { count, path } = useMemo(() => {
     const { modules } = create(value, { errorCorrectionLevel: 'M' })
     let d = ''
@@ -21,7 +21,7 @@ export function QrCode({ value, size }: { value: string; size: number }) {
   }, [value])
 
   return (
-    <View accessibilityLabel={t('QR Code für Quick Connect')} style={{ width: size, height: size }}>
+    <View accessibilityLabel={label} style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`}>
         <Rect width={count} height={count} fill="#ffffff" />
         <Path d={path} fill="#000000" />

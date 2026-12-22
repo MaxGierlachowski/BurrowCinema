@@ -37,9 +37,9 @@ zurückgesetzt werden.
   auf ‚Demo ansehen‘ tippen (auf dem TV: ‚Ohne Server: Demo ansehen‘). Die App startet dann mit ausgedachten Filmen und
   Serien und zeigt alles, was ein angemeldeter Nutzer sieht. Beenden unter Einstellungen, Demo beenden.“
 - **Werbung**: keine.
-- **Datensicherheit**: Die App überträgt nichts an den Entwickler. Daten gehen nur an Server, die der Nutzer selbst
-  einträgt (Jellyfin, optional BurrowCinema Server, Radarr, Sonarr). Je nach Auslegung von Google: „Keine Daten
-  erhoben“, oder Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
+- **Datensicherheit**: An den Entwickler gehen nur Nachrichten aus dem Support Chat: Nachrichten → „Andere In App
+  Nachrichten“ und „Geräte- oder andere IDs“ (zufällige Kennung), erhoben, nicht geteilt, optional, Zweck App Funktionen,
+  verschlüsselt übertragen, Löschung auf Anfrage. Alles andere geht nur an Server, die der Nutzer selbst einträgt (Jellyfin, optional BurrowCinema Server, Radarr, Sonarr). Je nach Auslegung von Google dazu Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
   übertragen, wenn der Server HTTPS nutzt.
 - **Altersfreigabe**: Fragebogen ausfüllen; die App zeigt Inhalte des eigenen Servers, keine eigenen Inhalte.
 - **Zielgruppe**: ab 18 (Medieninhalte des eigenen Servers).

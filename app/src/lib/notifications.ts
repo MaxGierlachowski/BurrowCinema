@@ -4,10 +4,12 @@ import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import type { DrawSummary } from '@shared/draws'
 import { load, save } from '@shared/storage'
+import { takeNewReply } from '@shared/support'
 import { isTV } from '@/lib/tv'
 import { t } from '@shared/i18n'
 
 const CHANNEL = 'draws'
+const SUPPORT_CHANNEL = 'support'
 const ASKED_KEY = 'bc.notifications.asked'
 const seenKey = (userId: string) => `bc.draws.seen.${userId}`
 const startId = (id: string) => `draw-start-${id}`
@@ -39,6 +41,7 @@ export async function ensureChannel() {
     description: t('Einladungen, Start und Ende von Auslosungen'),
     importance: AndroidImportance.HIGH,
   })
+  await setNotificationChannelAsync(SUPPORT_CHANNEL, { name: t('Support Antworten'), importance: AndroidImportance.HIGH })
 }
 
 export const getPermission = async () => (await notifications()).getPermissionsAsync()
@@ -109,6 +112,18 @@ export async function notifyInvitation(draw: DrawSummary) {
     identifier: `draw-invite-${draw.id}`,
     content: { title: t`Neue Auslosung von ${draw.owner.name}: ${draw.title}`, body: t('Jetzt swipen und mitentscheiden'), data: urlData(draw.id) },
     trigger: { channelId: CHANNEL },
+  })
+}
+
+/** Background check: the newest reply in the support chat, once. */
+export async function notifySupportReply() {
+  const reply = await takeNewReply().catch(() => undefined)
+  if (!reply) return
+  const { scheduleNotificationAsync } = await notifications()
+  await scheduleNotificationAsync({
+    identifier: 'support-reply',
+    content: { title: t('Antwort vom Support'), body: reply.text, data: { url: '/support' } },
+    trigger: { channelId: SUPPORT_CHANNEL },
   })
 }
 

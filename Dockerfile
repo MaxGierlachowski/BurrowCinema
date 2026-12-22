@@ -24,4 +24,5 @@ ENV NODE_ENV=production DATA_DIR=/data PORT=8787 NODE_NO_WARNINGS=1
 VOLUME /data
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://localhost:8787/api/health || exit 1
-CMD ["node", "src/index.ts"]
+# Settings can also come from a file mounted at /app/.env.
+CMD ["node", "--env-file-if-exists=.env", "src/index.ts"]

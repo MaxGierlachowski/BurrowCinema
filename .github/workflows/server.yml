@@ -5,9 +5,9 @@ name: Server
 on:
   push:
     branches: [main]
-    paths: [server/**, .github/scripts/mcp-flow.mjs, .github/scripts/mock-jellyfin.cjs, .github/workflows/server.yml]
+    paths: [server/**, .github/scripts/mcp-flow.mjs, .github/scripts/support-flow.mjs, .github/scripts/mock-jellyfin.cjs, .github/workflows/server.yml]
   pull_request:
-    paths: [server/**, .github/scripts/mcp-flow.mjs, .github/scripts/mock-jellyfin.cjs, .github/workflows/server.yml]
+    paths: [server/**, .github/scripts/mcp-flow.mjs, .github/scripts/support-flow.mjs, .github/scripts/mock-jellyfin.cjs, .github/workflows/server.yml]
   workflow_dispatch:
 
 jobs:
@@ -35,6 +35,9 @@ jobs:
           node .github/scripts/mcp-flow.mjs
         env:
           NODE_NO_WARNINGS: 1
+
+      - name: Run the support chat
+        run: node .github/scripts/support-flow.mjs
 
       - name: Server log
         if: always()

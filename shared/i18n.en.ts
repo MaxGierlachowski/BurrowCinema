@@ -616,6 +616,25 @@ export const en: Record<string, string> = {
   'API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.':
     'API keys, server addresses and folders are saved in your Jellyfin profile and are available on all devices.',
 
+  // Support chat
+  'Hilfe und Support': 'Help and support',
+  'Etwas klappt nicht oder dir fehlt etwas? Schreib uns direkt.': 'Something not working or missing? Message us directly.',
+  'Schreib uns': 'Message us',
+  'Hallo! Wobei können wir helfen?': 'Hi! How can we help?',
+  'Bitte keine Passwörter oder API Keys schicken.': 'Please do not send passwords or API keys.',
+  'Die Antwort erscheint hier.': 'The reply appears here.',
+  'Die Antwort erscheint hier in diesem Browser. Schau später einfach noch einmal vorbei.': 'The reply appears here in this browser. Just check back later.',
+  'Nachricht': 'Message',
+  'Nachricht schreiben': 'Write a message',
+  'Senden': 'Send',
+  'Der Support ist gerade nicht erreichbar.': 'Support cannot be reached right now.',
+  'Problem auf GitHub melden': 'Report a problem on GitHub',
+  'Scanne den Code mit dem Handy und schreib uns dort.': 'Scan the code with your phone and message us there.',
+  'QR Code für den Support': 'QR code for support',
+  'Support Antworten': 'Support replies',
+  'Antwort vom Support': 'Reply from support',
+  'Datenschutz': 'Privacy',
+
   // App update and crash
   'GitHub antwortet mit {0}': 'GitHub responded with {0}',
   'Kein Release gefunden': 'No release found',
