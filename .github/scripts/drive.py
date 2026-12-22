@@ -940,7 +940,9 @@ def app_update():
             break
     # Either the install dialog or Android's question to allow installs from Burrow Cinema.
     check('APK downloaded and handed to the Android installer', 'packageinstaller' in focus, focus, must=False)
-    key('KEYCODE_BACK', 'KEYCODE_BACK')
+    # Without the installer in front (e.g. no download), back would close the app itself.
+    if 'packageinstaller' in focus:
+        key('KEYCODE_BACK', 'KEYCODE_BACK')
 
 
 def audio_fallback():
