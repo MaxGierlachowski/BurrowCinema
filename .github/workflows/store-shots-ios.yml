@@ -68,4 +68,5 @@ jobs:
         run: |
           git add store/graphics/ios-*
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "iOS Screenshots für den App Store"
+          git pull --rebase origin "$GITHUB_REF_NAME"
           git push

@@ -5,9 +5,9 @@
 #   ios-build.sh upload   signed archive, uploaded to App Store Connect for TestFlight
 #
 # upload needs APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (content of the .p8 file of an
-# App Store Connect team key with the Admin role, so Xcode may fetch the App Store profile itself) and the
-# Apple Distribution certificate in the keychain (ios.yml imports IOS_DIST_P12). The archive is signed with that
-# certificate directly, so no development certificate is needed or created.
+# App Store Connect team key with the Admin role) and the Apple Distribution certificate in the keychain (ios.yml
+# imports IOS_DIST_P12). ios-profile.mjs fetches the App Store profile and switches only the app target to
+# manual signing with it, so no development certificate is needed or created.
 # BUILD_NUMBER becomes CFBundleVersion and has to grow with every upload.
 set -euo pipefail
 cd "$(dirname "$0")/../../app/ios"
@@ -27,7 +27,10 @@ printf '%s\n' "$ASC_KEY_P8" > "$key"
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 archive="$RUNNER_TEMP/$scheme.xcarchive"
 
-xcodebuild "${build[@]}" "${auth[@]}" -archivePath "$archive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" archive
+bundle_id=$(node -p "require('../app.json').expo.ios.bundleIdentifier")
+profile=$(node ../../.github/scripts/ios-profile.mjs "$bundle_id" "$scheme.xcodeproj" "$scheme")
+
+xcodebuild "${build[@]}" -archivePath "$archive" archive
 
 cat > "$RUNNER_TEMP/export.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -37,7 +40,9 @@ cat > "$RUNNER_TEMP/export.plist" <<EOF
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>upload</string>
   <key>teamID</key><string>$APPLE_TEAM_ID</string>
-  <key>signingStyle</key><string>automatic</string>
+  <key>signingStyle</key><string>manual</string>
+  <key>signingCertificate</key><string>Apple Distribution</string>
+  <key>provisioningProfiles</key><dict><key>$bundle_id</key><string>$profile</string></dict>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict>
 </plist>

@@ -71,4 +71,5 @@ jobs:
           ls -R store/graphics/tv store/graphics/phone
           git add -A store/graphics/tv store/graphics/phone
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Store Screenshots für Android, Deutsch und Englisch"
+          git pull --rebase origin "$GITHUB_REF_NAME"
           git push
