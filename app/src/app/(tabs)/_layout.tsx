@@ -29,6 +29,7 @@ function AppleTvSidebar() {
         name="search"
         options={{ title: t('Suche'), systemImage: 'magnifyingglass', search: true, searchPrompt: t('Filme und Serien suchen') }}
       />
+      <AppleTvTabs.Screen name="discover" options={{ title: t('Entdecken'), systemImage: 'safari' }} />
       <AppleTvTabs.Screen name="movies" options={{ title: t('Filme'), systemImage: 'film' }} />
       <AppleTvTabs.Screen name="series" options={{ title: t('Serien'), systemImage: 'tv' }} />
       <AppleTvTabs.Screen name="folders" options={{ title: t('Ordner'), systemImage: 'folder' }} />
@@ -58,9 +59,14 @@ function PhoneTabs() {
         <NativeTabs.Trigger.Label>{t('Bibliothek')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'film', selected: 'film.fill' }} md="movie" />
       </NativeTabs.Trigger>
+      {/* Phones: search and Entdecken share one tab, TVs have both in the sidebar. */}
       <NativeTabs.Trigger name="search">
-        <NativeTabs.Trigger.Label>{t('Suche')}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
+        <NativeTabs.Trigger.Label>{isTV ? t('Suche') : t('Entdecken')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={isTV ? 'magnifyingglass' : 'safari'} md={isTV ? 'search' : 'explore'} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="discover" hidden={!isTV}>
+        <NativeTabs.Trigger.Label>{t('Entdecken')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="safari" md="explore" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="draws" hidden={isTV}>
         <NativeTabs.Trigger.Label>{t('Auslosung')}</NativeTabs.Trigger.Label>

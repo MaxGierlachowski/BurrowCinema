@@ -9,6 +9,7 @@ import { addItem, deleteFolder, listFolders, removeItem, renameFolder, shareFold
 import { mountMcp } from './mcp.ts'
 import { mountOAuth } from './oauth.ts'
 import { mountSupport } from './support.ts'
+import { mountTmdb } from './tmdb.ts'
 
 const JELLYFIN_URL = (process.env.JELLYFIN_URL ?? '').replace(/\/+$/, '')
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN ?? 'https://maxgierlachowski.github.io').split(',')
@@ -73,6 +74,9 @@ app.delete('/api/draws/:id', (c) => {
   return c.body(null, 204)
 })
 app.get('/api/stats', (c) => c.json(drawStats(c.get('user'))))
+
+// Entdecken: TMDB with the server's key and a cache (tmdb.ts)
+mountTmdb(app)
 
 // Shared folders (logic in folders.ts, shared with the MCP tools)
 app.get('/api/folders', (c) => c.json(listFolders(c.get('user'))))

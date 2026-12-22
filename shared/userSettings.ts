@@ -1,4 +1,5 @@
 import type { ArrKind, ArrSettings, RequestOptions } from './arr'
+import type { DiscoverSettings } from './discover/types'
 import type { PlayDefaults } from './playFlow'
 import { getCustomPref, setCustomPref, type Session } from './jellyfin'
 import { load, save } from './storage'
@@ -11,6 +12,7 @@ export type UserSettings = {
   lastRequest?: Partial<Record<ArrKind, RequestOptions>>
   /** Defaults of the Abspielen button for titles that are not in Jellyfin yet. */
   playDefaults?: PlayDefaults
+  discover?: DiscoverSettings
 }
 
 // Own preferences document, so writes never race with the folders document.

@@ -1,6 +1,6 @@
 import { router, useIsFocused, usePathname } from 'expo-router'
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui'
-import { Download, Film, FolderHeart, House, Search, Settings, Tv } from 'lucide-react-native'
+import { Compass, Download, Film, FolderHeart, House, Search, Settings, Tv } from 'lucide-react-native'
 import { useRef } from 'react'
 import { toast } from 'sonner-native'
 import { libraryHref } from '@/lib/routes'
@@ -45,15 +45,18 @@ export function TvTabs() {
           <TabTrigger name="search" href="/search" asChild>
             <SidebarItem icon={Search} label={t('Suche')} index={1} />
           </TabTrigger>
-          <SidebarItem icon={Film} label={t('Filme')} index={2} onPress={() => router.push(libraryHref('Movie'))} />
-          <SidebarItem icon={Tv} label={t('Serien')} index={3} onPress={() => router.push(libraryHref('Series'))} />
+          <TabTrigger name="discover" href="/discover" asChild>
+            <SidebarItem icon={Compass} label={t('Entdecken')} index={2} />
+          </TabTrigger>
+          <SidebarItem icon={Film} label={t('Filme')} index={3} onPress={() => router.push(libraryHref('Movie'))} />
+          <SidebarItem icon={Tv} label={t('Serien')} index={4} onPress={() => router.push(libraryHref('Series'))} />
           <TabTrigger name="folders" href="/folders" asChild>
-            <SidebarItem icon={FolderHeart} label={t('Ordner')} index={4} />
+            <SidebarItem icon={FolderHeart} label={t('Ordner')} index={5} />
           </TabTrigger>
           <TabTrigger name="downloads" href="/downloads" asChild>
-            <SidebarItem icon={Download} label="Downloads" index={5} />
+            <SidebarItem icon={Download} label="Downloads" index={6} />
           </TabTrigger>
-          <SidebarItem icon={Settings} label={t('Einstellungen')} index={6} onPress={() => router.push('/settings')} />
+          <SidebarItem icon={Settings} label={t('Einstellungen')} index={7} onPress={() => router.push('/settings')} />
         </TabList>
         <TabSlot style={{ flex: 1 }} />
       </Tabs>

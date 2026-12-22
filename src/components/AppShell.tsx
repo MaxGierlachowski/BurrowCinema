@@ -1,11 +1,11 @@
-import { Dices, Download, Film, FolderHeart, Search, Settings } from 'lucide-react'
+import { Compass, Dices, Download, Film, FolderHeart, Settings } from 'lucide-react'
 import { NavLink, Outlet, ScrollRestoration } from 'react-router'
 import { cn } from '@/lib/utils'
 import { BurrowMark } from './BurrowMark'
 
 const NAV = [
   { to: '/', label: 'Bibliothek', icon: Film },
-  { to: '/search', label: 'Suche', icon: Search },
+  { to: '/search', label: 'Entdecken', icon: Compass },
   { to: '/draws', label: 'Auslosung', icon: Dices },
   { to: '/folders', label: 'Ordner', icon: FolderHeart },
   { to: '/downloads', label: 'Downloads', icon: Download },

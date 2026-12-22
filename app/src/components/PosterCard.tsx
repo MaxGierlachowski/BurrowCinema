@@ -53,6 +53,8 @@ export function Poster({ src, title, className }: { src?: string; title: string;
 
 type CardProps = {
   item: FolderItem
+  /** Opens this instead of the item's own page, e.g. an Entdecken title. */
+  href?: string
   badge?: ReactNode
   action?: ReactNode
   /** TV: focus this card when the screen opens or comes back (see useFocusMemory). */
@@ -63,7 +65,7 @@ type CardProps = {
   onFocus?: () => void
 }
 
-export const PosterCard = memo(function PosterCard({ item, badge, action, preferredFocus, onPress, onFocus }: CardProps) {
+export const PosterCard = memo(function PosterCard({ item, href, badge, action, preferredFocus, onPress, onFocus }: CardProps) {
   const session = useSession()
   return (
     <View>
@@ -84,7 +86,7 @@ export const PosterCard = memo(function PosterCard({ item, badge, action, prefer
         onPress={() => {
           haptic.tap()
           onPress?.()
-          router.push(itemLink(item) as Href)
+          router.push((href ?? itemLink(item)) as Href)
         }}
       >
         {({ focused }) => (

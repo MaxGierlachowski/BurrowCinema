@@ -3,7 +3,7 @@ import re, subprocess, time
 from drive import (PKG, SECOND, alive, check, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
                    shot, step, texts, update_prompt, wait_for, wait_report)
 
-SIDEBAR = {'Start', 'Suche', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
+SIDEBAR = {'Start', 'Suche', 'Entdecken', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
 
 
 def in_front():
@@ -92,7 +92,7 @@ def login():
 def home():
     step('home')
     found = texts()
-    for title in ['Start', 'Suche', 'Filme', 'Serien', 'Ordner', 'Einstellungen']:
+    for title in ['Start', 'Suche', 'Entdecken', 'Filme', 'Serien', 'Ordner', 'Einstellungen']:
         check(f'sidebar label {title}', title in found)
     for title in ['Weiterschauen', 'Nächste Folgen', 'Zuletzt hinzugefügt: Filme']:
         check(f'home row {title}', title in found, must=title == 'Weiterschauen')
@@ -338,6 +338,10 @@ def tour():
         time.sleep(4)
         hide_keyboard(when_unknown=False)
         shot('tour-12-search-results')
+    if sidebar('Entdecken'):
+        check('discover on TV: model picks', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20]), must=False)
+        check('discover on TV: first row', wait_for('KI Tipps für dich', 5) or wait_for('Für dich ausgesucht', 5), must=False)
+        shot('tour-discover')
     for label in ['Ordner', 'Downloads', 'Einstellungen']:
         if sidebar(label):
             shot(f'tour-{label.lower()}')

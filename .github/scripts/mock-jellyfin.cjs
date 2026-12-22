@@ -18,6 +18,7 @@ const movies = ['Dune', 'Arrival', 'Her', 'Drive', 'Sicario', 'Whiplash'].map((N
 movies[0].Genres = movies[1].Genres = ['Drama', 'Science Fiction']
 // Dune is also in Radarr (downloaded), so its detail offers a profile switch.
 movies[0].ProviderIds = { Tmdb: '438631' }
+movies[1].ProviderIds = { Tmdb: '1001' }
 movies[0].Trickplay = { 'ms-m0': { 320: { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 6, Interval: 10000 } } }
 movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPositionTicks: 30 * TICKS, Name: 'Mitte' }]
 // Tenet: a Blu-ray remux (mediaSource below), the oldest film, so it is last in every row and moves no other card.
@@ -40,16 +41,98 @@ const segments = { m0: [['Intro', 2, 20]], e1: [['Intro', 2, 20]], e2: [['Intro'
 
 // Per user state, changed by the app.
 const positions = { m1: 20 * TICKS }
-const ratings = {}
+// Stars on five films (not Dune, the phone test rates it), so Entdecken has enough to be personal.
+const ratings = { m1: 10, m2: 8, m3: 8, m4: 6, m5: 2 }
 const played = new Set(['e1'])
 const favorites = new Set()
 // Radarr and Sonarr are set up in the user's profile and point at the small ones below (same server, /radarr and /sonarr).
 const RADARR_URL = process.env.MOCK_RADARR_URL ?? 'http://10.0.2.2:8096/radarr'
+const MOCK_URL = RADARR_URL.replace('/radarr', '')
 const prefs = {
   '/DisplayPreferences/burrowcinema-settings': {
     // 10.0.2.2 is the host as seen from the Android emulator; the server test runs on the host itself.
-    settings: JSON.stringify({ arr: { radarr: { url: RADARR_URL, apiKey: 'test' }, sonarr: { url: RADARR_URL.replace('/radarr', '/sonarr'), apiKey: 'test' } } }),
+    settings: JSON.stringify({
+      arr: { radarr: { url: RADARR_URL, apiKey: 'test' }, sonarr: { url: RADARR_URL.replace('/radarr', '/sonarr'), apiKey: 'test' } },
+      // Entdecken asks the small TMDB and language model below.
+      discover: { tmdb: { url: `${MOCK_URL}/tmdb/3`, apiKey: 'test' }, ai: { url: `${MOCK_URL}/llm/v1`, apiKey: 'test', model: process.env.MOCK_LLM_MODEL ?? 'mock-loop' } },
+    }),
   },
+}
+
+/**
+ * TMDB for Entdecken: made up titles with the posters of the library. Wüstenplanet has Dune's TMDB id and must never
+ * show up (it is in the library); Fjordland has no TVDB id.
+ */
+const tmdbTitle = (id, kind, name, year, genre, rating, art, extra = {}) => ({
+  id, media_type: kind, [kind === 'movie' ? 'title' : 'name']: name, [kind === 'movie' ? 'release_date' : 'first_air_date']: `${year}-03-01`,
+  overview: `${name}: ein ausgedachter Titel für den Test.`, genre_ids: genre, vote_average: rating, vote_count: 900,
+  poster_path: `${MOCK_URL}/Items/${art}/Images/Primary`, backdrop_path: `${MOCK_URL}/Items/${art}/Images/Backdrop`, ...extra,
+})
+const tmdbMovies = [
+  tmdbTitle(9001, 'movie', 'Salzwiesen', 2025, [18], 7.9, 'm1'),
+  tmdbTitle(9002, 'movie', 'Kaltfront', 2026, [53, 18], 7.4, 'm2'),
+  tmdbTitle(438631, 'movie', 'Wüstenplanet', 2021, [878], 7.8, 'm0'),
+  tmdbTitle(9003, 'movie', 'Die Fährfrau', 2024, [18], 8.0, 'm3'),
+  tmdbTitle(9004, 'movie', 'Letzter Halt', 2023, [80, 53], 7.6, 'm4'),
+  tmdbTitle(9005, 'movie', 'Signal 7', 2025, [878], 7.1, 'm5'),
+  tmdbTitle(9006, 'movie', 'Hochwasser', 2026, [18, 53], 7.0, 'm6'),
+]
+const tmdbSeries = [
+  tmdbTitle(7001, 'tv', 'Grenzgänger', 2026, [80, 18], 8.2, 's0', { tvdb: 9701 }),
+  tmdbTitle(7002, 'tv', 'Fjordland', 2024, [18], 8.7, 'm1'),
+  tmdbTitle(7003, 'tv', 'Die Chronik', 2021, [18, 10765], 8.6, 'm2', { tvdb: 9703 }),
+  tmdbTitle(7004, 'tv', 'Kupfer', 2023, [80], 8.5, 'm3', { tvdb: 9704 }),
+]
+const tmdbGenres = {
+  movie: [{ id: 18, name: 'Drama' }, { id: 53, name: 'Thriller' }, { id: 80, name: 'Krimi' }, { id: 878, name: 'Science Fiction' }],
+  tv: [{ id: 18, name: 'Drama' }, { id: 80, name: 'Krimi' }, { id: 10765, name: 'Sci-Fi & Fantasy' }],
+}
+
+function tmdb(res, p, q) {
+  report.tmdbRequests.push(p)
+  if (q.api_key !== 'test') return json(res, { status_message: 'Invalid API key' }, 401)
+  const api = p.replace(/^\/tmdb\/3/, '')
+  const page = (results) => json(res, { page: 1, results, total_pages: 1 })
+  let match
+  if ((match = /^\/genre\/(movie|tv)\/list$/.exec(api))) return json(res, { genres: tmdbGenres[match[1]] })
+  if (api.startsWith('/trending/')) return page([tmdbMovies[0], tmdbSeries[0], tmdbMovies[2], tmdbMovies[1], tmdbSeries[1], tmdbMovies[5]])
+  if (/^\/movie\/(now_playing|upcoming|top_rated)$/.test(api)) return page(tmdbMovies.slice(2))
+  if (/^\/tv\/(on_the_air|top_rated)$/.test(api)) return page(tmdbSeries)
+  if ((match = /^\/discover\/(movie|tv)$/.exec(api))) {
+    const genres = (q.with_genres ?? '').split('|').filter(Boolean).map(Number)
+    const list = match[1] === 'movie' ? tmdbMovies : tmdbSeries
+    return page(list.filter((t) => !genres.length || t.genre_ids.some((g) => genres.includes(g))))
+  }
+  if (/^\/(movie|tv)\/\d+\/recommendations$/.test(api)) return page([tmdbMovies[3], tmdbMovies[2], tmdbMovies[4], tmdbSeries[2], tmdbMovies[6]])
+  if (api === '/search/multi') return page([...tmdbMovies, ...tmdbSeries].filter((t) => (t.title ?? t.name).toLowerCase().includes((q.query ?? '').toLowerCase())))
+  if ((match = /^\/(movie|tv)\/(\d+)$/.exec(api))) {
+    const found = [...tmdbMovies, ...tmdbSeries].find((t) => t.media_type === match[1] && t.id === Number(match[2]))
+    if (!found) return notFound(res)
+    const genres = found.genre_ids.map((id) => [...tmdbGenres.movie, ...tmdbGenres.tv].find((g) => g.id === id))
+    return json(res, { ...found, genres, runtime: 110, number_of_seasons: 1, external_ids: { tvdb_id: found.tvdb ?? null, imdb_id: null } })
+  }
+  return notFound(res)
+}
+
+/**
+ * OpenAI compatible model for the Entdecken picks, chosen by model name: mock-loop calls two tools, then picks two
+ * real titles and one made up id (which the app must drop); mock-401 rejects the key.
+ */
+function llm(res, p, body) {
+  if (p.endsWith('/models')) return json(res, { data: [{ id: 'mock-loop' }] })
+  const request = JSON.parse(body || '{}')
+  report.llmRequests.push({ model: request.model, messages: request.messages.length, tools: (request.tools ?? []).length })
+  if (request.model === 'mock-401') return json(res, { error: { message: 'Incorrect API key' } }, 401)
+  const call = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } })
+  const answered = request.messages.some((m) => m.role === 'tool')
+  const tool_calls = answered
+    ? [call('c3', 'submit_picks', { picks: [
+        { kind: 'movie', id: 9002, reason: 'Spannend wie Sicario, nur kälter' },
+        { kind: 'tv', id: 7001, reason: 'Ein Krimi in acht Folgen' },
+        { kind: 'movie', id: 424242, reason: 'Ausgedacht' },
+      ] })]
+    : [call('c1', 'trending', { kind: 'all' }), call('c2', 'discover', { kind: 'tv', genres: ['Krimi'] })]
+  return json(res, { choices: [{ message: { role: 'assistant', content: null, tool_calls } }], usage: { total_tokens: 1200 } })
 }
 
 // Interstellar is in Radarr and downloading: 42 % of 4 GB, five minutes left.
@@ -304,7 +387,7 @@ let connectPolls = 0
 
 const supportChat = []
 const report = {
-  supportMessages: [],
+  supportMessages: [], tmdbRequests: [], llmRequests: [],
   playing: [], progress: [], stopped: [], streamRequests: [], playbackInfo: [], subtitleRequests: [], trickplayRequests: [], radarrRequests: [], radarrAdds: [], radarrRemoved: [], radarrQueueRemoved: [], radarrProfiles: [], radarrCommands: [], radarrTags: [], radarrGrabs: [], sonarrGrabs: [], radarrDeleted: [], sonarrDeleted: [], sonarrSeasons: [], sonarrEpisodes: [], sonarrCommands: [], ratings: {},
   activeEncodingsDeleted: 0, played: [], favorites: [], authorizedCodes: [], quickConnectLogins: 0,
   // Segments of the two variants of the Apple stream (appleStream below) that the player fetched, and the copy jobs started.
@@ -513,6 +596,8 @@ function handle(req, res, body) {
   if (p === '/__report') return json(res, report)
   if (p.startsWith('/radarr/')) return radarr(res, p, q, m, body)
   if (p.startsWith('/sonarr/')) return sonarr(res, p, q, m, body)
+  if (p.startsWith('/tmdb/3/')) return tmdb(res, p, q)
+  if (p.startsWith('/llm/v1/')) return llm(res, p, body)
   // Support chat of the Burrow Cinema server: every message gets an answer.
   if (p === '/api/support/messages') {
     if (m === 'POST') {

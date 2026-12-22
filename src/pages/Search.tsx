@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { Page } from '@/components/AppShell'
 import { ArrDialog, ConnectedIcon } from '@/components/ArrConnect'
 import { BurrowMark } from '@/components/BurrowMark'
+import { DiscoverSection } from '@/components/Discover'
 import { EmptyState } from '@/components/EmptyState'
 import { PosterCard, PosterGrid, PosterGridSkeleton } from '@/components/PosterCard'
 import { ArrStatusBadge } from '@/components/ArrStatus'
@@ -107,8 +108,9 @@ export default function Search() {
         />
       </div>
 
+      {!searching && <DiscoverSection />}
       {!searching && (
-        <div className="mt-8">
+        <div className="mt-12">
           <EmptyState
             icon={BurrowMark}
             title="Was möchtest du finden?"

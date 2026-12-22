@@ -9,13 +9,14 @@ import { useSession } from '@shared/hooks/useAuth'
 import { getItems, posterUrl, searchPeople } from '@shared/jellyfin'
 import { colors } from '@shared/theme'
 import { BurrowMark } from '@/components/BurrowMark'
+import { DiscoverFeed } from '@/components/discover/DiscoverFeed'
 import { EmptyState } from '@/components/EmptyState'
 import { ArrStatusBadge } from '@/components/media/ArrStatus'
 import { Row } from '@/components/media/DetailLayout'
 import { MediaCard, PersonCard } from '@/components/media/MediaCard'
 import { WrapGrid } from '@/components/media/WrapGrid'
 import { PosterCard, PosterGridSkeleton } from '@/components/PosterCard'
-import { Screen } from '@/components/Screen'
+import { PageHeader, Screen } from '@/components/Screen'
 import { ArrForm, ARR_HINT } from '@/components/settings/ArrForm'
 import { useSystemSearchText } from '@/components/tv/AppleTvTabs'
 import { Badge } from '@/components/ui/badge'
@@ -237,6 +238,7 @@ export default function Search() {
         contentContainerStyle={isTV ? { paddingBottom: 320 } : undefined}
         {...tvPageScrollProps}
       >
+        {!isTV && <PageHeader title={t('Entdecken')} subtitle={t('Neu, beliebt und passend zu dir')} />}
         {systemText === undefined && (
           <View className="flex-row items-center gap-3">
             <View className="flex-1 justify-center">
@@ -267,7 +269,9 @@ export default function Search() {
           </View>
         )}
 
-        {!searching && (
+        {/* Phones: Entdecken shows while nothing is searched; TVs have it in the sidebar. */}
+        {!searching && !isTV && <DiscoverFeed />}
+        {!searching && isTV && (
           <View className="mt-8">
             <EmptyState
               icon={BurrowMark}

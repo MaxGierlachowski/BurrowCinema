@@ -237,7 +237,7 @@ def step(title):
 
 # ---------------------------------------------------------------- phone flow
 
-TABS = ['Bibliothek', 'Suche', 'Auslosung', 'Ordner', 'Downloads']
+TABS = ['Bibliothek', 'Entdecken', 'Auslosung', 'Ordner', 'Downloads']
 TAB_BAR = 'Downloads'  # the last tab label; visible whenever the tab bar is
 
 
@@ -408,6 +408,40 @@ def login_and_tabs():
     check('app alive after all tabs', alive())
 
 
+def discover():
+    """Entdecken (mock TMDB and model): personal rows, the model's picks as hero, the library title left out,
+    the title page and Nicht interessiert."""
+    tap_text('Entdecken', last=True)
+    time.sleep(6)
+    step('discover')
+    check('discover: model picks as hero', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20]))
+    shot('discover')
+    seen = []
+    for _ in range(6):
+        seen += texts()
+        swipe(up=True)
+    scroll_top()
+    for row in ['Für dich ausgesucht', 'Weil du Arrival mochtest', 'Gerade im Trend']:
+        check(f'discover row {row}', row in seen, str(seen[:40]))
+    check('discover leaves out what is in the library', 'Wüstenplanet' not in seen)
+    r = report()
+    check('discover asked TMDB', len(r.get('tmdbRequests', [])) >= 5, str(len(r.get('tmdbRequests', []))))
+    llm = r.get('llmRequests', [])
+    check('model ran two rounds with tools', len(llm) == 2 and llm[0]['tools'] == 6, str(llm))
+    if not check('discover: open the hero', tap_text('Ansehen')):
+        return
+    time.sleep(5)
+    step('discover title')
+    check('title page says why', wait_for('Warum für dich', 10), str(texts()[:20]))
+    shot('discover-title')
+    if not check('title page offers Nicht interessiert', find_scrolling('Nicht interessiert', 4) is not None):
+        return to_tabs()
+    tap_text('Nicht interessiert')
+    time.sleep(3)
+    check('hidden title leaves the hero', not find('Spannend wie Sicario, nur kälter'), str(texts()[:20]))
+    to_tabs()
+
+
 def folder_sheets():
     tap_text('Bibliothek', last=True)
     time.sleep(3)
@@ -560,7 +594,7 @@ def mpv_player():
 def up_next():
     """Severance: season page, episode 2, seek to 85 %, Up Next starts episode 3."""
     # Through search: on the library tab the first Severance is the episode card in Nächste Folgen.
-    tap_text('Suche', last=True)
+    tap_text('Entdecken', last=True)
     time.sleep(3)
     node = None
     fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
@@ -610,7 +644,7 @@ def up_next():
 
 def arr_status():
     """Radarr (mock): Interstellar downloads; the search badge and the detail card show the live progress."""
-    tap_text('Suche', last=True)
+    tap_text('Entdecken', last=True)
     time.sleep(3)
     if find('Suche löschen'):  # the search tab still holds Severance from the Up Next step
         tap_text('Suche löschen')
@@ -645,7 +679,7 @@ def arr_status():
 def play_on_demand():
     """Oppenheimer is in neither Radarr nor Jellyfin: one press on Abspielen requests it On Demand with the profile
     for this screen, the status box follows it, and the player starts by itself once Jellyfin has the film."""
-    tap_text('Suche', last=True)
+    tap_text('Entdecken', last=True)
     time.sleep(3)
     if find('Suche löschen'):
         tap_text('Suche löschen')
@@ -741,7 +775,7 @@ def library_requests():
             delete_file('Dune (2010) Bluray-1080p.mkv', 'radarrDeleted', 80)
     to_tabs()
 
-    tap_text('Suche', last=True)
+    tap_text('Entdecken', last=True)
     time.sleep(3)
     if find('Suche löschen'):
         tap_text('Suche löschen')
@@ -986,6 +1020,7 @@ def crash_report(category='android.intent.category.LAUNCHER'):
 
 if __name__ == '__main__':
     login_and_tabs()
+    discover()
     folder_sheets()
     home_rows()
     genre_filter()

@@ -15,3 +15,6 @@ export const itemHref = (id: string) => `/item/${id}` as Href
 export const seasonHref = (seasonId: string, seriesId: string) => withQuery(`/season/${seasonId}`, { seriesId })
 export const personHref = (personId: string) => `/person/${personId}` as Href
 export const libraryHref = (type: 'Movie' | 'Series') => `/library/${type}` as Href
+/** Entdecken title page; the reason travels along so the page can say why. */
+export const discoverHref = (pick: { kind: string; id: number; reason?: { text: string; tone: string } }) =>
+  withQuery(`/discover/${pick.kind}/${pick.id}`, { why: pick.reason?.text, tone: pick.reason?.tone })

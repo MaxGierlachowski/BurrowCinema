@@ -26,6 +26,7 @@ Das `Dockerfile` im Hauptordner baut ein einziges Image mit der App **und** dem 
    | `JELLYFIN_URL` | ja | `http://jellyfin:8096` | Wie der Container Jellyfin erreicht. Darf eine interne Adresse sein |
    | `ALLOWED_ORIGIN` | nein | `https://maxgierlachowski.github.io` | Nur nötig, wenn zusätzlich die GitHub Pages Version diesen Server nutzt |
    | `PUBLIC_URL` | nein | `https://kino.example.com` | Öffentliche Adresse des Containers für MCP und OAuth. Ohne sie wird sie aus den Proxy Headern (`X-Forwarded-Proto`, `X-Forwarded-Host`) abgeleitet |
+   | `TMDB_API_KEY` | nein | | TMDB Key (v3 Key oder v4 Lesetoken) für Entdecken. Ohne ihn kann jeder Nutzer einen eigenen Key oder Seerr in den Einstellungen eintragen |
    | `JELLYFIN_PUBLIC_URL` | nein | `https://jellyfin.example.com` | Wie Geräte Jellyfin erreichen, für Poster von Titeln, die über Claude in Ordner kommen. Nur nötig, solange in den Ordnern noch kein Jellyfin Titel liegt |
 
 4. Persistenten Speicher (Volume) unter **`/data`** einhängen. Dort liegt die SQLite Datenbank der Auslosungen.

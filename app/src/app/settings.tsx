@@ -14,6 +14,7 @@ import { BackButton } from '@/components/media/DetailLayout'
 import { PlaybackSettingsCard } from '@/components/player/PlaybackSettingsCard'
 import { PageHeader, Screen } from '@/components/Screen'
 import { ARR_HINT, ArrForm } from '@/components/settings/ArrForm'
+import { DiscoverCard } from '@/components/settings/DiscoverCard'
 import { DRAW_SERVER_HINT, DrawServerForm } from '@/components/settings/DrawServerForm'
 import { TvConnectCard } from '@/components/settings/TvConnectCard'
 import { PasswordSheet } from '@/components/settings/PasswordSheet'
@@ -201,6 +202,7 @@ export default function Settings() {
               <ArrCard kind="radarr" />
               <ArrCard kind="sonarr" />
               <PlayDefaultsCard />
+              <DiscoverCard />
               <DrawServerCard />
               {!isTV && <McpCard />}
               {!isTV && <NotificationsCard />}

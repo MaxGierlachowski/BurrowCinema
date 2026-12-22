@@ -16,12 +16,12 @@ export function Poster({ src, title }: { src?: string; title: string }) {
   return <img src={src} alt={title} loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
 }
 
-type Props = { item: FolderItem; badge?: ReactNode; action?: ReactNode }
+type Props = { item: FolderItem; badge?: ReactNode; action?: ReactNode; href?: string }
 
-export function PosterCard({ item, badge, action }: Props) {
+export function PosterCard({ item, badge, action, href }: Props) {
   return (
     <div className="group relative">
-      <Link to={itemLink(item)} className="block">
+      <Link to={href ?? itemLink(item)} className="block">
         <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-muted shadow-md ring-1 ring-white/5 transition duration-300 group-hover:ring-primary/60">
           <div className="size-full transition duration-500 group-hover:scale-105">
             <Poster src={item.poster} title={item.title} />

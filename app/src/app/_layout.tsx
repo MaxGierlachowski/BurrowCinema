@@ -92,6 +92,7 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
             options={{ animation: 'fade', gestureEnabled: false, statusBarHidden: true, navigationBarHidden: true }}
           />
           <Stack.Screen name="external/[source]/[id]" options={{ animation: PUSH }} />
+          <Stack.Screen name="discover/[kind]/[id]" options={{ animation: PUSH }} />
           <Stack.Screen name="folders/[id]" options={{ animation: PUSH }} />
           <Stack.Screen name="settings" options={{ animation: PUSH }} />
           <Stack.Screen name="licenses" options={{ animation: PUSH }} />

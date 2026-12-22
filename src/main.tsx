@@ -24,6 +24,7 @@ import NewDraw from '@/pages/NewDraw'
 import Search from '@/pages/Search'
 import Settings from '@/pages/Settings'
 import Support from '@/pages/Support'
+import { DiscoverTitle } from '@/components/Discover'
 import { toast } from 'sonner'
 import './index.css'
 
@@ -83,6 +84,7 @@ const router = createHashRouter([
       { path: 'search', element: <Search /> },
       { path: 'item/:id', element: <ItemDetail /> },
       { path: 'external/:source/:id', element: <ExternalDetail /> },
+      { path: 'discover/tv/:id', element: <DiscoverTitle /> },
       { path: 'draws', element: <Draws /> },
       { path: 'draws/new', element: <NewDraw /> },
       { path: 'draws/stats', element: <DrawStats /> },
