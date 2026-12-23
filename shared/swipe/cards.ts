@@ -11,7 +11,7 @@ export type CardSearch = {
   library: Library
   genres: Genres
   learned: LearnedTaste
-  /** Not in the library, not hidden, no answer yet, not in the stack of cards. */
+  /** Not in the library, not hidden, no answer yet. */
   isNew: (title: Title) => boolean
   /** Films or series only. */
   kind?: Kind

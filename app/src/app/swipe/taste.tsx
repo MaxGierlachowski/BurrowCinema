@@ -6,7 +6,7 @@ import { discoverSettings } from '@shared/discover/source'
 import { useGenres, useSwipeFilter } from '@shared/hooks/useSwipe'
 import { useAnswers, useTaste } from '@shared/hooks/useTaste'
 import { t } from '@shared/i18n'
-import { genreShares, NOTHING_LEARNED, swipeTitle, type Answer, type Swipe } from '@shared/swipe/learn'
+import { genreShares, isLiked, NOTHING_LEARNED, swipeTitle, type Answer, type Swipe } from '@shared/swipe/learn'
 import { KIND_FILTERS } from '@/components/discover/DiscoverFeed'
 import { BackHeader, useScreenPadding } from '@/components/draws/DrawParts'
 import { Segmented } from '@/components/media/Segmented'
@@ -80,7 +80,7 @@ function SwipeRow({ swipe, onPress }: { swipe: Swipe; onPress: () => void }) {
         </Text>
         <Text className="text-xs text-muted-foreground">{swipe.year}</Text>
       </View>
-      <Badge variant={swipe.answer === 'like' || swipe.answer === 'good' ? 'default' : 'secondary'}>{ANSWERS.find((a) => a.value === swipe.answer)!.label}</Badge>
+      <Badge variant={isLiked(swipe) ? 'default' : 'secondary'} className="self-center">{ANSWERS.find((a) => a.value === swipe.answer)!.label}</Badge>
     </Focusable>
   )
 }

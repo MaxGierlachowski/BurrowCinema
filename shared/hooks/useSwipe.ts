@@ -80,30 +80,35 @@ export function useSwipeDeck() {
   const search = useMutation({
     mutationFn: async () => {
       setSteps([])
-      const deps = () => ({
+      /** The model's cards replace the ones from the profile, except the two on screen. */
+      const waiting = (fromModel: boolean) => {
+        const { stock, cards, unknown } = latest.current
+        return stock.filter((pick) => unknown(pick) && (!fromModel || cards.slice(0, 2).includes(pick) || pick.reason?.tone === 'ai'))
+      }
+      const deps = (fromModel: boolean) => ({
         source: source!,
         library: library.data!,
         genres: genres.data!,
         learned: latest.current.learned,
         kind,
-        isNew: (title: Title) => latest.current.unknown(title) && !latest.current.stock.some((pick) => titleKey(pick) === titleKey(title)),
+        isNew: (title: Title) => latest.current.unknown(title) && !waiting(fromModel).some((pick) => titleKey(pick) === titleKey(title)),
       })
       let left = latest.current.cards.length
-      /** Adds cards at the end; the model's cards replace the ones from the profile, except the two on screen. */
       const add = (picks: Pick[], fromModel: boolean) => {
-        const { stock, cards, unknown } = latest.current
-        const onScreen = cards.slice(0, 2)
+        const { stock, unknown } = latest.current
+        const kept = waiting(fromModel)
         // Cards answered a moment ago stay, so taking an answer back shows them again.
         const recent = stock.filter((pick) => !unknown(pick)).slice(-10)
-        const waiting = stock.filter((pick) => unknown(pick) && (!fromModel || onScreen.includes(pick) || pick.reason?.tone === 'ai'))
-        const next = [...recent, ...waiting, ...picks]
-        latest.current = { ...latest.current, stock: next, cards: [...waiting, ...picks].filter((pick) => !kind || pick.kind === kind) }
+        const taken = new Set([...recent, ...kept].map(titleKey))
+        const added = picks.filter((pick) => !taken.has(titleKey(pick)) && unknown(pick))
+        const next = [...recent, ...kept, ...added]
+        latest.current = { ...latest.current, stock: next, cards: [...kept, ...added].filter((pick) => !kind || pick.kind === kind) }
         left = latest.current.cards.length
         save(stockKey, next)
         setStock(next)
       }
 
-      if (left < 3) add(await ruleCards(deps()), false)
+      if (left < 3) add(await ruleCards(deps(false)), false)
       const { ai } = settings
       if (ai) {
         if (textIsDue(learned)) {
@@ -112,13 +117,13 @@ export function useSwipeDeck() {
         }
         // Without the model the cards from the profile go on; the next search asks it again.
         try {
-          add(await aiCards(deps(), ai, getLanguage(), (step) => setSteps((s) => [...s, step])), true)
+          add(await aiCards(deps(true), ai, getLanguage(), (step) => setSteps((s) => [...s, step])), true)
           setModelError(undefined)
         } catch (error) {
           setModelError(error as Error)
         }
       }
-      if (needsCards(left, Infinity)) add(await ruleCards(deps()), false)
+      if (needsCards(left, Infinity)) add(await ruleCards(deps(false)), false)
       return left
     },
     onSuccess: setAfterSearch,
