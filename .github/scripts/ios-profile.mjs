@@ -2,14 +2,15 @@
 // certificate(s), installs it for Xcode, switches the Release configuration of the app target (only that one,
 // packages keep their settings) to manual signing with it and prints its name. Creates no certificate.
 // Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID. Run in app/ios:
-// node ios-profile.mjs <bundle id> <project.xcodeproj> <target>
+// node ios-profile.mjs <bundle id> <project.xcodeproj> <target> [ios|tvos]
 import { createPrivateKey, sign } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 
-const [bundleId, projectPath, targetName] = process.argv.slice(2)
-const name = `${bundleId} App Store CI`
+const [bundleId, projectPath, targetName, platform = 'ios'] = process.argv.slice(2)
+const tv = platform === 'tvos'
+const name = `${bundleId} App Store CI${tv ? ' tvOS' : ''}`
 
 function token() {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -37,7 +38,7 @@ if (!bundle || !certificates.length) throw new Error(`bundle id or distribution 
 
 // The bundle id needs every capability the app's entitlements ask for (expo-notifications adds push).
 const entitlements = `${targetName}/${targetName}.entitlements`
-const wanted = { 'aps-environment': 'PUSH_NOTIFICATIONS', 'com.apple.security.application-groups': 'APP_GROUPS' }
+const wanted = { 'aps-environment': 'PUSH_NOTIFICATIONS', 'com.apple.security.application-groups': 'APP_GROUPS', 'com.apple.developer.user-management': 'USER_MANAGEMENT' }
 const text = existsSync(entitlements) ? readFileSync(entitlements, 'utf8') : ''
 const enabled = (await api('GET', `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`)).data.map((c) => c.attributes.capabilityType)
 let added = false
@@ -62,7 +63,7 @@ if (profile) {
 profile ??= (await api('POST', '/v1/profiles', {
   data: {
     type: 'profiles',
-    attributes: { name, profileType: 'IOS_APP_STORE' },
+    attributes: { name, profileType: tv ? 'TVOS_APP_STORE' : 'IOS_APP_STORE' },
     relationships: {
       bundleId: { data: { type: 'bundleIds', id: bundle.id } },
       certificates: { data: certificates.map((c) => ({ type: 'certificates', id: c.id })) },
@@ -70,9 +71,17 @@ profile ??= (await api('POST', '/v1/profiles', {
   },
 })).data
 
+// Apple's API can switch App Groups on but not say which group a bundle id uses: that is done once by hand.
+const content = Buffer.from(profile.attributes.profileContent, 'base64')
+for (const [group] of text.matchAll(/group\.[\w.]+/g)) {
+  if (!content.includes(`<string>${group}</string>`)) {
+    throw new Error(`${bundleId} is not in the App Group ${group}: add it at developer.apple.com, Identifiers, ${bundleId}, App Groups`)
+  }
+}
+
 const dir = `${homedir()}/Library/MobileDevice/Provisioning Profiles`
 mkdirSync(dir, { recursive: true })
-writeFileSync(`${dir}/${profile.attributes.uuid}.mobileprovision`, Buffer.from(profile.attributes.profileContent, 'base64'))
+writeFileSync(`${dir}/${profile.attributes.uuid}.mobileprovision`, content)
 
 const xcode = createRequire(`${process.cwd()}/`)('xcode')
 const project = xcode.project(`${projectPath}/project.pbxproj`).parseSync()
@@ -83,7 +92,7 @@ for (const { value } of project.pbxXCConfigurationList()[target.buildConfigurati
   Object.assign(config.buildSettings, {
     CODE_SIGN_STYLE: 'Manual',
     CODE_SIGN_IDENTITY: '"Apple Distribution"',
-    '"CODE_SIGN_IDENTITY[sdk=iphoneos*]"': '"Apple Distribution"',
+    [`"CODE_SIGN_IDENTITY[sdk=${tv ? 'appletvos' : 'iphoneos'}*]"`]: '"Apple Distribution"',
     DEVELOPMENT_TEAM: process.env.APPLE_TEAM_ID,
     PROVISIONING_PROFILE_SPECIFIER: `"${name}"`,
   })

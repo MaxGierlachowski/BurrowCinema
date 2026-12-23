@@ -1,5 +1,6 @@
 // Uploads the App Store texts, URLs, categories, review notes and screenshots from store/appstore and
-// store/graphics/ios-* to App Store Connect. It creates the App Store version if needed and submits nothing.
+// store/graphics (ios-*, apple-tv) to App Store Connect, for the iPhone and the Apple TV version. It creates an App
+// Store version if needed and submits nothing. Apple TV texts that differ are in <locale>/tv_<name>.txt.
 // Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8. Run from the repository root: node .github/scripts/store/appstore.mjs
 import { createHash, createPrivateKey, sign } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -36,17 +37,6 @@ const clean = (attributes) => Object.fromEntries(Object.entries(attributes).filt
 const app = (await api('GET', `/v1/apps?filter[bundleId]=${config.bundleId}`)).data[0]
 console.log(`App ${app.attributes.name}`)
 
-// App Store version in preparation, created or renamed to the version of the repo
-const versions = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION`)).data
-let version = versions[0]
-if (!version) {
-  version = (await api('POST', '/v1/appStoreVersions', data('appStoreVersions', { platform: 'IOS', versionString: config.version }, { app: rel('apps', app.id) }))).data
-} else if (version.attributes.versionString !== config.version) {
-  await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { versionString: config.version }, undefined, version.id))
-}
-if (config.copyright) await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { copyright: config.copyright }, undefined, version.id))
-console.log(`Version ${config.version}`)
-
 // App info: categories, name, subtitle and privacy policy per language
 const appInfo = (await api('GET', `/v1/apps/${app.id}/appInfos`)).data.find((i) => i.attributes.state !== 'READY_FOR_DISTRIBUTION') ?? (await api('GET', `/v1/apps/${app.id}/appInfos`)).data[0]
 await api('PATCH', `/v1/appInfos/${appInfo.id}`, data('appInfos', undefined, {
@@ -62,27 +52,62 @@ for (const locale of locales) {
   console.log(`App info ${locale}`)
 }
 
-// Version texts and screenshots per language
-const versionLocs = (await api('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data
-for (const locale of locales) {
-  const attributes = clean({
-    description: text(locale, 'description'),
-    keywords: text(locale, 'keywords'),
-    promotionalText: text(locale, 'promotional_text'),
-    whatsNew: text(locale, 'release_notes'), // not allowed for the first version, so the file is left out until then
-    supportUrl: config.supportUrl,
-    marketingUrl: config.marketingUrl,
-  })
-  let loc = versionLocs.find((l) => l.attributes.locale === locale)
-  if (loc) await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, data('appStoreVersionLocalizations', attributes, undefined, loc.id))
-  else loc = (await api('POST', '/v1/appStoreVersionLocalizations', data('appStoreVersionLocalizations', { locale, ...attributes }, { appStoreVersion: rel('appStoreVersions', version.id) }))).data
-  console.log(`Texts ${locale}`)
-  await screenshots(loc.id, locale)
+// The iPhone version first: the Apple TV version takes over its review contact and release type.
+let iosReview, iosRelease
+for (const [platform, sets] of Object.entries(config.screenshots)) await upload(platform, sets)
+
+async function upload(platform, sets) {
+  const versionText = (locale, name) => (platform === 'TV_OS' ? text(locale, `tv_${name}`) : undefined) ?? text(locale, name)
+  // App Store version in preparation, created or renamed to the version of the repo
+  const versions = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=${platform}&filter[appStoreState]=PREPARE_FOR_SUBMISSION`)).data
+  let version = versions[0]
+  if (!version) {
+    version = (await api('POST', '/v1/appStoreVersions', data('appStoreVersions', { platform, versionString: config.version }, { app: rel('apps', app.id) }))).data
+  } else if (version.attributes.versionString !== config.version) {
+    await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { versionString: config.version }, undefined, version.id))
+  }
+  if (config.copyright) await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { copyright: config.copyright }, undefined, version.id))
+  console.log(`${platform} version ${config.version}`)
+  if (platform === 'IOS') iosRelease = version.attributes.releaseType
+  else if (iosRelease && iosRelease !== 'SCHEDULED' && version.attributes.releaseType !== iosRelease) {
+    await api('PATCH', `/v1/appStoreVersions/${version.id}`, data('appStoreVersions', { releaseType: iosRelease }, undefined, version.id))
+  }
+
+  // Version texts and screenshots per language
+  const versionLocs = (await api('GET', `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data
+  for (const locale of locales) {
+    const attributes = clean({
+      description: versionText(locale, 'description'),
+      keywords: versionText(locale, 'keywords'),
+      promotionalText: versionText(locale, 'promotional_text'),
+      whatsNew: versionText(locale, 'release_notes'), // not allowed for the first version, so the file is left out until then
+      supportUrl: config.supportUrl,
+      marketingUrl: config.marketingUrl,
+    })
+    let loc = versionLocs.find((l) => l.attributes.locale === locale)
+    if (loc) await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, data('appStoreVersionLocalizations', attributes, undefined, loc.id))
+    else loc = (await api('POST', '/v1/appStoreVersionLocalizations', data('appStoreVersionLocalizations', { locale, ...attributes }, { appStoreVersion: rel('appStoreVersions', version.id) }))).data
+    console.log(`Texts ${locale}`)
+    await screenshots(loc.id, locale, sets)
+  }
+
+  const contact = clean(Object.fromEntries(['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail'].map((k) => [k, iosReview?.[k] ?? undefined])))
+  // Notes for App Review; contact details are entered in App Store Connect
+  const review = await api('GET', `/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => null)
+  const reviewAttributes = { ...contact, notes: config.reviewNotes, demoAccountRequired: false }
+  // Apple only accepts changes once the review contact (name, phone, email) is filled in by hand, see the open list.
+  if (!review?.data) await api('POST', '/v1/appStoreReviewDetails', data('appStoreReviewDetails', reviewAttributes, { appStoreVersion: rel('appStoreVersions', version.id) }))
+  else if (review.data.attributes.notes !== config.reviewNotes || (contact.contactEmail && !review.data.attributes.contactEmail)) {
+    await api('PATCH', `/v1/appStoreReviewDetails/${review.data.id}`, data('appStoreReviewDetails', reviewAttributes, undefined, review.data.id))
+      .catch((err) => console.log(`Review notes not updated, review contact missing in App Store Connect (${err.message.split('\n')[0]})`))
+  }
+  console.log('Review notes')
+  if (platform === 'IOS') iosReview = review?.data?.attributes
 }
 
-async function screenshots(localizationId, locale) {
+async function screenshots(localizationId, locale, folders) {
   const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${localizationId}/appScreenshotSets`)).data
-  for (const [displayType, root] of Object.entries(config.screenshots)) {
+  for (const [displayType, root] of Object.entries(folders)) {
     const dir = `${root}/${locale}`
     if (!existsSync(dir)) continue
     const files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort()
@@ -106,16 +131,6 @@ async function screenshots(localizationId, locale) {
   }
 }
 
-// Notes for App Review; contact details are entered in App Store Connect
-const review = await api('GET', `/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => null)
-const reviewAttributes = { notes: config.reviewNotes, demoAccountRequired: false }
-// Apple only accepts changes once the review contact (name, phone, email) is filled in by hand, see the open list.
-if (!review?.data) await api('POST', '/v1/appStoreReviewDetails', data('appStoreReviewDetails', reviewAttributes, { appStoreVersion: rel('appStoreVersions', version.id) }))
-else if (review.data.attributes.notes !== config.reviewNotes) {
-  await api('PATCH', `/v1/appStoreReviewDetails/${review.data.id}`, data('appStoreReviewDetails', reviewAttributes, undefined, review.data.id))
-    .catch((err) => console.log(`Review notes not updated, review contact missing in App Store Connect (${err.message.split('\n')[0]})`))
-}
-console.log('Review notes')
 // TestFlight: the newest build, how far App Store Connect has processed it and which groups have it
 const build = (await api('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=1&include=betaGroups`))
 const latest = build.data[0]

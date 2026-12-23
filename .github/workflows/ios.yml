@@ -1,8 +1,8 @@
 name: iOS
 
-# Builds the iPhone app on a macOS runner (free for public repositories).
-# Every change to main and every pull request only checks that the app compiles (unsigned).
-# A release tag (001, 002, ...) or a manual start signs the app and uploads it to TestFlight,
+# Builds the iPhone app and the Apple TV app on a macOS runner (free for public repositories).
+# Every change to main and every pull request only checks that the iPhone app compiles (unsigned).
+# A release tag (001, 002, ...) signs both and uploads them to TestFlight, a manual start the chosen one,
 # with the secrets shared by all apps of the account (Settings, Secrets and variables, Actions):
 #   variable APPLE_TEAM_ID       Team ID
 #   secret   ASC_KEY_ID          App Store Connect team key with the Admin role
@@ -11,6 +11,8 @@ name: iOS
 #   secret   IOS_DIST_P12        the Apple Distribution certificate (.p12) as base64
 #   secret   IOS_DIST_PASSWORD   its password
 # The app record (bundle id io.mxgi.burrowcinema) has to exist in App Store Connect before the first upload.
+# Apple TV: the App Group group.io.mxgi.burrowcinema has to be assigned to io.mxgi.burrowcinema and
+# io.mxgi.burrowcinema.TopShelf once at developer.apple.com (Apple's API cannot do that).
 
 on:
   push:
@@ -20,12 +22,18 @@ on:
   pull_request:
     paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: App to upload to TestFlight
+        type: choice
+        options: [both, ios, tvos]
+        default: both
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: true
 
 jobs:
@@ -33,13 +41,18 @@ jobs:
     # Xcode 27: AetherEngine supports only Xcode 27 / Swift 6.4 (its docs/installation.md);
     # macos-26 has Xcode 26.x and fails in AetherEngine (type-check timeout). Image: github.com/actions/runner-images
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON((github.ref_type == 'tag' || inputs.platform == 'both') && '["ios","tvos"]' || format('["{0}"]', inputs.platform || 'ios')) }}
     timeout-minutes: 90
     defaults:
       run:
         working-directory: app
     env:
-      # iPhone app, not tvOS (app.config.js)
-      EXPO_TV: '0'
+      # 0 builds the iPhone app instead of the Apple TV app (app.config.js)
+      EXPO_TV: ${{ matrix.platform == 'ios' && '0' || '1' }}
+      PLATFORM: ${{ matrix.platform }}
       EXPO_PUBLIC_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       EXPO_PUBLIC_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
       UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}

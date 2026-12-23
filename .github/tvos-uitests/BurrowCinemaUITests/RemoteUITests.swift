@@ -58,6 +58,26 @@ final class RemoteUITests: XCTestCase {
     return false
   }
 
+  /// Store screenshots in demo mode (store-shots-ios.yml), as attachments; SHOT_LANG (TEST_RUNNER_SHOT_LANG) en for
+  /// English, otherwise German.
+  func testStoreScreenshots() {
+    let english = ProcessInfo.processInfo.environment["SHOT_LANG"] == "en"
+    if english { app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] }
+    app.launch()
+    let demo = english ? "try the demo" : "Demo ansehen"
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", demo)).firstMatch.waitForExistence(timeout: 30), "login has no demo button")
+    focus(demo, .down)
+    press(.select)
+    XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "demo started")
+    sleep(10)
+    shot("store-1-home")
+    for (path, name) in [("item/dm2", "store-2-movie"), ("item/ds1", "store-3-series"), ("library/Movie", "store-4-movies"), ("folders", "store-5-folders")] {
+      app.open(URL(string: "burrow-cinema://\(path)")!)
+      sleep(8)
+      shot(name)
+    }
+  }
+
   /// The search tab's keyboard takes the remote's Select presses.
   func testSearchWithRemote() {
     app.launch()
