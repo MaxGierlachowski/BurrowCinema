@@ -10,7 +10,7 @@ const source: DiscoverSource = {
   list: async () => [],
   discover: async (f) => (f.genres?.includes(35) ? [title(4), title(5)] : []),
   recommendations: async () => [title(6)],
-  details: async (kind, id) => ({ ...title(id, kind), genreNames: ['Komödie'] }),
+  details: async (kind, id) => ({ ...title(id, kind), genreNames: ['Komödie'], cast: [] }),
   search: async () => [],
   genres: async () => [{ id: 35, name: 'Komödie' }],
 }
