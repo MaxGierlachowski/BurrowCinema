@@ -60,7 +60,8 @@ export function useDiscover() {
   const ai = useAi(source && feed.data ? { source, library: library.data!, feed: feed.data } : undefined)
   const aiPicks = ai.picks.filter(visible)
   const hero = aiPicks[0] ?? rows[0]?.items[0]
-  return { source, library, feed, rows, hero, ai: { ...ai, picks: aiPicks }, hide, personal: !!feed.data?.personal }
+  const genreName = (id?: number) => feed.data?.genres.find((g) => g.id === id)?.name
+  return { source, library, feed, rows, hero, ai: { ...ai, picks: aiPicks }, hide, genreName, personal: !!feed.data?.personal }
 }
 
 type AiDeps = { source: NonNullable<ReturnType<typeof discoverSource>>; library: Awaited<ReturnType<typeof loadLibrary>>; feed: Awaited<ReturnType<typeof loadFeed>> }

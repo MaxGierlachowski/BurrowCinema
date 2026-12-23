@@ -849,4 +849,8 @@ export const en: Record<string, string> = {
   'Zeigt uns unter einer Zufallsnummer, welche Seiten und Funktionen du nutzt. Titel, Suchbegriffe, Namen und Server Adressen sind nie dabei.':
     'Shows us under a random number which screens and features you use. Titles, search terms, names and server addresses are never included.',
   'Nutzungsdaten teilen': 'Share usage data',
+  'Top 10 diese Woche': 'Top 10 this week',
+  'FSK {0}': 'Rated {0}',
+  'Regie {0}': 'Directed by {0}',
+  'Mit {0}': 'With {0}',
 }

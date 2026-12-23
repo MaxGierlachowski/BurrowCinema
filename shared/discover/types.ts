@@ -23,6 +23,10 @@ export type TitleDetails = Title & {
   tagline?: string
   tvdbId?: number
   imdbId?: string
+  /** Age rating of the user's country (FSK in Germany), else of the US. */
+  certification?: string
+  director?: string
+  cast: string[]
 }
 
 export type Genre = { id: number; name: string }

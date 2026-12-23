@@ -47,7 +47,10 @@ export function tmdbSource(get: TmdbGet, label: string, language: string): Disco
     list: (kind, list) => LISTS[list][kind](),
     discover,
     recommendations: (kind, id) => page(`/${kind}/${id}/recommendations`, kind),
-    details: (kind, id) => ask<RawTitle>(`/${kind}/${id}`, { append_to_response: 'external_ids' }).then((raw) => toDetails(raw, kind)),
+    details: (kind, id) =>
+      ask<RawTitle>(`/${kind}/${id}`, { append_to_response: `external_ids,credits,${kind === 'movie' ? 'release_dates' : 'content_ratings'}` }).then(
+        (raw) => toDetails(raw, kind, region ?? (language.startsWith('de') ? 'DE' : 'US')),
+      ),
     search: (text) => page('/search/multi', undefined, { query: text }),
     genres: (kind) => ask<{ genres: { id: number; name: string }[] }>(`/genre/${kind}/list`).then((r) => r.genres),
   }

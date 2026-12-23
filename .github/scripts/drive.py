@@ -434,7 +434,8 @@ def discover():
         if find('Ansehen'):
             break
         swipe(up=False)
-    for row in ['Für dich ausgesucht', 'Weil du Arrival mochtest', 'Gerade im Trend']:
+    check('discover hero shows facts from the details', 'FSK 12' in seen, str(seen[:40]))
+    for row in ['Für dich ausgesucht', 'Weil du Arrival mochtest', 'Top 10 diese Woche']:
         check(f'discover row {row}', row in seen, str(seen[:40]))
     check('discover leaves out what is in the library', 'Wüstenplanet' not in seen)
     r = report()
