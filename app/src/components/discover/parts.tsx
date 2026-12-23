@@ -131,7 +131,8 @@ export function RankCard({ pick, rank, onFocus }: { pick: Pick; rank: number; on
 }
 
 const RANK_POSTER = isTV ? TV.poster : 112
-export const RANK = { poster: RANK_POSTER, font: RANK_POSTER * 0.95, number: RANK_POSTER * 0.62, overlap: RANK_POSTER * 0.1 }
+// The number stays below about 200 px: much larger glyphs crashed the Android emulator's GPU.
+export const RANK = { poster: RANK_POSTER, font: 72 * tvScale, number: 52 * tvScale, overlap: RANK_POSTER * 0.06 }
 export const RANK_WIDTH = RANK.poster + RANK.number - RANK.overlap
 
 /** The details of a title, shared with its title page. */
