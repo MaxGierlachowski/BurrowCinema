@@ -71,7 +71,7 @@ final class RemoteUITests: XCTestCase {
     XCTAssertTrue(app.buttons["house"].waitForExistence(timeout: 30), "demo started")
     sleep(10)
     shot("store-1-home")
-    for (path, name) in [("item/dm2", "store-2-movie"), ("item/ds1", "store-3-series"), ("library/Movie", "store-4-movies"), ("folders", "store-5-folders")] {
+    for (path, name) in [("item/dm2", "store-2-movie"), ("item/ds1", "store-3-series"), ("library/Movie", "store-4-movies")] {
       app.open(URL(string: "burrow-cinema://\(path)")!)
       sleep(8)
       shot(name)

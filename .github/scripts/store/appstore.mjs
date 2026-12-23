@@ -37,24 +37,35 @@ const clean = (attributes) => Object.fromEntries(Object.entries(attributes).filt
 const app = (await api('GET', `/v1/apps?filter[bundleId]=${config.bundleId}`)).data[0]
 console.log(`App ${app.attributes.name}`)
 
-// App info: categories, name, subtitle and privacy policy per language
-const appInfo = (await api('GET', `/v1/apps/${app.id}/appInfos`)).data.find((i) => i.attributes.state !== 'READY_FOR_DISTRIBUTION') ?? (await api('GET', `/v1/apps/${app.id}/appInfos`)).data[0]
-await api('PATCH', `/v1/appInfos/${appInfo.id}`, data('appInfos', undefined, {
-  primaryCategory: rel('appCategories', config.primaryCategory),
-  secondaryCategory: rel('appCategories', config.secondaryCategory),
-}, appInfo.id))
-const infoLocs = (await api('GET', `/v1/appInfos/${appInfo.id}/appInfoLocalizations`)).data
-for (const locale of locales) {
-  const attributes = clean({ name: text(locale, 'name'), subtitle: text(locale, 'subtitle'), privacyPolicyUrl: config.privacyPolicyUrl })
-  const existing = infoLocs.find((l) => l.attributes.locale === locale)
-  if (existing) await api('PATCH', `/v1/appInfoLocalizations/${existing.id}`, data('appInfoLocalizations', attributes, undefined, existing.id))
-  else await api('POST', '/v1/appInfoLocalizations', data('appInfoLocalizations', { locale, ...attributes }, { appInfo: rel('appInfos', appInfo.id) }))
-  console.log(`App info ${locale}`)
+// PLATFORM=TV_OS: only the Apple TV version, the iPhone version and the shared app info stay as they are.
+const only = process.env.PLATFORM
+if (!only) await appInfo()
+
+async function appInfo() {
+  // App info: categories, name, subtitle and privacy policy per language
+  const info = (await api('GET', `/v1/apps/${app.id}/appInfos`)).data.find((i) => i.attributes.state !== 'READY_FOR_DISTRIBUTION') ?? (await api('GET', `/v1/apps/${app.id}/appInfos`)).data[0]
+  await api('PATCH', `/v1/appInfos/${info.id}`, data('appInfos', undefined, {
+    primaryCategory: rel('appCategories', config.primaryCategory),
+    secondaryCategory: rel('appCategories', config.secondaryCategory),
+  }, info.id))
+  const infoLocs = (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data
+  for (const locale of locales) {
+    const attributes = clean({ name: text(locale, 'name'), subtitle: text(locale, 'subtitle'), privacyPolicyUrl: config.privacyPolicyUrl })
+    const existing = infoLocs.find((l) => l.attributes.locale === locale)
+    if (existing) await api('PATCH', `/v1/appInfoLocalizations/${existing.id}`, data('appInfoLocalizations', attributes, undefined, existing.id))
+    else await api('POST', '/v1/appInfoLocalizations', data('appInfoLocalizations', { locale, ...attributes }, { appInfo: rel('appInfos', info.id) }))
+    console.log(`App info ${locale}`)
+  }
 }
 
 // The iPhone version first: the Apple TV version takes over its review contact and release type.
 let iosReview, iosRelease
-for (const [platform, sets] of Object.entries(config.screenshots)) await upload(platform, sets)
+if (only === 'TV_OS') {
+  const ios = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=1`)).data[0]
+  iosRelease = ios?.attributes.releaseType
+  iosReview = ios && (await api('GET', `/v1/appStoreVersions/${ios.id}/appStoreReviewDetail`).catch(() => null))?.data?.attributes
+}
+for (const [platform, sets] of Object.entries(config.screenshots)) if (!only || only === platform) await upload(platform, sets)
 
 async function upload(platform, sets) {
   const versionText = (locale, name) => (platform === 'TV_OS' ? text(locale, `tv_${name}`) : undefined) ?? text(locale, name)
