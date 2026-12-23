@@ -6,12 +6,13 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { demoSession } from '@shared/demo'
 import { useAuth } from '@shared/hooks/useAuth'
 import { login, type Session } from '@shared/jellyfin'
+import { track } from '@shared/analytics'
 import { load, save } from '@shared/storage'
 import { supportAvailable } from '@shared/support'
 import { colors } from '@shared/theme'
 import { Logo, PeekingEars } from '@/components/BurrowMark'
 import { errorText, QuickConnectPanel } from '@/components/login/QuickConnectPanel'
-import { TvLogin } from '@/components/login/TvLogin'
+import { TvLogin, type SignInMethod } from '@/components/login/TvLogin'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Input, type InputRef } from '@/components/ui/input'
@@ -34,14 +35,16 @@ export default function Login() {
   const usernameRef = useRef<InputRef>(null)
   const passwordRef = useRef<InputRef>(null)
 
-  const finish = (session: Session) => {
+  const finish = (session: Session, method: SignInMethod) => {
     save('bc.lastServer', session.server)
     haptic.success()
+    track('signed_in', { method })
     signIn(session)
   }
 
   const startDemo = () => {
     haptic.success()
+    track('signed_in', { method: 'demo' })
     signIn(demoSession)
   }
 
@@ -51,7 +54,7 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      finish(await login(server, username, password))
+      finish(await login(server, username, password), 'password')
     } catch (err) {
       haptic.error()
       setError(errorText(err))
@@ -78,7 +81,7 @@ export default function Login() {
                 <PeekingEars />
               </View>
               {quickConnect ? (
-                <QuickConnectPanel server={server} onSignedIn={finish} onCancel={() => setQuickConnect(false)} />
+                <QuickConnectPanel server={server} onSignedIn={(s) => finish(s, 'quick_connect')} onCancel={() => setQuickConnect(false)} />
               ) : (
                 <Card>
                   <CardTitle>{t('Anmelden')}</CardTitle>

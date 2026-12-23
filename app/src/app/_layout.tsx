@@ -1,4 +1,6 @@
 import '@/lib/platform'
+// Reads its stored answer, so right after the storage is set up.
+import { startAnalytics, useScreenViews } from '@/lib/analytics'
 import '../global.css'
 
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Toaster } from 'sonner-native'
 import { rememberBundledServer } from '@shared/draws'
 import { AuthProvider, useAuth } from '@shared/hooks/useAuth'
+import { AnalyticsConsentSheet } from '@/components/AnalyticsConsent'
 import { BootSplash } from '@/components/BootSplash'
 import { ChristmasSleigh } from '@/components/ChristmasSleigh'
 import { CastMiniBar } from '@/components/player/CastMiniBar'
@@ -71,6 +74,8 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
   const ready = !session || !settings.isPending
   useDrawNotifications(ready && !!session && !isTV) // Auslosung notifications, not on TV
   useUpdateCheck(ready)
+  useScreenViews()
+  useEffect(startAnalytics, [])
 
   useEffect(() => {
     if (ready) onReady()
@@ -106,6 +111,7 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="support" options={{ animation: PUSH }} />
       </Stack>
       <CastMiniBar />
+      <AnalyticsConsentSheet signedIn={!!session} />
     </CastPlaybackProvider>
   )
 }

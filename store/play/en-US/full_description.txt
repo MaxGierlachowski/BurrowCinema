@@ -27,7 +27,8 @@ OPTIONAL: RADARR AND SONARR
 • If you run Radarr or Sonarr, request missing titles right from your library
 
 PRIVACY
-• No developer account, no ads, no analytics, no tracking
+• No developer account, no ads, no tracking
 • The app only talks to the servers you enter
+• Usage statistics without titles or names only if you agree
 
 Note: Burrow Cinema contains no content. You need your own Jellyfin server with media you are allowed to use. Burrow Cinema is an unofficial open source project and not affiliated with the Jellyfin project.

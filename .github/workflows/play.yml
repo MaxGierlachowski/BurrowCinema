@@ -40,6 +40,9 @@ jobs:
       EXPO_PUBLIC_STORE: play
       EXPO_PUBLIC_RELEASE: ${{ inputs.release }}
       EXPO_PUBLIC_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
+      # Opt-in product analytics (docs/analytics.md); without the secret (forks, pull requests from forks) the app sends nothing.
+      EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+      EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
       HAS_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4

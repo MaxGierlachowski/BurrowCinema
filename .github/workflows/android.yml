@@ -58,6 +58,9 @@ jobs:
         env:
           EXPO_PUBLIC_RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
           EXPO_PUBLIC_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
+          # Opt-in product analytics (docs/analytics.md); without the secret (forks, pull requests from forks) the app sends nothing.
+          EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+          EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
           # One APK per ABI next to the universal one (plugins/withAbiSplits.js); the updater picks its own.
           BC_ABI_SPLITS: '1'
         # Phones are arm64, but many TV boxes still run a 32 bit system, so armeabi-v7a is built too.

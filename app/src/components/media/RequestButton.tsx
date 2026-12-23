@@ -3,6 +3,7 @@ import { ArrowLeft, Cloud, Download, ListFilter, Play, SlidersHorizontal } from 
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
+import { track } from '@shared/analytics'
 import {
   ARR_LABEL,
   getRequestOptions,
@@ -163,6 +164,16 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
     },
     onSuccess: (_, release) => {
       haptic.success()
+      // What kind of request, never the title.
+      if (release) track('download_started', { service: kind })
+      else
+        track('request_made', {
+          service: kind,
+          scope: series ? 'series' : episode ? 'episode' : season !== undefined ? 'season' : 'movie',
+          download: !!chosen.download,
+          change,
+          from_player: !!play,
+        })
       if (play) {
         close()
         play.onRequested(chosen)

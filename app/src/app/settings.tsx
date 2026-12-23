@@ -9,6 +9,7 @@ import { isDemo } from '@shared/demo'
 import { getDrawServer } from '@shared/draws'
 import { useAuth, useSession } from '@shared/hooks/useAuth'
 import { supportAvailable } from '@shared/support'
+import { AnalyticsCard } from '@/components/AnalyticsConsent'
 import { NotificationsCard } from '@/components/draws/NotificationsCard'
 import { BackButton } from '@/components/media/DetailLayout'
 import { PlaybackSettingsCard } from '@/components/player/PlaybackSettingsCard'
@@ -209,6 +210,7 @@ export default function Settings() {
               {selfUpdates && <UpdateCard />}
               {supportAvailable() && <SupportCard />}
               {diagnosticsAvailable && <DiagnosticsCard />}
+              <AnalyticsCard />
               {Platform.OS === 'ios' && <LicensesCard />}
               <Text className="px-1 text-xs text-muted-foreground">
                 {t('API Keys, Server Adressen und Ordner werden in deinem Jellyfin Profil gespeichert und sind auf allen Geräten verfügbar.')}

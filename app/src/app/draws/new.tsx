@@ -4,6 +4,7 @@ import { Check, ChevronDown } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
+import { mediaType, track } from '@shared/analytics'
 import { createDraw, TYPE_LABEL, type DrawItemType } from '@shared/draws'
 import { fromJellyfin, type Folder, type FolderItem } from '@shared/folders'
 import { plural } from '@shared/format'
@@ -133,6 +134,13 @@ export default function NewDraw() {
         items,
       })
       queryClient.invalidateQueries({ queryKey: ['draws'] })
+      // Counts only, never the title, the folder or who is invited.
+      track('draw_created', {
+        type: mediaType(itemType),
+        source: folder ? 'folder' : 'library',
+        titles: items.length,
+        invited: Object.keys(invited).length,
+      })
       haptic.success()
       toast.success(t`„${draw.title}“ angelegt`)
       router.replace(`/draws/${draw.id}`)

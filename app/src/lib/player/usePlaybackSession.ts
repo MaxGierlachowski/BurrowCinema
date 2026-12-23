@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { mediaType, track } from '@shared/analytics'
 import { AVPLAYER_AUDIO, basePlayer, choosePlayer, EXO_AUDIO, type DeviceCaps, type PlayerKind } from '@shared/deviceProfile'
 import { JellyfinError, type BaseItem, type MediaSourceInfo, type Session } from '@shared/jellyfin'
 import {
@@ -131,6 +132,9 @@ export function usePlaybackSession(session: Session, item: BaseItem | undefined,
       setCaps(caps)
       setPlayer(started.choice)
       setPlayback(started.resolved)
+      // Only the kind of title and how it plays, never which one.
+      if (!attempt)
+        track('playback_started', { type: mediaType(item.Type), player: started.choice.player, method: started.resolved.playMethod })
     })().catch((e) => !cancelled && setError(errorText(e)))
     return () => {
       cancelled = true
