@@ -164,9 +164,8 @@ export function TvSwipe() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingHorizontal: TV.safeX, paddingVertical: TV.safeY }}>
-      {visible && top?.poster && (
-        <Image source={top.poster} blurRadius={40} contentFit="cover" transition={400} style={[StyleSheet.absoluteFill, { opacity: 0.25 }]} />
-      )}
+      {/* Dimmed, not blurred: a blur costs a lot on low end TV GPUs. */}
+      {visible && top?.backdrop && <Image source={top.backdrop} contentFit="cover" transition={300} style={[StyleSheet.absoluteFill, { opacity: 0.15 }]} />}
       <View className="flex-row items-baseline justify-between">
         <Text className="text-2xl font-bold tracking-tight">{t('Swipen')}</Text>
         <Text className="text-sm text-muted-foreground">{deck.modelError?.message ?? plural(deck.count, t('Titel bewertet'), t('Titel bewertet'))}</Text>
