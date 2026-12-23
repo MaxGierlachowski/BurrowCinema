@@ -52,7 +52,8 @@ for (const [key, capabilityType] of Object.entries(wanted)) {
 
 // An existing profile only counts while it is active, holds every current distribution certificate and was made
 // before any capability was added.
-let profile = (await api('GET', `/v1/profiles?filter[name]=${encodeURIComponent(name)}`)).data[0]
+// filter[name] also matches longer names ("… App Store CI tvOS" for "… App Store CI"), so take the exact one.
+let profile = (await api('GET', `/v1/profiles?filter[name]=${encodeURIComponent(name)}&limit=200`)).data.find((p) => p.attributes.name === name)
 if (profile) {
   const held = (await api('GET', `/v1/profiles/${profile.id}/certificates`)).data.map((c) => c.id)
   if (added || profile.attributes.profileState !== 'ACTIVE' || certificates.some((c) => !held.includes(c.id))) {
