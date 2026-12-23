@@ -1,6 +1,6 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
 import re, subprocess, time
-from drive import (PKG, SECOND, alive, check, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
+from drive import (PKG, SECOND, alive, bounds, check, screen_size, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
                    shot, step, texts, update_prompt, wait_for, wait_report)
 
 SIDEBAR = {'Start', 'Suche', 'Entdecken', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
@@ -296,6 +296,25 @@ def performance():
             print('   ' + line.strip())
 
 
+def discover():
+    """Entdecken: down into the rows and back up to the buttons; the page must scroll all the way up again,
+    so the title above Details is on screen."""
+    step('discover')
+    if not sidebar('Entdecken'):
+        return
+    if not check('discover on TV: model picks', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20])):
+        return
+    key('KEYCODE_DPAD_RIGHT', pause=2)
+    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
+    check('discover on TV: back up to Details', focus_to('Details', 'UP', 6), str(focused()))
+    time.sleep(1.5)
+    found = nodes()
+    button = [n for n in found if n.get('text') == 'Details']
+    top = bounds(button[0])[1] if button else -1
+    # Title, facts and overview take about the upper half; buttons stuck at the top edge mean the page did not scroll up.
+    check('discover on TV: title shows above the buttons', top > screen_size(found)[1] * 0.3, f'{top} of {screen_size(found)}')
+
+
 def tour():
     """Screenshots of every TV screen for the design review. Nothing here fails the test."""
     step('screenshot tour')
@@ -339,8 +358,6 @@ def tour():
         hide_keyboard(when_unknown=False)
         shot('tour-12-search-results')
     if sidebar('Entdecken'):
-        check('discover on TV: model picks', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20]), must=False)
-        check('discover on TV: first row', wait_for('KI Tipps für dich', 5) or wait_for('Für dich ausgesucht', 5), must=False)
         shot('tour-discover')
     for label in ['Ordner', 'Downloads', 'Einstellungen']:
         if sidebar(label):
@@ -361,6 +378,7 @@ if __name__ == '__main__':
         if resume_arrival():
             back_home()
         series_detail()
+        discover()
         mpv_player()
         tour()
         performance()
