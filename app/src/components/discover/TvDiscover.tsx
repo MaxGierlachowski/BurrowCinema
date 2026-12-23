@@ -216,7 +216,7 @@ export function TvDiscover() {
               />
             )}
             {rest.map((row) =>
-              row.key === 'trending' ? (
+              row.key === 'trending' && false ? (
                 <Row
                   key={row.key}
                   title={row.title}

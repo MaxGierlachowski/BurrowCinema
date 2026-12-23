@@ -306,6 +306,7 @@ def discover():
         return
     check('discover on TV: spotlight shows crew', wait_for('Regie Lea Brandt · Mit Mira Okafor, Jonas Wirth', 10), str(texts()[:20]))
     key('KEYCODE_DPAD_RIGHT', pause=2)
+    shot('discover-right')
     # Two rows down a poster keeps the focus, and its info panel opens beside it.
     key('KEYCODE_DPAD_DOWN', pause=2.5)
     shot('discover-down-1')
