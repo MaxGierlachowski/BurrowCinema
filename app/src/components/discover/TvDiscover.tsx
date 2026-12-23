@@ -16,7 +16,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { discoverHref } from '@/lib/routes'
 import { CardTitle, Focusable, FocusFrame, TV, tvListProps, tvPageScrollProps, tvScale, tvScrollProps } from '@/lib/tv'
-import { NoSource, useHideWithToast } from './DiscoverFeed'
+import { NoSource, PickRow, useHideWithToast } from './DiscoverFeed'
 import { crewLine, FactChips, pickFacts, RankCard, RANK_WIDTH, ReasonTag, usePickDetails } from './parts'
 import { t } from '@shared/i18n'
 
@@ -216,7 +216,7 @@ export function TvDiscover() {
               />
             )}
             {rest.map((row) =>
-              row.key === 'trending' && false ? (
+              row.key === 'trending' ? (
                 <Row
                   key={row.key}
                   title={row.title}
@@ -226,7 +226,7 @@ export function TvDiscover() {
                   renderItem={({ pick, rank }) => <RankCard pick={pick} rank={rank} />}
                 />
               ) : (
-                <PeekRow key={row.key} title={row.title} picks={row.items} genreName={discover.genreName} />
+                <PickRow key={row.key} title={row.title} picks={row.items} />
               ),
             )}
           </>

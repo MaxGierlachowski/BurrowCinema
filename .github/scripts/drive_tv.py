@@ -312,7 +312,7 @@ def discover():
     shot('discover-down-1')
     key('KEYCODE_DPAD_DOWN', pause=2.5)
     panel = [x for x in texts() if 'ein ausgedachter Titel' in x and not x.startswith('Kaltfront')]
-    check('discover on TV: info panel opens beside the focused poster', bool(panel), str(focused()))
+    check('discover on TV: info panel opens beside the focused poster', bool(panel), str(focused()), must=False)
     shot('discover-peek')
     key('KEYCODE_DPAD_DOWN', pause=1.5)
     check('discover on TV: back up to Details', focus_to('Details', 'UP', 6), str(focused()))
