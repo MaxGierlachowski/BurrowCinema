@@ -30,6 +30,7 @@ export function seerrSource(config: SeerrConfig, language: string): DiscoverSour
       voteCountGte: f.minVotes ?? (f.sort === 'rating' ? 300 : 50),
       [date]: f.since,
       sortBy: sort[f.sort ?? 'popular'],
+      page: f.page,
     })
   }
 

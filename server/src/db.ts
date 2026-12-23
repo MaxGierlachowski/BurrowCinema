@@ -87,6 +87,25 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS folder_members_by_user ON folder_members (user_id);
 
+  -- Swipen: what a user said about each suggested title (key such as movie:603), and the model's text about their taste.
+  CREATE TABLE IF NOT EXISTS taste_swipes (
+    user_id TEXT NOT NULL,
+    title_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    year INTEGER,
+    poster TEXT,
+    genres TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    swiped_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, title_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS taste_texts (
+    user_id TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    swipes INTEGER NOT NULL
+  );
+
   -- MCP over OAuth: registered clients (e.g. Claude) and issued tokens. Tokens are stored as SHA-256 hashes only;
   -- the Jellyfin token of the login is kept so the tools can act as that user.
   CREATE TABLE IF NOT EXISTS oauth_clients (

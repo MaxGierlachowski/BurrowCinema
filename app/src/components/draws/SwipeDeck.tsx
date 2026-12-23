@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient'
-import { Heart, Undo2, X } from 'lucide-react-native'
-import { useImperativeHandle, useRef, type Ref } from 'react'
+import { Eye, Heart, Undo2, X } from 'lucide-react-native'
+import { useImperativeHandle, useRef, type ReactNode, type Ref } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, {
@@ -31,11 +31,14 @@ const LEAVE_MS = 220
 /** Height of everything else on the detail screen: header, progress, buttons and gaps. */
 const RESERVED = 214
 
-type Props = {
-  items: DrawItem[]
-  onSwipe: (item: DrawItem, like: boolean) => void
+type Props<T extends { key: string }> = {
+  items: T[]
+  renderFace: (item: T) => ReactNode
+  onSwipe: (item: T, like: boolean) => void
   onUndo: () => void
   canUndo: boolean
+  /** Swipen: a third answer next to yes and no. */
+  onSeen?: () => void
 }
 
 type CardHandle = { fly: (like: boolean) => void }
@@ -50,7 +53,8 @@ const progress = (distance: number) => {
 const feedback = (like: boolean) => (like ? haptic.success() : haptic.tap())
 const crossed = () => haptic.select()
 
-function CardFace({ item }: { item: DrawItem }) {
+/** The face of an Auslosung card. */
+export function DrawCardFace({ item }: { item: DrawItem }) {
   const meta = [item.year, item.type === 'series' ? t('Serie') : t('Film'), item.rating && `★ ${item.rating.toFixed(1)}`].filter(Boolean).join(' · ')
   return (
     <View className="size-full overflow-hidden rounded-2xl border border-white/10 bg-muted">
@@ -74,7 +78,7 @@ function CardFace({ item }: { item: DrawItem }) {
 }
 
 /** "WILL ICH" or "NÖ"; fades in with the drag distance in its direction. */
-function Stamp({ label, color, side, x }: { label: string; color: string; side: 'left' | 'right'; x: SharedValue<number> }) {
+export function Stamp({ label, color, side, x }: { label: string; color: string; side: 'left' | 'right'; x: SharedValue<number> }) {
   const direction = side === 'left' ? 1 : -1
   const style = useAnimatedStyle(() => ({ opacity: progress(x.get() * direction) }))
   return (
@@ -91,7 +95,7 @@ function Stamp({ label, color, side, x }: { label: string; color: string; side: 
 }
 
 type DeckCardProps = {
-  item: DrawItem
+  children: ReactNode
   isTop: boolean
   screenWidth: number
   drag: SharedValue<number>
@@ -104,7 +108,7 @@ type DeckCardProps = {
  * On top, its position lives in shared values and the pan callbacks are worklets: dragging runs entirely
  * on the UI thread, only the decision goes back to JS with scheduleOnRN. Behind, it grows with the drag.
  */
-function DeckCard({ item, isTop, screenWidth, drag, onDecide, ref }: DeckCardProps) {
+function DeckCard({ children, isTop, screenWidth, drag, onDecide, ref }: DeckCardProps) {
   const x = useSharedValue(0)
   const y = useSharedValue(0)
   const pastThreshold = useSharedValue(false)
@@ -174,9 +178,9 @@ function DeckCard({ item, isTop, screenWidth, drag, onDecide, ref }: DeckCardPro
   return (
     <GestureDetector gesture={pan}>
       <Animated.View className="absolute inset-0" style={style}>
-        <CardFace item={item} />
+        {children}
         {isTop && <Stamp label={t('WILL ICH')} color={colors.like} side="left" x={x} />}
-        {isTop && <Stamp label="NÖ" color={colors.destructive} side="right" x={x} />}
+        {isTop && <Stamp label={t('NÖ')} color={colors.destructive} side="right" x={x} />}
       </Animated.View>
     </GestureDetector>
   )
@@ -191,7 +195,7 @@ function useCardSize() {
   return { width: cardWidth, height: (cardWidth * 3) / 2, screenWidth: width }
 }
 
-export function SwipeDeck({ items, onSwipe, onUndo, canUndo }: Props) {
+export function SwipeDeck<T extends { key: string }>({ items, renderFace, onSwipe, onUndo, canUndo, onSeen }: Props<T>) {
   const size = useCardSize()
   const drag = useSharedValue(0)
   const card = useRef<CardHandle>(null)
@@ -206,12 +210,13 @@ export function SwipeDeck({ items, onSwipe, onUndo, canUndo }: Props) {
               <DeckCard
                 key={item.key}
                 ref={item === top ? card : undefined}
-                item={item}
                 isTop={item === top}
                 screenWidth={size.screenWidth}
                 drag={drag}
                 onDecide={(like) => onSwipe(item, like)}
-              />
+              >
+                {renderFace(item)}
+              </DeckCard>
             ),
         )}
       </View>
@@ -221,6 +226,7 @@ export function SwipeDeck({ items, onSwipe, onUndo, canUndo }: Props) {
           <Icon as={X} color="destructive" size={26} />
         </Button>
         <Button size="icon" variant="ghost" icon={Undo2} accessibilityLabel={t('Rückgängig')} disabled={!canUndo} onPress={onUndo} className="rounded-full" />
+        {onSeen && <Button size="icon" variant="ghost" icon={Eye} accessibilityLabel={t('Schon gesehen')} onPress={onSeen} className="rounded-full" />}
         <Button size="icon-lg" haptics={false} accessibilityLabel={t('Will ich sehen')} onPress={() => card.current?.fly(true)}>
           <Icon as={Heart} color="primaryForeground" fill={colors.primaryForeground} size={26} />
         </Button>

@@ -9,6 +9,7 @@ import { addItem, deleteFolder, listFolders, removeItem, renameFolder, shareFold
 import { mountMcp } from './mcp.ts'
 import { mountOAuth } from './oauth.ts'
 import { mountSupport } from './support.ts'
+import { mountTaste } from './taste.ts'
 import { mountTmdb } from './tmdb.ts'
 
 const JELLYFIN_URL = (process.env.JELLYFIN_URL ?? '').replace(/\/+$/, '')
@@ -77,6 +78,9 @@ app.get('/api/stats', (c) => c.json(drawStats(c.get('user'))))
 
 // Entdecken: TMDB with the server's key and a cache (tmdb.ts)
 mountTmdb(app)
+
+// Swipen: the answers and the learned taste of each user (taste.ts)
+mountTaste(app)
 
 // Shared folders (logic in folders.ts, shared with the MCP tools)
 app.get('/api/folders', (c) => c.json(listFolders(c.get('user'))))

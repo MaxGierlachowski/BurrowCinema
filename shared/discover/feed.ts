@@ -1,7 +1,7 @@
 import { t } from '../i18n.ts'
 import type { Library } from './library.ts'
 import { buildTaste, collect, MIN_SIGNALS, rank, topGenres, type Taste } from './taste.ts'
-import { titleKey, type DiscoverSource, type Genre, type Kind, type Pick, type Title } from './types.ts'
+import { titleKey, type DiscoverSource, type Filter, type Genre, type Kind, type Pick, type Title } from './types.ts'
 
 export type Row = { key: string; title: string; items: Pick[] }
 export type Feed = { rows: Row[]; hero?: Pick; personal: boolean; taste: Taste; genres: Genre[] }
@@ -13,9 +13,24 @@ function interleave(a: Title[], b: Title[]) {
   return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter((x): x is Title => !!x)
 }
 
-export async function loadGenres(source: DiscoverSource) {
+export type Genres = { all: Genre[]; byKind: Record<Kind, Genre[]> }
+
+export async function loadGenres(source: DiscoverSource): Promise<Genres> {
   const lists = await Promise.all((['movie', 'tv'] as const).map((kind) => source.genres(kind).catch(() => [] as Genre[])))
   return { all: lists.flat(), byKind: { movie: lists[0], tv: lists[1] } }
+}
+
+/** Leafs through a search until it has enough titles the user does not know yet. */
+export async function freshTitles(source: DiscoverSource, filter: Filter, isNew: (title: Title) => boolean, { count = 15, pages = 10 } = {}) {
+  const seen = new Set<string>()
+  const fresh: Title[] = []
+  for (let page = filter.page ?? 1, last = page + pages; page < last && fresh.length < count; page++) {
+    const titles = (await source.discover({ ...filter, page })).filter((title) => !seen.has(titleKey(title)))
+    if (!titles.length) break
+    titles.forEach((title) => seen.add(titleKey(title)))
+    fresh.push(...titles.filter(isNew))
+  }
+  return fresh
 }
 
 /**

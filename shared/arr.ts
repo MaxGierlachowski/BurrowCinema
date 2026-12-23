@@ -39,7 +39,7 @@ type ArrRaw = {
   overview?: string
   images?: ArrImage[]
   genres?: string[]
-  ratings?: ArrRating & { tmdb?: ArrRating; imdb?: ArrRating }
+  ratings?: ArrRating & { tmdb?: ArrRating; imdb?: ArrRating; rottenTomatoes?: ArrRating }
   runtime?: number
   network?: string
   seasons?: ArrSeason[]
@@ -118,6 +118,12 @@ export async function searchArr(kind: ArrKind, term: string) {
   const path = kind === 'radarr' ? '/movie/lookup' : '/series/lookup'
   const results = await arrFetch<ArrRaw[]>(config, `${path}?term=${encodeURIComponent(term)}`)
   return results.map((raw) => toItem(kind, raw))
+}
+
+/** IMDb (0 to 10) and Rotten Tomatoes (percent) of a film, as Radarr knows them; Sonarr has neither for series. */
+export async function movieScores(tmdbId: number) {
+  const { ratings } = await arrFetch<ArrRaw>(requireConfig('radarr'), `/movie/lookup/tmdb?tmdbId=${tmdbId}`)
+  return { imdb: ratings?.imdb?.value || undefined, tomatoes: ratings?.rottenTomatoes?.value || undefined }
 }
 
 /** The library entry when the title is already in Radarr/Sonarr, otherwise the metadata lookup. */

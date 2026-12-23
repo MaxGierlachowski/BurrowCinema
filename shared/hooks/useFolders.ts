@@ -80,14 +80,24 @@ export function useFolders() {
     return [...own, ...sharedFolders].sort((a, b) => a.createdAt - b.createdAt)
   }, [personal.data, shared.data])
 
+  const create = (name: string, items: FolderItem[] = []) =>
+    updatePersonal((list) => [...list, { id: uuid(), name, items, createdAt: Date.now() }])
+
+  const toggleItem = (id: string, item: FolderItem) => {
+    if (!isShared(id)) return updatePersonal(editOne(id, toggle(item)))
+    const present = sharedList().find((f) => f.id === id)?.items.some((i) => i.key === item.key)
+    updateShared(editOne(id, toggle(item)), () =>
+      present ? removeSharedItem(session, id, item.key) : addSharedItem(session, id, item),
+    )
+  }
+
   return {
     folders,
     isLoading: personal.isLoading || shared.isLoading,
     isError: personal.isError,
     error: personal.error,
     refetch: () => Promise.all([personal.refetch(), shared.refetch()]),
-    create: (name: string, items: FolderItem[] = []) =>
-      updatePersonal((list) => [...list, { id: uuid(), name, items, createdAt: Date.now() }]),
+    create,
     rename: (id: string, name: string) =>
       isShared(id)
         ? updateShared(editOne(id, (f) => ({ ...f, name })), () => renameSharedFolder(session, id, name))
@@ -101,12 +111,13 @@ export function useFolders() {
       folder.shared
         ? updateShared((list) => [...list, folder], () => shareFolder(session, folder, folder.shared!.members))
         : updatePersonal((list) => [...list, folder]),
-    toggleItem: (id: string, item: FolderItem) => {
-      if (!isShared(id)) return updatePersonal(editOne(id, toggle(item)))
-      const present = sharedList().find((f) => f.id === id)?.items.some((i) => i.key === item.key)
-      updateShared(editOne(id, toggle(item)), () =>
-        present ? removeSharedItem(session, id, item.key) : addSharedItem(session, id, item),
-      )
+    toggleItem,
+    /** Puts a title into the folder with one of these names (created when there is none) or takes it out again. */
+    setInFolder: async (names: string[], item: FolderItem, present: boolean) => {
+      const own = await queryClient.ensureQueryData({ queryKey: KEY, queryFn: () => loadFolders(session) })
+      const folder = [...own, ...sharedList()].find((f) => names.includes(f.name))
+      if (!folder) return present ? create(names[0], [item]) : undefined
+      if (folder.items.some((i) => i.key === item.key) !== present) toggleItem(folder.id, item)
     },
     /** Shares a folder or changes who it is shared with. A personal folder moves to the server for that. */
     share: async (folder: Folder, members: FolderMember[]) => {

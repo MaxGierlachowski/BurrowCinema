@@ -83,6 +83,7 @@ Radarr und Sonarr werden in der App unter **Einstellungen** verbunden. Den API K
 | Radarr, Sonarr, Auslosung Server, letzte Qualitätsprofile | Im Jellyfin Profil des Benutzers, plus Zwischenspeicher im Browser |
 | Jellyfin Login | Nur im Browser des jeweiligen Geräts |
 | Auslosungen und Swipes | SQLite Datei im Container unter `/data` |
+| Antworten beim Swipen auf Entdecken und der daraus gelernte Geschmack | Je Benutzer in derselben SQLite Datei, ohne Server nur auf dem Gerät |
 | MCP Verbindungen (Claude) | SQLite Datei im Container unter `/data`: registrierte Clients, Tokens nur als SHA 256 Hash, dazu der Jellyfin Token der jeweiligen Anmeldung |
 
 Der Server speichert keine Passwörter. Für die Auslosung prüft er bei jeder Anfrage den Jellyfin Login direkt bei Jellyfin. Für MCP hebt er den Jellyfin Token der Anmeldung auf, damit Claude im Namen des Benutzers handeln kann. Das Volume unter `/data` sollte deshalb nicht öffentlich zugänglich sein.

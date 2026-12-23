@@ -456,6 +456,45 @@ def discover():
     to_tabs()
 
 
+def rated(count):
+    return wait_for(f'{count} Titel bewertet', 10)
+
+
+def swipe_cards():
+    """Swipen from the button on Entdecken: buttons, a real swipe, undo, Schon gesehen and Dein Geschmack."""
+    tap_text('Entdecken', last=True)
+    time.sleep(3)
+    scroll_top()
+    step('swipe cards')
+    if not check('Entdecken offers Swipen', tap_text('Swipen')):
+        return
+    if not check('swipe: a card shows', wait_for('Will ich sehen', 30) and rated(0), str(texts()[:20])):
+        return to_tabs()
+    asked = wait_report(lambda r: len(r.get('llmRequests', [])) >= 4, 30)
+    check('swipe: the model is asked for cards', asked, str(len(report().get('llmRequests', []))))
+    time.sleep(3)
+    check('swipe: a card has scores', find('Rotten Tomatoes') or find('TMDB'), str(texts()[:20]))
+    check('swipe: leaves out hidden titles', not find('Kaltfront'))
+    shot('swipe-card')
+    check('swipe: Will ich counts', tap_text('Will ich sehen') and rated(1), str(texts()[:12]))
+    w, h = screen_size()
+    sh('input', 'swipe', str(int(w * 0.75)), str(h // 2), str(int(w * 0.1)), str(h // 2), '300')
+    check('swipe: a swipe to the left counts', rated(2), str(texts()[:12]))
+    check('swipe: undo takes it back', tap_text('Rückgängig') and rated(1), str(texts()[:12]))
+    if check('swipe: Schon gesehen asks', tap_text('Schon gesehen') and wait_for('Nicht gut', 8), str(texts()[:12])):
+        shot('swipe-seen')
+        check('swipe: the answer counts', tap_text('Gut') and rated(2), str(texts()[:12]))
+    if check('swipe: Dein Geschmack opens', tap_text('Dein Geschmack') and wait_for('Zuletzt bewertet', 10), str(texts()[:12])):
+        check('swipe: both answers are listed', find('Will ich') and find('Gesehen, gut'), str(texts()))
+        shot('swipe-taste')
+    key('KEYCODE_BACK', pause=2)
+    key('KEYCODE_BACK', pause=2)
+    check('swipe: back leads to Entdecken', find('Swipen') and find(TAB_BAR), str(texts()[:12]))
+    tap_text('Ordner', last=True)
+    check('swipe: the title is in the folder', wait_for('Will ich sehen', 8), str(texts()[:12]))
+    to_tabs()
+
+
 def folder_sheets():
     tap_text('Bibliothek', last=True)
     time.sleep(3)
@@ -1031,6 +1070,7 @@ def crash_report(category='android.intent.category.LAUNCHER'):
 if __name__ == '__main__':
     login_and_tabs()
     discover()
+    swipe_cards()
     folder_sheets()
     home_rows()
     genre_filter()

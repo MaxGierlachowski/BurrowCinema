@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Compass, Play, Settings, Sparkles, ThumbsDown, WandSparkles } from 'lucide-react-native'
+import { Compass, Layers, Play, Settings, Sparkles, ThumbsDown, WandSparkles } from 'lucide-react-native'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { toast } from 'sonner-native'
@@ -23,7 +23,7 @@ import { FactChips, Kicker, PickCard, pickFacts, RankCard, RANK_WIDTH, ReasonTag
 import { t } from '@shared/i18n'
 
 type KindFilter = 'all' | 'movie' | 'tv'
-const FILTERS: { value: KindFilter; label: string }[] = [
+export const KIND_FILTERS: { value: KindFilter; label: string }[] = [
   { value: 'all', label: t('Alle') },
   { value: 'movie', label: t('Filme') },
   { value: 'tv', label: t('Serien') },
@@ -172,7 +172,12 @@ export function DiscoverFeed() {
 
   return (
     <View>
-      <Segmented value={filter} onChange={setFilter} options={FILTERS} className="mt-4" />
+      <View className="mt-4 flex-row items-center gap-2">
+        <Segmented value={filter} onChange={setFilter} options={KIND_FILTERS} className="flex-1" />
+        <Button icon={Layers} onPress={() => router.push('/swipe')}>
+          {t('Swipen')}
+        </Button>
+      </View>
       <AiPanel ai={discover.ai} />
       {loading && (
         <View className="-mx-4 mt-6">

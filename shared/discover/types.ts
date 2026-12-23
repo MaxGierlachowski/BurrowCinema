@@ -39,6 +39,8 @@ export type Filter = {
   /** Released on or after this day (YYYY-MM-DD). */
   since?: string
   sort?: 'popular' | 'rating' | 'newest'
+  /** From 1. */
+  page?: number
 }
 
 export type ListName = 'new' | 'upcoming' | 'top'

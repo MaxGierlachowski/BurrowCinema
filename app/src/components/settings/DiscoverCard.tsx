@@ -163,7 +163,7 @@ export function DiscoverCard() {
           <ConnectionForm
             title={t('KI Vorschläge (optional)')}
             hint={t(
-              'Eine OpenAI kompatible Schnittstelle, die Tools unterstützt. Sie sieht deine Lieblingstitel und Genres, sonst nichts.',
+              'Eine OpenAI kompatible Schnittstelle, die Tools unterstützt. Sie sieht deine Lieblingstitel, Genres und Antworten beim Swipen, sonst nichts.',
             )}
             fields={[
               { key: 'url', label: t('Adresse'), placeholder: 'https://api.openai.com/v1' },

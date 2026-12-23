@@ -321,6 +321,42 @@ def discover():
     check('discover on TV: title shows above the buttons', top > screen_size(found)[1] * 0.3, f'{top} of {screen_size(found)}')
 
 
+def swipe_cards():
+    """Swipen from the spotlight: the arrow keys answer, up asks about a seen title, down takes back."""
+    step('swipe cards')
+    if not check('Swipen beside Details', focus_to('Swipen', 'RIGHT', 4), str(focused())):
+        return
+    key('KEYCODE_DPAD_CENTER')
+    rated = lambda n: wait_for(f'{n} Titel bewertet', 10)
+    if not check('swipe on TV: a card shows', wait_for('Will ich', 30) and rated(0), str(texts()[:20])):
+        return
+    time.sleep(8)  # the model's cards and the scores
+    shot('swipe-card')
+    key('KEYCODE_DPAD_RIGHT', pause=1)
+    check('swipe on TV: right counts', rated(1), str(texts()[:12]))
+    key('KEYCODE_DPAD_LEFT', pause=1)
+    check('swipe on TV: left counts', rated(2), str(texts()[:12]))
+    key('KEYCODE_DPAD_DOWN', pause=1)
+    check('swipe on TV: down takes back', rated(1), str(texts()[:12]))
+    key('KEYCODE_DPAD_UP', pause=1)
+    check('swipe on TV: up asks', any(x.startswith('Wie fandest du') for x in texts()), str(texts()[:12]))
+    shot('swipe-seen')
+    key('KEYCODE_BACK', pause=1)
+    check('swipe on TV: back closes only the question', find('Swipen') and rated(1), str(texts()[:12]))
+    key('KEYCODE_DPAD_UP', 'KEYCODE_DPAD_RIGHT', pause=1)
+    check('swipe on TV: seen and liked counts', rated(2), str(texts()[:12]))
+    sh('input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+    if check('swipe on TV: holding OK opens Dein Geschmack', wait_for('Dein Geschmack', 8), str(texts()[:12])):
+        check('swipe on TV: answers are listed', wait_for('Gesehen, gut', 5), str(texts()))
+        shot('swipe-taste')
+        key('KEYCODE_BACK', pause=2)
+    key('KEYCODE_DPAD_CENTER', pause=4)
+    check('swipe on TV: OK opens the details', find('Warum für dich') or find('Schon gesehen'), str(texts()[:12]))
+    key('KEYCODE_BACK', pause=2)
+    key('KEYCODE_BACK', pause=2)
+    check('swipe on TV: back leads to Entdecken', shows(focused(), 'Swipen'), str(focused()))
+
+
 def tour():
     """Screenshots of every TV screen for the design review. Nothing here fails the test."""
     step('screenshot tour')
@@ -385,6 +421,7 @@ if __name__ == '__main__':
             back_home()
         series_detail()
         discover()
+        swipe_cards()
         mpv_player()
         tour()
         performance()

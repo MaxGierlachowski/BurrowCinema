@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
-import { Compass, Info, Sparkles, ThumbsDown } from 'lucide-react-native'
+import { Compass, Info, Layers, Sparkles, ThumbsDown } from 'lucide-react-native'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -88,6 +88,9 @@ function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeo
       <View className="mt-2 flex-row gap-3">
         <Button size="lg" icon={Info} preferredFocus onPress={() => router.push(discoverHref(hero))}>
           {t('Details')}
+        </Button>
+        <Button size="lg" variant="secondary" icon={Layers} onPress={() => router.push('/swipe')}>
+          {t('Swipen')}
         </Button>
         <Button size="lg" variant="secondary" icon={ThumbsDown} onPress={() => hideWithToast(hero)}>
           {t('Nicht interessiert')}

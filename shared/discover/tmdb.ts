@@ -29,6 +29,7 @@ export function tmdbSource(get: TmdbGet, label: string, language: string): Disco
       [`${date}.lte`]: f.sort === 'newest' ? today() : undefined,
       sort_by: SORT[f.kind][f.sort ?? 'popular'],
       region: f.kind === 'movie' ? region : undefined,
+      page: f.page,
     })
   }
 

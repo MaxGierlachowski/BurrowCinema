@@ -3,6 +3,7 @@
  * the discover source itself and returns picks with a reason. Only titles that came back from a tool are accepted.
  */
 import { t } from '../i18n.ts'
+import { freshTitles } from './feed.ts'
 import type { LibraryEntry } from './taste.ts'
 import { titleKey, type DiscoverSource, type Genre, type Kind, type Pick, type Title } from './types.ts'
 
@@ -21,6 +22,11 @@ export type AgentInput = {
   genres: Genre[]
   profile: string
   wish?: string
+  /** More about the task, for the system message. */
+  note?: string
+  /** How many titles to pick at most. */
+  picks?: number
+  timeoutMs?: number
   language: 'de' | 'en'
   onStep?: (text: string) => void
   signal?: AbortSignal
@@ -49,6 +55,7 @@ export const TOOLS = [
       min_rating: { type: 'number', description: '0 to 10' },
       since_year: { type: 'number' },
       sort: { type: 'string', enum: ['popular', 'rating', 'newest'] },
+      page: { type: 'number', description: 'From 1, for more results of the same search' },
     },
     ['kind'],
   ),
@@ -57,7 +64,7 @@ export const TOOLS = [
   fn('get_details', 'Details of one title.', { kind: kindParam, id: { type: 'number' } }, ['kind', 'id']),
   fn(
     'submit_picks',
-    'Finish with 6 to 12 picks. Only ids returned by the other tools.',
+    'Finish with your picks. Only ids returned by the other tools.',
     {
       picks: {
         type: 'array',
@@ -88,11 +95,13 @@ export function describeTaste(entries: LibraryEntry[], topGenres: string[]) {
 
 function systemPrompt(input: AgentInput) {
   const language = input.language === 'de' ? 'German' : 'English'
+  const picks = input.picks ?? MAX_PICKS
   return [
     'You recommend films and series that are NOT in the user\'s library yet. Use the tools to look titles up,',
     'never invent titles or ids. Titles already in the library are left out of every tool result.',
     `Prefer a mix of films and series unless the wish says otherwise. Write every reason in ${language}, one short sentence`,
-    'that refers to the taste or the wish. Finish by calling submit_picks with 6 to 12 picks.',
+    `that refers to the taste or the wish. Finish by calling submit_picks with ${picks / 2} to ${picks} picks.`,
+    ...(input.note ? [input.note] : []),
     `Genres: ${[...new Set(input.genres.map((g) => g.name))].join(', ')}`,
   ].join(' ')
 }
@@ -116,11 +125,39 @@ export function parsePicks(content: string | null | undefined): RawPick[] | unde
   }
 }
 
-export async function runAgent(input: AgentInput): Promise<Pick[]> {
-  const { config, source, hidden, onStep } = input
-  const doFetch = input.fetch ?? fetch
+async function chat(config: AiConfig, body: { messages: Message[]; [option: string]: unknown }, signal: AbortSignal, doFetch = fetch) {
+  const res = await doFetch(`${config.url}/chat/completions`, {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json', ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}) },
+    body: JSON.stringify({ model: config.model, temperature: 0.4, ...body }),
+  })
+  if (!res.ok) throw chatError(res.status, await res.json().catch(() => null))
+  return (await res.json()) as Reply
+}
+
+/** The taste in words, for the next picks and for the user to read and correct. */
+export async function writeTaste(config: AiConfig, profile: string, language: 'de' | 'en', doFetch?: typeof fetch) {
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS)
+  const system = [
+    'Describe the film and series taste of this user in 3 to 5 short sentences: what they like, what they avoid, moods, eras, exceptions.',
+    'If a description exists, improve it with the new answers and keep what the user may have corrected in it.',
+    `Write in ${language === 'de' ? 'German and address the user with "du"' : 'English and address the user with "you"'}. Plain text, no headings, lists or dashes.`,
+  ].join(' ')
+  try {
+    const messages: Message[] = [{ role: 'system', content: system }, { role: 'user', content: profile }]
+    const reply = await chat(config, { messages }, abort.signal, doFetch)
+    return reply.choices?.[0]?.message.content?.trim() ?? ''
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function runAgent(input: AgentInput): Promise<Pick[]> {
+  const { config, source, hidden, onStep } = input
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), input.timeoutMs ?? TIMEOUT_MS)
   input.signal?.addEventListener('abort', () => abort.abort())
 
   const seen = new Map<string, Title>()
@@ -138,7 +175,7 @@ export async function runAgent(input: AgentInput): Promise<Pick[]> {
       })
   const nameOf = (kind: Kind, id: number) => seen.get(`${kind}:${id}`)?.title ?? String(id)
 
-  type Args = { kind?: Kind | 'all'; id?: number; query?: string; genres?: string[]; min_rating?: number; since_year?: number; sort?: 'popular' | 'rating' | 'newest' }
+  type Args = { kind?: Kind | 'all'; id?: number; query?: string; genres?: string[]; min_rating?: number; since_year?: number; sort?: 'popular' | 'rating' | 'newest'; page?: number }
   const tools: Record<string, (a: Args) => Promise<unknown>> = {
     trending: async (a) => {
       onStep?.(t('Trends angesehen'))
@@ -147,15 +184,9 @@ export async function runAgent(input: AgentInput): Promise<Pick[]> {
     discover: async (a) => {
       const kind = a.kind === 'tv' ? 'tv' : 'movie'
       onStep?.([kind === 'movie' ? t('Filme gesucht') : t('Serien gesucht'), ...(a.genres ?? []), a.since_year && t`ab ${a.since_year}`].filter(Boolean).join(' · '))
-      return offer(
-        await source.discover({
-          kind,
-          genres: genreIds(a.genres),
-          minRating: a.min_rating,
-          since: a.since_year ? `${a.since_year}-01-01` : undefined,
-          sort: a.sort,
-        }),
-      )
+      const since = a.since_year ? `${a.since_year}-01-01` : undefined
+      const filter = { kind, genres: genreIds(a.genres), minRating: a.min_rating, since, sort: a.sort, page: a.page } as const
+      return offer(await freshTitles(source, filter, (title) => !hidden(title), { pages: 5 }))
     },
     search_titles: async (a) => {
       onStep?.(t`Gesucht: ${a.query}`)
@@ -180,25 +211,11 @@ export async function runAgent(input: AgentInput): Promise<Pick[]> {
       if (!title || hidden(title)) continue
       picks.set(titleKey(title), { ...title, reason: p.reason ? { tone: 'ai', text: p.reason } : undefined })
     }
-    return [...picks.values()].slice(0, MAX_PICKS)
+    return [...picks.values()].slice(0, input.picks ?? MAX_PICKS)
   }
 
-  const chat = async (messages: Message[], force: boolean) => {
-    const res = await doFetch(`${config.url}/chat/completions`, {
-      method: 'POST',
-      signal: abort.signal,
-      headers: { 'Content-Type': 'application/json', ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}) },
-      body: JSON.stringify({
-        model: config.model,
-        messages,
-        tools: TOOLS,
-        tool_choice: force ? { type: 'function', function: { name: 'submit_picks' } } : 'auto',
-        temperature: 0.4,
-      }),
-    })
-    if (!res.ok) throw chatError(res.status, await res.json().catch(() => null))
-    return (await res.json()) as Reply
-  }
+  const askForPicks = (messages: Message[], force: boolean) =>
+    chat(config, { messages, tools: TOOLS, tool_choice: force ? { type: 'function', function: { name: 'submit_picks' } } : 'auto' }, abort.signal, input.fetch)
 
   const messages: Message[] = [
     { role: 'system', content: systemPrompt(input) },
@@ -207,7 +224,7 @@ export async function runAgent(input: AgentInput): Promise<Pick[]> {
   let tokens = 0
   try {
     for (let round = 1; round <= MAX_ROUNDS; round++) {
-      const reply = await chat(messages, round === MAX_ROUNDS || tokens > TOKEN_BUDGET)
+      const reply = await askForPicks(messages, round === MAX_ROUNDS || tokens > TOKEN_BUDGET)
       tokens = reply.usage?.total_tokens ?? tokens
       const message = reply.choices?.[0]?.message
       if (!message) throw new Error(t('KI: leere Antwort'))

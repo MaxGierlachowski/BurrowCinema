@@ -121,7 +121,8 @@ function tmdb(res, p, q) {
 
 /**
  * OpenAI compatible model for the Entdecken picks, chosen by model name: mock-loop calls two tools, then picks two
- * real titles and one made up id (which the app must drop); mock-401 rejects the key.
+ * real titles and one made up id (which the app must drop); mock-401 rejects the key. Swipen gets its own picks, and
+ * the taste in words when it asks without tools.
  */
 function llm(res, p, body) {
   if (p.endsWith('/models')) return json(res, { data: [{ id: 'mock-loop' }] })
@@ -130,7 +131,15 @@ function llm(res, p, body) {
   if (request.model === 'mock-401') return json(res, { error: { message: 'Incorrect API key' } }, 401)
   const call = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } })
   const answered = request.messages.some((m) => m.role === 'tool')
-  const tool_calls = answered
+  if (!request.tools) return json(res, { choices: [{ message: { role: 'assistant', content: 'Du magst ruhige Dramen aus dem Norden.' } }] })
+  const swiping = request.messages[0].content.includes('swiping')
+  const tool_calls = answered && swiping
+    ? [call('c3', 'submit_picks', { picks: [
+        { kind: 'movie', id: 9001, reason: 'Ruhig und karg, wie du es magst' },
+        { kind: 'movie', id: 9005, reason: 'Mal etwas anderes' },
+        { kind: 'tv', id: 7004, reason: 'Ein Krimi für den Winter' },
+      ] })]
+    : answered
     ? [call('c3', 'submit_picks', { picks: [
         { kind: 'movie', id: 9002, reason: 'Spannend wie Sicario, nur kälter' },
         { kind: 'tv', id: 7001, reason: 'Ein Krimi in acht Folgen' },
@@ -369,7 +378,7 @@ function radarr(res, p, q, m, body) {
     return json(res, term.includes('inter') ? [interstellar] : term.includes('oppen') ? [oppenheimerEntry() ?? oppenheimerLookup] : [])
   }
   // Like the real Radarr: the lookup by TMDB id has no library id, even for movies that are added.
-  if (api === '/movie/lookup/tmdb') return json(res, q.tmdbid === OPPENHEIMER_TMDB ? (oppenheimerEntry() ?? oppenheimerLookup) : { ...interstellar, id: 0 })
+  if (api === '/movie/lookup/tmdb') return json(res, q.tmdbid === OPPENHEIMER_TMDB ? (oppenheimerEntry() ?? oppenheimerLookup) : { ...interstellar, id: 0, ratings: { imdb: { value: 7.9 }, rottenTomatoes: { value: 92 } } })
   if (api === '/movie') {
     const entry = q.tmdbid === OPPENHEIMER_TMDB ? oppenheimerEntry() : null
     return json(res, q.tmdbid === '157336' ? [interstellar] : q.tmdbid === '438631' ? [dune] : entry ? [entry] : [])

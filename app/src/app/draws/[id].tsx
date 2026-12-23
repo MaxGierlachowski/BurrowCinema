@@ -34,7 +34,7 @@ import {
   type VoteRow,
 } from '@/components/draws/DrawParts'
 import { SpinWheel } from '@/components/draws/SpinWheel'
-import { SwipeDeck } from '@/components/draws/SwipeDeck'
+import { DrawCardFace, SwipeDeck } from '@/components/draws/SwipeDeck'
 import { useManualRefresh } from '@/components/draws/useManualRefresh'
 import { EmptyState } from '@/components/EmptyState'
 import { PosterCard } from '@/components/PosterCard'
@@ -144,7 +144,7 @@ function Swiping({ draw }: { draw: Draw }) {
           {done} / {draw.items.length}
         </Text>
       </View>
-      <SwipeDeck items={remaining} onSwipe={onSwipe} onUndo={onUndo} canUndo={history.length > 0} />
+      <SwipeDeck items={remaining} renderFace={(item) => <DrawCardFace item={item} />} onSwipe={onSwipe} onUndo={onUndo} canUndo={history.length > 0} />
     </View>
   )
 }

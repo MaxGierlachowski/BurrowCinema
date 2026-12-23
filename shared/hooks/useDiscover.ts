@@ -8,7 +8,9 @@ import { topGenres } from '../discover/taste'
 import { titleKey, type Pick, type Title } from '../discover/types'
 import { getLanguage } from '../i18n'
 import { load, save } from '../storage'
+import { describeSwipes, type LearnedTaste } from '../swipe/learn'
 import { useSession } from './useAuth'
+import { useTaste } from './useTaste'
 
 const HOUR = 3_600_000
 const AI_FRESH = 12 * HOUR
@@ -50,21 +52,24 @@ export function useDiscover() {
     staleTime: 6 * HOUR,
   })
 
-  const visible = (title: Title) => !hidden.includes(titleKey(title))
+  // What the user turned down or has seen while swiping is no suggestion here either.
+  const learned = useTaste().data
+  const answered = useMemo(() => new Set(learned?.swipes.filter((s) => s.answer !== 'like').map((s) => s.key)), [learned])
+  const visible = (title: Title) => !hidden.includes(titleKey(title)) && !answered.has(titleKey(title))
   const rows = useMemo(
     () => (feed.data?.rows ?? []).map((row) => ({ ...row, items: row.items.filter(visible) })).filter((row) => row.items.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [feed.data, hidden],
+    [feed.data, hidden, answered],
   )
 
-  const ai = useAi(source && feed.data ? { source, library: library.data!, feed: feed.data } : undefined)
+  const ai = useAi(source && feed.data ? { source, library: library.data!, feed: feed.data, learned } : undefined)
   const aiPicks = ai.picks.filter(visible)
   const hero = aiPicks[0] ?? rows[0]?.items[0]
   const genreName = (id?: number) => feed.data?.genres.find((g) => g.id === id)?.name
   return { source, library, feed, rows, hero, ai: { ...ai, picks: aiPicks }, hide, genreName, personal: !!feed.data?.personal }
 }
 
-type AiDeps = { source: NonNullable<ReturnType<typeof discoverSource>>; library: Awaited<ReturnType<typeof loadLibrary>>; feed: Awaited<ReturnType<typeof loadFeed>> }
+type AiDeps = { source: NonNullable<ReturnType<typeof discoverSource>>; library: Awaited<ReturnType<typeof loadLibrary>>; feed: Awaited<ReturnType<typeof loadFeed>>; learned?: LearnedTaste }
 
 function useAi(deps: AiDeps | undefined) {
   const session = useSession()
@@ -79,14 +84,17 @@ function useAi(deps: AiDeps | undefined) {
       if (!config || !deps) throw new Error('KI nicht eingerichtet')
       abort.current = new AbortController()
       setSteps([])
-      const { source, library, feed } = deps
+      const { source, library, feed, learned } = deps
       const name = (id: number) => feed.genres.find((g) => g.id === id)?.name
       return runAgent({
         config,
         source,
         hidden: (title) => library.has(title) || (discoverSettings().hidden ?? []).includes(titleKey(title)),
         genres: feed.genres,
-        profile: describeTaste(library.entries, topGenres(feed.taste, 5).map(name).filter((n): n is string => !!n)),
+        profile: [
+          describeTaste(library.entries, topGenres(feed.taste, 5).map(name).filter((n): n is string => !!n)),
+          ...(learned?.swipes.length ? [describeSwipes(learned)] : []),
+        ].join('\n'),
         wish,
         language: getLanguage(),
         onStep: (step) => setSteps((s) => [...s, step]),
