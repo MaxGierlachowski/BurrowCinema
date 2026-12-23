@@ -62,8 +62,9 @@ OPTIONAL: RADARR UND SONARR
 • Wer Radarr oder Sonarr betreibt, kann fehlende Titel aus der eigenen Bibliothek heraus anfragen
 
 DATENSCHUTZ
-• Kein Konto beim Entwickler, keine Werbung, keine Analyse, kein Tracking
+• Kein Konto beim Entwickler, keine Werbung, kein Tracking
 • Die App spricht nur mit den Servern, die du selbst einträgst
+• Nutzungsstatistik ohne Titel und Namen nur, wenn du zustimmst
 
 Hinweis: Burrow Cinema enthält keine Inhalte. Du brauchst einen eigenen Jellyfin Server mit Medien, die du nutzen darfst. Burrow Cinema ist ein inoffizielles Open Source Projekt und nicht mit dem Jellyfin Projekt verbunden.
 ```
@@ -120,8 +121,9 @@ OPTIONAL: RADARR AND SONARR
 • If you run Radarr or Sonarr, request missing titles right from your library
 
 PRIVACY
-• No developer account, no ads, no analytics, no tracking
+• No developer account, no ads, no tracking
 • The app only talks to the servers you enter
+• Usage statistics without titles or names only if you agree
 
 Note: Burrow Cinema contains no content. You need your own Jellyfin server with media you are allowed to use. Burrow Cinema is an unofficial open source project and not affiliated with the Jellyfin project.
 ```
@@ -143,10 +145,19 @@ The first version on Google Play.
   server and contains no content of its own; no user-to-user communication with strangers, no location sharing, no
   purchases. Answer the content questions with "no" (the app itself depicts nothing); mark "users can interact" no.
 - **Target audience:** 18+ (media from the user's own server).
-- **Data safety:** no data collected or shared by the developer. All transfers go to servers the user enters
-  (Jellyfin, optional Burrow Cinema server, Radarr, Sonarr); Google Cast SDK only when casting. Google's guidance
-  excludes data sent to servers the user chooses and controls. If the form is answered conservatively instead:
-  Personal info → User IDs (Jellyfin user name), App activity → Other actions (playback progress), collected, not
-  shared, required, app functionality, not encrypted in transit when a http address is used.
+- **Data safety:** data collected by the developer, all optional, none shared (details in `docs/analytics.md`):
+  - App activity → App interactions: collected only after the user agrees in the app, not shared, optional
+    (users can choose), purpose Analytics. Own OpenPanel server at analytics.hosting.home.mxgi.io.
+  - Device or other IDs → random analytics id: collected only after the user agrees, not shared, optional, Analytics.
+  - Messages → Other in-app messages and Device or other IDs (its own random id): only when the user writes in the
+    optional support chat, not shared, optional, App functionality (customer support).
+  - Encrypted in transit: yes. Users can request deletion: yes (withdrawing consent in Settings deletes the random id;
+    the chat and anything else by e-mail). No account creation.
+
+  Transfers to servers the user enters (Jellyfin, optional Burrow Cinema server, Radarr, Sonarr) are not counted:
+  Google's guidance excludes data sent to servers the user chooses and controls; Google Cast SDK only when casting. If
+  that part is answered conservatively: Personal info → User IDs (Jellyfin user name), App activity → Other actions
+  (playback progress), collected, not shared, required, app functionality, not encrypted in transit when a http address
+  is used.
 - **Foreground services:** none in the Play build (background playback is off, `playInBackground={false}`).
 - **News, government, financial, health:** no.

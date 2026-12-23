@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
+import { track } from '@shared/analytics'
 import { login, type Session } from '@shared/jellyfin'
 import { load } from '@shared/storage'
 import { supportAvailable } from '@shared/support'
@@ -18,6 +19,7 @@ import { TV, tvScale, useBackHandler } from '@/lib/tv'
 import { t } from '@shared/i18n'
 
 type Step = 'server' | 'quick' | 'password'
+export type SignInMethod = 'password' | 'quick_connect'
 
 const INTRO: Record<Step, { title: string; text: string }> = {
   server: { title: t('Willkommen'), text: t('Gib die Adresse deines Jellyfin Servers ein.') },
@@ -29,10 +31,11 @@ const INTRO: Record<Step, { title: string; text: string }> = {
 }
 
 /** The TV sign in: one screen without scrolling, the steps one after another, the back key goes one step back. */
-export function TvLogin({ onSignedIn, onDemo }: { onSignedIn: (s: Session) => void; onDemo: () => void }) {
+export function TvLogin({ onSignedIn, onDemo }: { onSignedIn: (s: Session, method: SignInMethod) => void; onDemo: () => void }) {
   const [server, setServer] = useState(() => load('bc.lastServer', ''))
   const firstStep: Step = !server ? 'server' : features.quickConnect ? 'quick' : 'password'
   const [step, setStep] = useState<Step>(firstStep)
+  useEffect(() => track('login_step', { step }), [step])
   const signInStep: Step = features.quickConnect ? 'quick' : 'password'
 
   useBackHandler(() => {
@@ -59,10 +62,19 @@ export function TvLogin({ onSignedIn, onDemo }: { onSignedIn: (s: Session) => vo
         <View style={{ width: 440 * tvScale }}>
           {step === 'server' && <ServerStep server={server} onChange={setServer} onNext={() => setStep(signInStep)} onDemo={onDemo} />}
           {step === 'quick' && (
-            <QuickStep server={server} onSignedIn={onSignedIn} onPassword={() => setStep('password')} onServer={() => setStep('server')} />
+            <QuickStep
+              server={server}
+              onSignedIn={(s) => onSignedIn(s, 'quick_connect')}
+              onPassword={() => setStep('password')}
+              onServer={() => setStep('server')}
+            />
           )}
           {step === 'password' && (
-            <PasswordStep server={server} onSignedIn={onSignedIn} onBack={() => setStep(firstStep === 'server' ? 'server' : signInStep)} />
+            <PasswordStep
+              server={server}
+              onSignedIn={(s) => onSignedIn(s, 'password')}
+              onBack={() => setStep(firstStep === 'server' ? 'server' : signInStep)}
+            />
           )}
         </View>
       </View>

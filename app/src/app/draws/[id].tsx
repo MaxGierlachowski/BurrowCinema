@@ -5,6 +5,7 @@ import { CircleStop, Dices, Ellipsis, PartyPopper, Trash2 } from 'lucide-react-n
 import { useCallback, useMemo, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
+import { track } from '@shared/analytics'
 import {
   deleteDraw,
   describeStatus,
@@ -202,7 +203,14 @@ export default function DrawDetail() {
     queryClient.invalidateQueries({ queryKey: ['draw', id] })
     queryClient.invalidateQueries({ queryKey: ['draws'] })
   }
-  const end = useMutation({ mutationFn: () => endDraw(session, id), onSuccess: refresh, onError: (e) => toast.error(e.message) })
+  const end = useMutation({
+    mutationFn: () => endDraw(session, id),
+    onSuccess: () => {
+      track('draw_completed')
+      refresh()
+    },
+    onError: (e) => toast.error(e.message),
+  })
   const remove = useMutation({
     mutationFn: () => deleteDraw(session, id),
     onSuccess: () => {

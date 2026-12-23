@@ -836,4 +836,17 @@ export const en: Record<string, string> = {
   '{0} ausgeblendete Titel zurücksetzen': 'Reset {0} hidden titles',
   'TMDB Key, Seerr und KI trägst du in der App auf dem Handy ein, sie gelten dann auch hier.': 'Enter the TMDB key, Seerr and AI in the app on your phone, they then apply here too.',
   'Neu, beliebt und passend zu dir': 'New, popular and matched to you',
+
+  // Usage data (app/src/components/AnalyticsConsent.tsx)
+  'Burrow Cinema verbessern?': 'Help improve Burrow Cinema?',
+  'Dürfen wir sehen, welche Seiten und Funktionen du nutzt, zum Beispiel ob du Filme oder Folgen abspielst, Titel anfragst oder Auslosungen anlegst? Die Daten laufen unter einer Zufallsnummer und liegen nur auf unserem eigenen Server. Titel, Suchbegriffe, Namen und deine Server Adresse sind nie dabei.':
+    'May we see which screens and features you use, for example whether you play films or episodes, request titles or create draws? The data runs under a random number and stays on our own server. Titles, search terms, names and your server address are never included.',
+  'Du kannst das jederzeit in den Einstellungen ändern.': 'You can change this in Settings at any time.',
+  'Nein, danke': 'No, thanks',
+  'Ja, gern': 'Yes, sure',
+  'Mehr dazu: {0}': 'More: {0}',
+  'Datenschutzerklärung': 'Privacy policy',
+  'Zeigt uns unter einer Zufallsnummer, welche Seiten und Funktionen du nutzt. Titel, Suchbegriffe, Namen und Server Adressen sind nie dabei.':
+    'Shows us under a random number which screens and features you use. Titles, search terms, names and server addresses are never included.',
+  'Nutzungsdaten teilen': 'Share usage data',
 }

@@ -2,6 +2,7 @@
 
 Public repository. App specifics (Expo): `app/AGENTS.md`. Product docs: `README.md`, `app/README.md`, `docs/`.
 Before work on players, Apple TV, the mock or UI tests: read `docs/agent-lessons.md`.
+Opt-in product analytics (events, what may never be sent, store privacy answers): `docs/analytics.md`.
 
 ## Never commit private data (REQUIRED)
 - Never put into commits, PRs, issues or comments: Apple team IDs, own bundle/App IDs, App Group names of own teams, device names or UDIDs, certificate or provisioning profile names, server URLs, IPs, hostnames, API keys, tokens, passwords, email addresses, user names of real accounts.

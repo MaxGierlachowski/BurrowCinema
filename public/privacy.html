@@ -18,11 +18,11 @@
 <body>
 <main>
   <h1>Datenschutzerklärung</h1>
-  <p class="muted">Burrow Cinema für Android, Android TV, iPhone, iPad, Apple TV und Web. Stand: 22. Dezember 2026.</p>
+  <p class="muted">Burrow Cinema für Android, Android TV, iPhone, iPad, Apple TV und Web. Stand: 23. Dezember 2026.</p>
 
-  <p>Burrow Cinema ist ein Client für einen eigenen Jellyfin Server. Die App hat keinen eigenen Clouddienst, keine Werbung,
-  keine Analyse und kein Tracking. An den Entwickler gehen nur Nachrichten, die du selbst im Support Chat schreibst. Daten
-  werden nicht verkauft.</p>
+  <p>Burrow Cinema ist ein Client für einen eigenen Jellyfin Server. Die App hat keinen eigenen Clouddienst, keine Werbung
+  und kein Tracking. An den Entwickler gehen nur Nachrichten, die du selbst im Support Chat schreibst, und, nur wenn du
+  zustimmst, Nutzungsdaten ohne Titel, Namen oder Server Adressen. Daten werden nicht verkauft.</p>
 
   <h2>Verantwortlicher</h2>
   <p>Maximilian Gierlachowski (Privatperson, Open Source Projekt)<br>
@@ -71,6 +71,22 @@
   da ist, und zeigt sie, wenn du es erlaubst, als lokale Benachrichtigung. Auf Wunsch löschen wir den Chat, schreib uns
   dazu einfach dort oder per E-Mail.</p>
 
+  <h2>Nutzungsdaten (nur mit deiner Zustimmung)</h2>
+  <p>Die Apps aus dem App Store, aus Google Play und von GitHub fragen nach der ersten Anmeldung, ob sie Nutzungsdaten
+  senden dürfen. Erst nach deinem Ja (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG) übertragen sie: geöffnete Seiten
+  (nur die Art der Seite, etwa „Titel“ oder „Einstellungen“, ohne Nummern), App Start und Anmeldung (Passwort, Quick
+  Connect oder Demo), dass ein Film oder eine Folge abgespielt wird mit Player und Abspielart, dass ein Titel angefragt
+  oder eine Version zum Download gewählt wird (Radarr oder Sonarr, Film, Serie, Staffel oder Folge), dass eine Auslosung
+  angelegt (Art, Zahl der Titel und der Eingeladenen) oder beendet wird, dazu App Version, Gerätemodell, Betriebssystem,
+  ob es ein Fernseher ist und das im Gerät eingestellte Land. Die Daten laufen unter einer Zufallsnummer, die nur für
+  diesen Zweck entsteht. Titel, Jellyfin und TMDB Nummern, Suchbegriffe, Ordner und Auslosungsnamen, Benutzernamen und
+  Server Adressen sind nie dabei; die IP-Adresse wird nicht ausgewertet und nicht mit den Nutzungsdaten gespeichert.</p>
+  <p>Die Auswertung läuft mit der Software OpenPanel auf dem eigenen Server des Entwicklers (analytics.hosting.home.mxgi.io),
+  in einem eigenen Projekt für Burrow Cinema. Die Daten werden nicht weitergegeben, nicht verkauft, nicht für Werbung und
+  nicht zum Verfolgen über andere Apps genutzt. Du kannst die Zustimmung jederzeit unter <em>Einstellungen → Datenschutz →
+  Nutzungsdaten teilen</em> widerrufen; dann wird nichts mehr gesendet und die Zufallsnummer in der App gelöscht. Selbst
+  gebaute Versionen und die Web App senden keine Nutzungsdaten.</p>
+
   <h2>Auf dem Gerät und Absturzberichte</h2>
   <p>Zwischengespeicherte Listen, Bilder und nach einem Absturz ein Absturzprotokoll (Gerätemodell, Android Version und
   das Systemprotokoll der App) bleiben auf deinem Gerät und werden mit der App gelöscht. Nur wenn du unter
@@ -83,7 +99,8 @@
 
   <h2>Löschen und deine Rechte</h2>
   <p>Daten auf dem Gerät löschst du, indem du dich abmeldest oder die App deinstallierst. Daten auf deinem Jellyfin,
-  Burrow Cinema, Radarr oder Sonarr Server verwaltet deren Betreiber. Der Entwickler speichert nur, was du im Support Chat schreibst.
+  Burrow Cinema, Radarr oder Sonarr Server verwaltet deren Betreiber. Der Entwickler speichert nur, was du im Support Chat
+  schreibst, und Nutzungsdaten, wenn du zugestimmt hast.
   Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und
   Beschwerde bei einer Datenschutzaufsichtsbehörde. Schreib dazu an die oben genannte E-Mail-Adresse.</p>
 
@@ -92,8 +109,8 @@
 
   <h2 id="en">English summary</h2>
   <p>Burrow Cinema is a client for your own Jellyfin server, by Maximilian Gierlachowski
-  (<a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a>). It has no cloud service, ads, analytics or
-  tracking. The developer only receives what you write in the support chat. Sign-in, playback, progress, favourites and settings go only to the
+  (<a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a>). It has no cloud service, ads or tracking.
+  The developer only receives what you write in the support chat and, only if you agree, usage data. Sign-in, playback, progress, favourites and settings go only to the
   Jellyfin server you enter; optionally to a self-hosted Burrow Cinema server (draws, shared folders), Radarr and Sonarr.
   Discover (optional) looks up films and series at TMDB, directly with your own key, through your Seerr or through your
   Burrow Cinema server; posters load from TMDB. Only if you enter an AI service yourself, the app sends that service your
@@ -103,8 +120,21 @@
   The optional support chat (Help and support) stores your messages, our replies, a random device id and the app name and
   version in our self-hosted Chatwoot, only to answer you. Your Jellyfin name, server address and library are not sent, and
   the IP address is only held in memory briefly to limit abuse. After your first message the app checks for replies in the
-  background. We delete the chat on request.
-  Uninstalling the app removes all data on the device. Contact the e-mail above for any privacy request.</p>
+  background. We delete the chat on request.</p>
+  <p>Usage data (only with your consent): after the first sign in, the apps from the App Store, Google Play and GitHub ask
+  whether they may send usage data. Only after you say yes (Art. 6(1)(a) GDPR, § 25(1) TDDDG) they transfer: screens
+  opened (only the kind of screen, such as "title" or "settings", without ids), app start and sign in (password, Quick
+  Connect or demo), that a film or episode is played with the player and play method, that a title is requested or a
+  release is picked for download (Radarr or Sonarr, film, series, season or episode), that a draw is created (kind,
+  number of titles and invitees) or ended, plus app version, device model, operating system, whether it is a TV and the
+  country set on the device. The data runs under a random number created only for this. Titles, Jellyfin and TMDB ids,
+  search terms, folder and draw names, user names and server addresses are never included; the IP address is not
+  evaluated and not stored with the usage data. The evaluation runs with the software OpenPanel on the developer's own
+  server (analytics.hosting.home.mxgi.io), in a project of its own for Burrow Cinema. The data is not shared, sold, used
+  for advertising or used to track you across other apps. You can withdraw your consent at any time under
+  <em>Settings → Privacy → Share usage data</em>; then nothing more is sent and the random number is deleted in the app.
+  Self-built versions and the web app send no usage data.</p>
+  <p>Uninstalling the app removes all data on the device. Contact the e-mail above for any privacy request.</p>
 </main>
 </body>
 </html>
