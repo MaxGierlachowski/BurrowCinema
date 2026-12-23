@@ -219,7 +219,8 @@ export function TvDiscover() {
     ...(ai.picks.length > 1 ? [{ key: 'ai', title: t('KI Tipps für dich'), items: ai.picks }] : []),
     ...rows,
   ].map((row) => ({ ...row, items: row.items.filter((p) => p !== hero) }))
-  const [first, ...rest] = lists
+  const [first] = lists
+  const rest = lists
   return (
     <Screen>
       <Ambient />
@@ -231,7 +232,7 @@ export function TvDiscover() {
             <Spotlight hero={hero} discover={discover} />
             {ai.running && <Text className="mt-4 text-sm text-muted-foreground">{ai.steps.at(-1) ?? t('Suche passende Titel für dich')}</Text>}
             {error && <EmptyState icon={Compass} title={t('Entdecken nicht verfügbar')} text={error.message} />}
-            {first && (
+            {first && false && (
               <Row title={first.title} data={first.items} itemWidth={TV.wide} keyExtractor={(p) => `${p.kind}:${p.id}`} renderItem={(p) => <BackdropCard pick={p} />} />
             )}
             {rest.map((row) =>
