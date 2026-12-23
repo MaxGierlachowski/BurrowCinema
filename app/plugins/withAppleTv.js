@@ -61,6 +61,8 @@ function extensionInfoPlist(config) {
     // Extensions carry the version of their app.
     CFBundleShortVersionString: config.version,
     CFBundleVersion: config.ios.buildNumber ?? '1',
+    // App Store Connect rejects a 64-bit extension without it.
+    UIRequiredDeviceCapabilities: ['arm64'],
     BurrowCinemaAppGroup: appGroup(config),
     NSExtension: {
       NSExtensionPointIdentifier: 'com.apple.tv-top-shelf',
