@@ -16,7 +16,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { discoverHref } from '@/lib/routes'
 import { CardTitle, Focusable, FocusFrame, TV, tvListProps, tvPageScrollProps, tvScale, tvScrollProps } from '@/lib/tv'
-import { NoSource, PickRow, useHideWithToast } from './DiscoverFeed'
+import { NoSource, useHideWithToast } from './DiscoverFeed'
 import { crewLine, FactChips, pickFacts, RankCard, RANK_WIDTH, ReasonTag, usePickDetails } from './parts'
 import { t } from '@shared/i18n'
 
@@ -193,8 +193,7 @@ export function TvDiscover() {
     ...row,
     items: row.items.filter((p) => p !== hero),
   }))
-  const [first] = lists
-  const rest = lists
+  const [first, ...rest] = lists
   return (
     <Screen>
       <ScrollView {...tvPageScrollProps} contentContainerStyle={{ paddingHorizontal: TV.safeX, paddingTop: TV.safeY, paddingBottom: 320 }}>
@@ -207,7 +206,7 @@ export function TvDiscover() {
               <Text className="mt-4 text-sm text-muted-foreground">{ai.steps.at(-1) ?? t('Suche passende Titel für dich')}</Text>
             )}
             {error && <EmptyState icon={Compass} title={t('Entdecken nicht verfügbar')} text={error.message} />}
-            {first && false && (
+            {first && (
               <Row
                 title={first.title}
                 data={first.items}
@@ -217,7 +216,7 @@ export function TvDiscover() {
               />
             )}
             {rest.map((row) =>
-              row.key === 'trending' ? (
+              row.key === 'trending' && false ? (
                 <Row
                   key={row.key}
                   title={row.title}
@@ -227,7 +226,7 @@ export function TvDiscover() {
                   renderItem={({ pick, rank }) => <RankCard pick={pick} rank={rank} />}
                 />
               ) : (
-                <PickRow key={row.key} title={row.title} picks={row.items} />
+                <PeekRow key={row.key} title={row.title} picks={row.items} genreName={discover.genreName} />
               ),
             )}
           </>
