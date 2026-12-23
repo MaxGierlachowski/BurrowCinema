@@ -8,7 +8,7 @@ on:
       store:
         description: Which store
         type: choice
-        options: [both, appstore, play]
+        options: [both, appstore, appletv, play]
         default: both
       send_for_review:
         description: Send the Play listing to Google for review
@@ -29,12 +29,14 @@ jobs:
           node-version: 22
       - run: node .github/scripts/store/appstore.mjs
         env:
+          # appletv: only the Apple TV version, nothing of the iPhone app
+          PLATFORM: ${{ inputs.store == 'appletv' && 'TV_OS' || '' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
 
   play:
-    if: inputs.store != 'appstore'
+    if: inputs.store == 'both' || inputs.store == 'play'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

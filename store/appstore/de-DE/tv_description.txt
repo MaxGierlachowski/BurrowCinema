@@ -1,0 +1,31 @@
+Burrow Cinema ist ein schlanker Client für deinen eigenen Jellyfin Server. Melde dich mit deinem Jellyfin Konto an und schau deine Filme und Serien auf dem Apple TV.
+
+DEINE BIBLIOTHEK
+• Weiterschauen, nächste Folgen und Neuzugänge auf einen Blick
+• Filme und Serien mit Sortierung, Filtern und Bewertung
+• Detailseiten mit Infos, Staffeln, Folgen und Besetzung
+• Suche über die ganze Bibliothek
+
+WIEDERGABE
+• Direkt in der App, mit Fortsetzen an der letzten Stelle
+• Apples eigener Player, mit Intro überspringen und nächster Folge, wenn dein Server sie kennt
+• Einstellbare Bitrate
+
+ORDNER
+• Eigene Sammlungen wie „Filmabend“ oder „Mit den Kids“
+• Liegen in deinem Jellyfin Profil und sind auf allen Geräten gleich
+
+FÜR APPLE TV GEMACHT
+• Seitenleiste, Suche und Siri Remote wie in tvOS
+• Weiterschauen direkt auf dem Home Bildschirm (Top Shelf)
+• Anmelden mit dem Handy per Quick Connect
+• Jeder Apple TV Benutzer hat seine eigene Anmeldung
+
+OPTIONAL: RADARR UND SONARR
+• Wer Radarr oder Sonarr betreibt, kann fehlende Titel aus der eigenen Bibliothek heraus anfragen
+
+DATENSCHUTZ
+• Kein Konto beim Entwickler, keine Werbung, keine Analyse, kein Tracking
+• Die App spricht nur mit den Servern, die du selbst einträgst
+
+Hinweis: Burrow Cinema enthält keine Inhalte. Du brauchst einen eigenen Jellyfin Server mit Medien, die du nutzen darfst. Burrow Cinema ist ein inoffizielles Open Source Projekt und nicht mit dem Jellyfin Projekt verbunden.

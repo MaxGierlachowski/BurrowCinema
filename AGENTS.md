@@ -42,5 +42,5 @@ Identifiers are kebab-case (`burrow-cinema`: repo, npm packages, Docker image, U
 | lint | `cd app && npx expo lint` (14 pre-existing errors are the baseline); web `npm run lint` |
 | bundles | `npm run build` (web); `cd app && npx expo export --platform android` |
 | Android | CI `android-smoke.yml` (phone + TV emulator) |
-| Apple TV | local only: `smoke_tvos.sh` (~30 min, simulator; no GitHub job, hosted Xcode 27 runners too scarce) |
+| Apple TV | local only: `smoke_tvos.sh` (~30 min, simulator; no GitHub job for it, hosted Xcode 27 runners too scarce); TestFlight upload: `ios.yml` (tags, or by hand with `platform`) |
 | iPhone | `EXPO_TV=0 npx expo prebuild --platform ios` + `pod install` + `.github/scripts/ios-build.sh check` (branch of #1); player on a device: `.github/ios-uitests` (`PhoneUITests`, titles via `TEST_RUNNER_*`) |
