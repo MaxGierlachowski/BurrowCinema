@@ -109,7 +109,12 @@ function tmdb(res, p, q) {
     const found = [...tmdbMovies, ...tmdbSeries].find((t) => t.media_type === match[1] && t.id === Number(match[2]))
     if (!found) return notFound(res)
     const genres = found.genre_ids.map((id) => [...tmdbGenres.movie, ...tmdbGenres.tv].find((g) => g.id === id))
-    return json(res, { ...found, genres, runtime: 110, number_of_seasons: 1, external_ids: { tvdb_id: found.tvdb ?? null, imdb_id: null } })
+    return json(res, {
+      ...found, genres, runtime: 110, number_of_seasons: 1, external_ids: { tvdb_id: found.tvdb ?? null, imdb_id: null },
+      credits: { cast: [{ name: 'Mira Okafor' }, { name: 'Jonas Wirth' }], crew: [{ job: 'Director', name: 'Lea Brandt' }] },
+      release_dates: { results: [{ iso_3166_1: 'DE', release_dates: [{ certification: '12' }] }] },
+      content_ratings: { results: [{ iso_3166_1: 'DE', rating: '12' }] },
+    })
   }
   return notFound(res)
 }

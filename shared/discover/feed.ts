@@ -64,7 +64,7 @@ export async function loadFeed(source: DiscoverSource, library: Library, opts: {
   }
 
   const trend = (text: string) => (title: Title): Pick => ({ ...title, reason: { tone: 'trend', text } })
-  add('trending', t('Gerade im Trend'), trending.map(trend(t('Gerade im Trend'))))
+  add('trending', t('Top 10 diese Woche'), trending.slice(0, 10).map(trend(t('Gerade im Trend'))))
   add('new', t('Neu erschienen'), interleave(newMovies, newSeries).map(trend(t('Neu erschienen'))))
   add('upcoming', t('Bald im Kino'), upcoming.map(trend(t('Bald im Kino'))))
   add('top-series', t('Am besten bewertet: Serien'), topSeries.map(trend(t('Am besten bewertet'))))

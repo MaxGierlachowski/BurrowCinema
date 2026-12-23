@@ -3,16 +3,15 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Compass, Play, Settings, Sparkles, ThumbsDown, WandSparkles } from 'lucide-react-native'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { toast } from 'sonner-native'
 import type { Pick } from '@shared/discover/types'
-import { formatRating } from '@shared/format'
 import { useDiscover, useHidden } from '@shared/hooks/useDiscover'
 import { colors } from '@shared/theme'
 import { EmptyState } from '@/components/EmptyState'
 import { Row } from '@/components/media/DetailLayout'
 import { Segmented } from '@/components/media/Segmented'
-import { PosterGridSkeleton } from '@/components/PosterCard'
+import { Poster, PosterGridSkeleton } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -20,7 +19,7 @@ import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
 import { discoverHref } from '@/lib/routes'
 import { isTV, TV } from '@/lib/tv'
-import { Kicker, PickCard, ReasonTag } from './parts'
+import { FactChips, Kicker, PickCard, pickFacts, RankCard, RANK_WIDTH, ReasonTag, usePickDetails } from './parts'
 import { t } from '@shared/i18n'
 
 type KindFilter = 'all' | 'movie' | 'tv'
@@ -56,28 +55,55 @@ export function NoSource() {
   )
 }
 
-function PhoneHero({ pick, onHide }: { pick: Pick; onHide: () => void }) {
+function PhoneHero({ pick, genre, onHide }: { pick: Pick; genre?: string; onHide: () => void }) {
+  const details = usePickDetails(pick).data
   return (
-    <View className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
-      {pick.backdrop && (
-        <Image source={pick.backdrop} contentFit="cover" transition={200} style={{ position: 'absolute', inset: 0, opacity: 0.55 }} />
-      )}
-      <LinearGradient colors={[`${colors.card}33`, `${colors.card}ee`]} style={{ position: 'absolute', inset: 0 }} />
-      <View className="gap-2 p-4 pt-16">
-        <Kicker>{t('Tipp für dich')}</Kicker>
-        <Text className="text-2xl font-bold">{pick.title}</Text>
-        <Text className="text-xs text-muted-foreground">
-          {[kindLabel(pick), pick.year, formatRating(pick.rating)].filter(Boolean).join(' · ')}
-        </Text>
-        {pick.reason && <ReasonTag reason={pick.reason} />}
-        <View className="mt-2 flex-row gap-2">
-          <Button size="lg" icon={Play} onPress={() => router.push(discoverHref(pick))}>
+    <View className="-mx-4 mt-6" style={{ minHeight: 440 }}>
+      {pick.backdrop && <Image source={pick.backdrop} contentFit="cover" transition={200} style={{ position: 'absolute', inset: 0 }} />}
+      <LinearGradient
+        colors={[`${colors.background}00`, `${colors.background}99`, colors.background]}
+        locations={[0.25, 0.55, 0.92]}
+        style={{ position: 'absolute', inset: 0 }}
+      />
+      <View className="mt-auto gap-2.5 px-4 pt-40">
+        {pick.reason ? <ReasonTag reason={pick.reason} large /> : <Kicker>{t('Tipp für dich')}</Kicker>}
+        <Text className="text-4xl font-extrabold tracking-tight">{pick.title}</Text>
+        <FactChips facts={pickFacts(pick, genre, details)} />
+        {!!pick.overview && (
+          <Text className="text-sm leading-relaxed text-foreground/85" numberOfLines={3}>
+            {pick.overview}
+          </Text>
+        )}
+        <View className="mt-1 flex-row gap-2">
+          <Button size="lg" icon={Play} className="flex-1" onPress={() => router.push(discoverHref(pick))}>
             {t('Ansehen')}
           </Button>
           <Button size="icon-lg" variant="secondary" icon={ThumbsDown} accessibilityLabel={t('Nicht interessiert')} onPress={onHide} />
         </View>
       </View>
     </View>
+  )
+}
+
+/** Phone: a wide card with picture, facts and the reason, for the first row under the hero. */
+function WideCard({ pick, genre }: { pick: Pick; genre?: string }) {
+  return (
+    <Pressable onPress={() => router.push(discoverHref(pick))} className="overflow-hidden rounded-2xl bg-card">
+      <View className="aspect-video bg-muted">
+        <Poster src={pick.backdrop ?? pick.poster} title={pick.title} />
+      </View>
+      <View className="gap-1.5 p-3">
+        <Text className="font-semibold" numberOfLines={1}>
+          {pick.title}
+        </Text>
+        <FactChips facts={pickFacts(pick, genre).slice(1, 4)} />
+        {pick.reason && (
+          <Text className="text-xs text-muted-foreground" numberOfLines={2}>
+            {pick.reason.text}
+          </Text>
+        )}
+      </View>
+    </Pressable>
   )
 }
 
@@ -137,6 +163,10 @@ export function DiscoverFeed() {
   const aiPicks = discover.ai.picks.filter(ofKind(filter))
   const rows = discover.rows.map((row) => ({ ...row, items: row.items.filter(ofKind(filter)) })).filter((row) => row.items.length >= 3)
   const hero = aiPicks[0] ?? rows[0]?.items[0]
+  const aiTitle = discover.ai.wish ? t`Für „${discover.ai.wish}“` : t('KI Tipps für dich')
+  const lists = [...(aiPicks.length > 1 ? [{ key: 'ai', title: aiTitle, items: aiPicks }] : []), ...rows]
+    .map((row) => ({ ...row, items: row.items.filter((p) => p !== hero) }))
+    .filter((row) => row.items.length)
   const loading = discover.library.isLoading || discover.feed.isLoading
   const error = discover.library.error ?? discover.feed.error
 
@@ -158,11 +188,16 @@ export function DiscoverFeed() {
           </EmptyState>
         </View>
       )}
-      {hero && <PhoneHero pick={hero} onHide={() => hideWithToast(hero)} />}
-      {aiPicks.length > 1 && <PickRow title={discover.ai.wish ? t`Für „${discover.ai.wish}“` : t('KI Tipps für dich')} picks={aiPicks.slice(1)} />}
-      {rows.map((row) => (
-        <PickRow key={row.key} title={row.title} picks={row.items.filter((p) => p !== hero)} />
-      ))}
+      {hero && <PhoneHero pick={hero} genre={discover.genreName(hero.genres[0])} onHide={() => hideWithToast(hero)} />}
+      {lists.map((row, i) =>
+        i === 0 ? (
+          <Row key={row.key} title={row.title} className="mt-8" data={row.items} itemWidth={280} keyExtractor={pickKey} renderItem={(pick) => <WideCard pick={pick} genre={discover.genreName(pick.genres[0])} />} />
+        ) : row.key === 'trending' ? (
+          <RankRow key={row.key} title={row.title} picks={row.items} />
+        ) : (
+          <PickRow key={row.key} title={row.title} picks={row.items} />
+        ),
+      )}
       {!loading && !error && (
         <Text className="mt-8 text-xs text-muted-foreground">
           {t`Quelle: ${discover.source.label}`}
@@ -180,8 +215,24 @@ export function PickRow({ title, picks, onFocus }: { title: string; picks: Pick[
       className={isTV ? 'mt-6' : 'mt-8'}
       data={picks}
       itemWidth={isTV ? TV.poster : 112}
-      keyExtractor={(pick) => `${pick.kind}:${pick.id}`}
+      keyExtractor={pickKey}
       renderItem={(pick) => <PickCard pick={pick} onFocus={onFocus && (() => onFocus(pick))} />}
+    />
+  )
+}
+
+const pickKey = (pick: Pick) => `${pick.kind}:${pick.id}`
+
+/** Top 10 with big place numbers. */
+function RankRow({ title, picks }: { title: string; picks: Pick[] }) {
+  return (
+    <Row
+      title={title}
+      className="mt-8"
+      data={picks.map((pick, i) => ({ pick, rank: i + 1 }))}
+      itemWidth={RANK_WIDTH}
+      keyExtractor={({ pick }) => pickKey(pick)}
+      renderItem={({ pick, rank }) => <RankCard pick={pick} rank={rank} />}
     />
   )
 }

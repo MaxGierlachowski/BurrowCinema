@@ -304,8 +304,14 @@ def discover():
         return
     if not check('discover on TV: model picks', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20])):
         return
+    check('discover on TV: spotlight shows crew', wait_for('Regie Lea Brandt · Mit Mira Okafor, Jonas Wirth', 10), str(texts()[:20]))
     key('KEYCODE_DPAD_RIGHT', pause=2)
-    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=1.5)
+    # Two rows down a poster keeps the focus, and its info panel opens beside it.
+    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=2.5)
+    panel = [x for x in texts() if 'ein ausgedachter Titel' in x and not x.startswith('Kaltfront')]
+    check('discover on TV: info panel opens beside the focused poster', bool(panel), str(focused()))
+    shot('discover-peek')
+    key('KEYCODE_DPAD_DOWN', pause=1.5)
     check('discover on TV: back up to Details', focus_to('Details', 'UP', 6), str(focused()))
     time.sleep(1.5)
     found = nodes()
