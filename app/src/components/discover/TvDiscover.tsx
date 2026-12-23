@@ -38,13 +38,14 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
-/** The colours of the focused card, soft and blurred, behind the whole page. */
+/** The picture of the focused card, dimmed, behind the rows. No blur: it costs a lot on low end TV GPUs. */
 function Ambient() {
   const pick = useSyncExternalStore(subscribe, () => focused)
-  if (!pick?.poster) return null
+  if (!pick?.backdrop) return null
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Image source={pick.poster} blurRadius={40} contentFit="cover" transition={400} style={{ position: 'absolute', top: 0, right: 0, width: '70%', height: '60%', opacity: 0.4 }} />
+      <Image source={pick.backdrop} contentFit="cover" transition={300} style={{ position: 'absolute', top: 0, right: 0, width: '70%', height: '60%', opacity: 0.25 }} />
+      <LinearGradient colors={[colors.background, `${colors.background}00`]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 0 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={[`${colors.background}00`, colors.background]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
     </View>
   )
