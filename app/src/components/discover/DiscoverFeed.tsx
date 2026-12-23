@@ -190,7 +190,7 @@ export function DiscoverFeed() {
       )}
       {hero && <PhoneHero pick={hero} genre={discover.genreName(hero.genres[0])} onHide={() => hideWithToast(hero)} />}
       {lists.map((row, i) =>
-        i === 0 && false ? (
+        i === 0 ? (
           <Row key={row.key} title={row.title} className="mt-8" data={row.items} itemWidth={280} keyExtractor={pickKey} renderItem={(pick) => <WideCard pick={pick} genre={discover.genreName(pick.genres[0])} />} />
         ) : row.key === 'trending' ? (
           <RankRow key={row.key} title={row.title} picks={row.items} />

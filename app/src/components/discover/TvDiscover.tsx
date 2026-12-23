@@ -2,9 +2,8 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { Compass, Info, Sparkles, ThumbsDown } from 'lucide-react-native'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import type { Pick } from '@shared/discover/types'
 import { useDiscover } from '@shared/hooks/useDiscover'
 import { colors } from '@shared/theme'
@@ -26,31 +25,6 @@ const PANEL = 280 * tvScale
 /** The info panel opens after this pause, so moving quickly along a row stays calm. */
 const PEEK_DELAY = 400
 
-// The focused card tints the page behind the rows; kept outside React state so moving the focus renders only that.
-let focused: Pick | undefined
-const listeners = new Set<() => void>()
-const focusPick = (pick: Pick) => {
-  focused = pick
-  listeners.forEach((listener) => listener())
-}
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-/** The picture of the focused card, dimmed, behind the rows. No blur: it costs a lot on low end TV GPUs. */
-function Ambient() {
-  const pick = useSyncExternalStore(subscribe, () => focused)
-  if (!pick?.backdrop) return null
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Image source={pick.backdrop} contentFit="cover" transition={300} style={{ position: 'absolute', top: 0, right: 0, width: '70%', height: '60%', opacity: 0.25 }} />
-      <LinearGradient colors={[colors.background, `${colors.background}00`]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 0 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={[`${colors.background}00`, colors.background]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
-    </View>
-  )
-}
-
 /** The top of the page: the best pick big, with its facts, story, crew and the buttons. */
 function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeof useDiscover> }) {
   const { height } = useWindowDimensions()
@@ -65,7 +39,13 @@ function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeo
       {hero.backdrop && (
         <View pointerEvents="none" style={{ position: 'absolute', top: -TV.safeY, right: -TV.safeX, width: '80%', height: height * 0.72 }}>
           <Image source={hero.backdrop} contentFit="cover" transition={300} style={StyleSheet.absoluteFill} />
-          <LinearGradient colors={[colors.background, `${colors.background}b3`, `${colors.background}00`]} locations={[0, 0.3, 0.75]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient
+            colors={[colors.background, `${colors.background}b3`, `${colors.background}00`]}
+            locations={[0, 0.3, 0.75]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFill}
+          />
           <LinearGradient colors={[`${colors.background}00`, colors.background]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
         </View>
       )}
@@ -106,7 +86,7 @@ function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeo
 /** A wide 16:9 card with the title on the picture, for the first row under the spotlight. */
 function BackdropCard({ pick }: { pick: Pick }) {
   return (
-    <Focusable focusStyle="none" accessibilityLabel={pick.title} onFocus={() => focusPick(pick)} onPress={() => openPick(pick)}>
+    <Focusable focusStyle="none" accessibilityLabel={pick.title} onPress={() => openPick(pick)}>
       {({ focused }) => (
         <FocusFrame artwork focused={focused} className="aspect-video border border-border">
           <Poster src={pick.backdrop ?? pick.poster} title={pick.title} />
@@ -129,25 +109,17 @@ function openPick(pick: Pick) {
 function PeekCard({ pick, genre }: { pick: Pick; genre?: string }) {
   const [hasFocus, setHasFocus] = useState(false)
   const [open, setOpen] = useState(false)
-  const width = useSharedValue(0)
   useEffect(() => {
     if (!hasFocus) return
     const timer = setTimeout(() => setOpen(true), PEEK_DELAY)
     return () => clearTimeout(timer)
   }, [hasFocus])
-  useEffect(() => {
-    width.value = withTiming(open ? PANEL : 0, { duration: 220 })
-  }, [open, width])
-  const panel = useAnimatedStyle(() => ({ width: width.value }))
 
   return (
     <Focusable
       focusStyle="none"
       accessibilityLabel={[pick.title, pick.year].filter(Boolean).join(', ')}
-      onFocus={() => {
-        setHasFocus(true)
-        focusPick(pick)
-      }}
+      onFocus={() => setHasFocus(true)}
       onBlur={() => {
         setHasFocus(false)
         setOpen(false)
@@ -162,23 +134,25 @@ function PeekCard({ pick, genre }: { pick: Pick; genre?: string }) {
             </FocusFrame>
             <CardTitle title={pick.title} focused={focused} />
           </View>
-          <Animated.View style={[panel, { height: POSTER * 1.5, overflow: 'hidden' }]}>
-            <View className="ml-3 flex-1 gap-1.5 rounded-xl bg-card p-4" style={{ width: PANEL - 12 * tvScale }}>
-              <Text className="text-xs font-semibold tracking-wider text-primary uppercase" numberOfLines={1}>
-                {[pick.kind === 'movie' ? t('Film') : t('Serie'), pick.year, genre].filter(Boolean).join(' · ')}
-              </Text>
-              <Text className="text-xl leading-tight font-bold tracking-tight" numberOfLines={2}>
-                {pick.title}
-              </Text>
-              {!!pick.rating && <Text className="text-xs text-foreground/80">★ {pick.rating.toFixed(1)}</Text>}
-              {pick.reason && <ReasonTag reason={pick.reason} />}
-              {!!pick.overview && (
-                <Text className="mt-auto text-xs leading-normal text-muted-foreground" numberOfLines={4}>
-                  {pick.overview}
+          {open && (
+            <View style={{ width: PANEL, height: POSTER * 1.5 }}>
+              <View className="ml-3 flex-1 gap-1.5 rounded-xl bg-card p-4" style={{ width: PANEL - 12 * tvScale }}>
+                <Text className="text-xs font-semibold tracking-wider text-primary uppercase" numberOfLines={1}>
+                  {[pick.kind === 'movie' ? t('Film') : t('Serie'), pick.year, genre].filter(Boolean).join(' · ')}
                 </Text>
-              )}
+                <Text className="text-xl leading-tight font-bold tracking-tight" numberOfLines={2}>
+                  {pick.title}
+                </Text>
+                {!!pick.rating && <Text className="text-xs text-foreground/80">★ {pick.rating.toFixed(1)}</Text>}
+                {pick.reason && <ReasonTag reason={pick.reason} />}
+                {!!pick.overview && (
+                  <Text className="mt-auto text-xs leading-normal text-muted-foreground" numberOfLines={4}>
+                    {pick.overview}
+                  </Text>
+                )}
+              </View>
             </View>
-          </Animated.View>
+          )}
         </View>
       )}
     </Focusable>
@@ -215,25 +189,31 @@ export function TvDiscover() {
   const discover = useDiscover()
   const { ai, rows, hero } = discover
   const error = discover.library.error ?? discover.feed.error ?? (ai.running ? null : ai.error)
-  const lists = [
-    ...(ai.picks.length > 1 ? [{ key: 'ai', title: t('KI Tipps für dich'), items: ai.picks }] : []),
-    ...rows,
-  ].map((row) => ({ ...row, items: row.items.filter((p) => p !== hero) }))
-  const [first] = lists
-  const rest = lists
+  const lists = [...(ai.picks.length > 1 ? [{ key: 'ai', title: t('KI Tipps für dich'), items: ai.picks }] : []), ...rows].map((row) => ({
+    ...row,
+    items: row.items.filter((p) => p !== hero),
+  }))
+  const [first, ...rest] = lists
   return (
     <Screen>
-      <Ambient />
       <ScrollView {...tvPageScrollProps} contentContainerStyle={{ paddingHorizontal: TV.safeX, paddingTop: TV.safeY, paddingBottom: 320 }}>
         {!discover.source ? (
           <NoSource />
         ) : (
           <>
             <Spotlight hero={hero} discover={discover} />
-            {ai.running && <Text className="mt-4 text-sm text-muted-foreground">{ai.steps.at(-1) ?? t('Suche passende Titel für dich')}</Text>}
+            {ai.running && (
+              <Text className="mt-4 text-sm text-muted-foreground">{ai.steps.at(-1) ?? t('Suche passende Titel für dich')}</Text>
+            )}
             {error && <EmptyState icon={Compass} title={t('Entdecken nicht verfügbar')} text={error.message} />}
-            {first && false && (
-              <Row title={first.title} data={first.items} itemWidth={TV.wide} keyExtractor={(p) => `${p.kind}:${p.id}`} renderItem={(p) => <BackdropCard pick={p} />} />
+            {first && (
+              <Row
+                title={first.title}
+                data={first.items}
+                itemWidth={TV.wide}
+                keyExtractor={(p) => `${p.kind}:${p.id}`}
+                renderItem={(p) => <BackdropCard pick={p} />}
+              />
             )}
             {rest.map((row) =>
               row.key === 'trending' ? (
@@ -243,7 +223,7 @@ export function TvDiscover() {
                   data={row.items.map((pick, i) => ({ pick, rank: i + 1 }))}
                   itemWidth={RANK_WIDTH}
                   keyExtractor={({ pick }) => `${pick.kind}:${pick.id}`}
-                  renderItem={({ pick, rank }) => <RankCard pick={pick} rank={rank} onFocus={() => focusPick(pick)} />}
+                  renderItem={({ pick, rank }) => <RankCard pick={pick} rank={rank} />}
                 />
               ) : (
                 <PeekRow key={row.key} title={row.title} picks={row.items} genreName={discover.genreName} />
