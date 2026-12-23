@@ -193,7 +193,8 @@ export function TvDiscover() {
     ...row,
     items: row.items.filter((p) => p !== hero),
   }))
-  const [first, ...rest] = lists
+  const [first] = lists
+  const rest = lists
   return (
     <Screen>
       <ScrollView {...tvPageScrollProps} contentContainerStyle={{ paddingHorizontal: TV.safeX, paddingTop: TV.safeY, paddingBottom: 320 }}>
@@ -206,7 +207,7 @@ export function TvDiscover() {
               <Text className="mt-4 text-sm text-muted-foreground">{ai.steps.at(-1) ?? t('Suche passende Titel für dich')}</Text>
             )}
             {error && <EmptyState icon={Compass} title={t('Entdecken nicht verfügbar')} text={error.message} />}
-            {first && (
+            {first && false && (
               <Row
                 title={first.title}
                 data={first.items}
