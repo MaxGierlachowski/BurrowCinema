@@ -40,7 +40,8 @@ function Featured({ hero, ai }: { hero?: Pick; ai: ReturnType<typeof useDiscover
   const pick = useSyncExternalStore(subscribe, () => focused) ?? hero
   if (!pick) return <View style={{ height: height * 0.5 }} />
   return (
-    <View style={{ minHeight: height * 0.55 }} className="justify-end gap-3 pb-2">
+    // While its buttons have the focus the page scrolls all the way up, so title and picture show above them.
+    <View style={{ minHeight: height * 0.55 }} scrollSnapOffset={TV.safeY} collapsable={false} className="justify-end gap-3 pb-2">
       {pick.backdrop && (
         <View pointerEvents="none" style={{ position: 'absolute', top: -TV.safeY, right: -TV.safeX, width: '75%', height: height * 0.65 }}>
           <Image source={pick.backdrop} contentFit="cover" transition={300} style={{ position: 'absolute', inset: 0 }} />
