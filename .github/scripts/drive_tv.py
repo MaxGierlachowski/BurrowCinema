@@ -300,6 +300,10 @@ def discover():
     """Entdecken: down into the rows and back up to the buttons; the page must scroll all the way up again,
     so the title above Details is on screen."""
     step('discover')
+    # Diagnose: memory of the app and the runner once a second while Entdecken is open.
+    subprocess.Popen(['bash', '-c', 'for i in $(seq 1 90); do echo "   mem host: $(free -m | sed -n 2p) top rss: $(ps aux --sort=-rss | sed -n 2p | awk \'{print $6, $3, $11}\')"; '
+                      'echo "   mem app: $(timeout 5 adb shell dumpsys meminfo io.mxgi.burrowcinema | grep -E \'TOTAL PSS|Graphics:|Native Heap:\' | tr -s \' \' | tr \'\\n\' \'|\')"; '
+                      'echo "   top: $(timeout 5 adb shell top -b -n1 -m 4 | tail -4 | tr -s \' \' | tr \'\\n\' \'|\')"; sleep 1; done'])
     if not sidebar('Entdecken'):
         return
     if not check('discover on TV: model picks', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20])):

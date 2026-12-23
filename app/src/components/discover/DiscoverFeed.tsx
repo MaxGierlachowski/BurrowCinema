@@ -192,7 +192,7 @@ export function DiscoverFeed() {
       {lists.map((row, i) =>
         i === 0 ? (
           <Row key={row.key} title={row.title} className="mt-8" data={row.items} itemWidth={280} keyExtractor={pickKey} renderItem={(pick) => <WideCard pick={pick} genre={discover.genreName(pick.genres[0])} />} />
-        ) : row.key === 'trending' && false ? (
+        ) : row.key === 'trending' ? (
           <RankRow key={row.key} title={row.title} picks={row.items} />
         ) : (
           <PickRow key={row.key} title={row.title} picks={row.items} />
