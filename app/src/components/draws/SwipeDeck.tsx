@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { cn } from '@/lib/utils'
 import { t } from '@shared/i18n'
 
 const THRESHOLD = 100
@@ -186,17 +187,28 @@ function DeckCard({ children, isTop, screenWidth, drag, onDecide, ref }: DeckCar
   )
 }
 
+/** A button below the deck, with its name when there are four of them. */
+function Action({ label, children }: { label?: string; children: ReactNode }) {
+  if (!label) return children
+  return (
+    <View className="w-16 items-center gap-1">
+      <View className="h-14 justify-center">{children}</View>
+      <Text className="text-xs text-muted-foreground">{label}</Text>
+    </View>
+  )
+}
+
 /** Whatever is left of the screen after header, progress and buttons, at the 2:3 poster ratio. */
-function useCardSize() {
+function useCardSize(reserved: number) {
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const available = Math.max(288, height - insets.top - insets.bottom - RESERVED)
+  const available = Math.max(288, height - insets.top - insets.bottom - reserved)
   const cardWidth = Math.min(width - 32, 384, (available * 2) / 3)
   return { width: cardWidth, height: (cardWidth * 3) / 2, screenWidth: width }
 }
 
 export function SwipeDeck<T extends { key: string }>({ items, renderFace, onSwipe, onUndo, canUndo, onSeen }: Props<T>) {
-  const size = useCardSize()
+  const size = useCardSize(onSeen ? RESERVED + 20 : RESERVED)
   const drag = useSharedValue(0)
   const card = useRef<CardHandle>(null)
   const [top, next] = items
@@ -221,15 +233,25 @@ export function SwipeDeck<T extends { key: string }>({ items, renderFace, onSwip
         )}
       </View>
 
-      <View className="flex-row items-center gap-5">
-        <Button size="icon-lg" variant="secondary" haptics={false} accessibilityLabel={t('Gerade nicht')} onPress={() => card.current?.fly(false)}>
-          <Icon as={X} color="destructive" size={26} />
-        </Button>
-        <Button size="icon" variant="ghost" icon={Undo2} accessibilityLabel={t('Rückgängig')} disabled={!canUndo} onPress={onUndo} className="rounded-full" />
-        {onSeen && <Button size="icon" variant="ghost" icon={Eye} accessibilityLabel={t('Schon gesehen')} onPress={onSeen} className="rounded-full" />}
-        <Button size="icon-lg" haptics={false} accessibilityLabel={t('Will ich sehen')} onPress={() => card.current?.fly(true)}>
-          <Icon as={Heart} color="primaryForeground" fill={colors.primaryForeground} size={26} />
-        </Button>
+      <View className={cn('flex-row items-center', onSeen ? 'gap-3' : 'gap-5')}>
+        <Action label={onSeen && t('Nö')}>
+          <Button size="icon-lg" variant="secondary" haptics={false} accessibilityLabel={t('Gerade nicht')} onPress={() => card.current?.fly(false)}>
+            <Icon as={X} color="destructive" size={26} />
+          </Button>
+        </Action>
+        <Action label={onSeen && t('Zurück')}>
+          <Button size="icon" variant="ghost" icon={Undo2} accessibilityLabel={t('Rückgängig')} disabled={!canUndo} onPress={onUndo} className="rounded-full" />
+        </Action>
+        {onSeen && (
+          <Action label={t('Gesehen')}>
+            <Button size="icon" variant="ghost" icon={Eye} accessibilityLabel={t('Schon gesehen')} onPress={onSeen} className="rounded-full" />
+          </Action>
+        )}
+        <Action label={onSeen && t('Will ich')}>
+          <Button size="icon-lg" haptics={false} accessibilityLabel={t('Will ich sehen')} onPress={() => card.current?.fly(true)}>
+            <Icon as={Heart} color="primaryForeground" fill={colors.primaryForeground} size={26} />
+          </Button>
+        </Action>
       </View>
     </View>
   )
