@@ -1,5 +1,5 @@
-import { Pencil, Trash2 } from 'lucide-react-native'
-import { useState } from 'react'
+import { Bot, Pencil, Trash2 } from 'lucide-react-native'
+import { useState, type ReactNode } from 'react'
 import { FlatList, View } from 'react-native'
 import { getDrawServer } from '@shared/draws'
 import { discoverSettings } from '@shared/discover/source'
@@ -8,12 +8,13 @@ import { useAnswers, useTaste } from '@shared/hooks/useTaste'
 import { t } from '@shared/i18n'
 import { genreShares, NOTHING_LEARNED, swipeTitle, type Answer, type Swipe } from '@shared/swipe/learn'
 import { KIND_FILTERS } from '@/components/discover/DiscoverFeed'
-import { BackHeader, SectionTitle, useScreenPadding } from '@/components/draws/DrawParts'
+import { BackHeader, useScreenPadding } from '@/components/draws/DrawParts'
 import { Segmented } from '@/components/media/Segmented'
 import { Poster } from '@/components/PosterCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
@@ -28,7 +29,7 @@ const ANSWERS: { value: Answer; label: string }[] = [
 ]
 
 /** What the model has learned, in words; on the phone the user can correct it. */
-function TasteText({ text, onSave }: { text: string; onSave: (text: string) => void }) {
+function TasteText({ text, chips, onSave }: { text: string; chips: ReactNode; onSave: (text: string) => void }) {
   const [draft, setDraft] = useState<string>()
   if (draft !== undefined) {
     return (
@@ -52,10 +53,15 @@ function TasteText({ text, onSave }: { text: string; onSave: (text: string) => v
   }
   return (
     <Card className="gap-3 p-4">
+      <View className="flex-row items-center gap-2">
+        <Icon as={Bot} color="primary" />
+        <Text className="font-semibold">{t('So sieht dich die KI')}</Text>
+      </View>
       <Text className="leading-relaxed">{text || t('Nach zehn Antworten beschreibt die KI hier deinen Geschmack.')}</Text>
+      {chips}
       {!isTV && (
-        <Button variant="secondary" size="sm" icon={Pencil} className="self-start" onPress={() => setDraft(text)}>
-          {t('Bearbeiten')}
+        <Button variant="secondary" icon={Pencil} onPress={() => setDraft(text)}>
+          {t('Stimmt nicht ganz? Bearbeiten')}
         </Button>
       )}
     </Card>
@@ -93,25 +99,22 @@ export default function TasteScreen() {
     const name = genres.find((g) => g.id === id)?.name
     return name ? [{ id, label: `${name} ${percent} %` }] : []
   })
+  const chips = shares.length > 0 && (
+    <View className="flex-row flex-wrap gap-2">
+      {shares.map(({ id, label }) => (
+        <Badge key={id} variant="secondary">
+          {label}
+        </Badge>
+      ))}
+    </View>
+  )
   const close = () => setEditing(undefined)
 
   const header = (
     <View className="gap-6 pb-3">
-      <BackHeader title={t('Dein Geschmack')} subtitle={getDrawServer() ? undefined : t('Nur auf diesem Gerät gespeichert')} />
+      <BackHeader title={t('Dein Geschmack')} subtitle={getDrawServer() ? t`Aus ${swipes.length} Bewertungen gelernt` : t('Nur auf diesem Gerät gespeichert')} />
       <Segmented value={filter} onChange={setFilter} options={KIND_FILTERS} />
-      {discoverSettings().ai && <TasteText text={text} onSave={setText} />}
-      {shares.length > 0 && (
-        <View>
-          <SectionTitle>{t('So oft hast du Ja gesagt')}</SectionTitle>
-          <View className="flex-row flex-wrap gap-2">
-            {shares.map(({ id, label }) => (
-              <Badge key={id} variant="secondary">
-                {label}
-              </Badge>
-            ))}
-          </View>
-        </View>
-      )}
+      {discoverSettings().ai ? <TasteText text={text} chips={chips} onSave={setText} /> : chips}
       <Text className="text-lg font-semibold">{swipes.length ? t('Zuletzt bewertet') : t('Noch nichts bewertet')}</Text>
     </View>
   )

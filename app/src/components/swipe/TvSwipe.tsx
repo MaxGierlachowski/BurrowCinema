@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import { router, useIsFocused } from 'expo-router'
-import { ArrowDown, ArrowLeft, ArrowUp, CircleDot, Heart, ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react-native'
+import { ArrowDown, ArrowUp, Eye, Heart, ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -24,7 +24,24 @@ import { NoCards, Scores, TASTE_HREF, useCardFacts } from './parts'
 const CARD = { width: 640 * tvScale, height: 368 * tvScale }
 const LEAVE_MS = 260
 
-function CardFace({ pick }: { pick: Pick }) {
+function SeenQuestion({ title }: { title: string }) {
+  return (
+    <View className="flex-1 justify-center gap-3 p-8">
+      <View className="flex-row items-center gap-2">
+        <Icon as={Eye} size={18} color="primary" />
+        <Text className="text-sm font-medium text-primary">{t('Schon gesehen')}</Text>
+      </View>
+      <Text className="text-3xl leading-tight font-bold tracking-tight" numberOfLines={4}>
+        {t`Wie fandest du „${title}“?`}
+      </Text>
+      <Text className="text-sm leading-relaxed text-foreground/75">
+        {t('Deine Antwort zählt für deinen Geschmack. Der Titel kommt nicht wieder und landet nicht in „Will ich sehen“.')}
+      </Text>
+    </View>
+  )
+}
+
+function CardFace({ pick, asking }: { pick: Pick; asking: boolean }) {
   const { facts, details } = useCardFacts(pick)
   const crew = crewLine(details)
   return (
@@ -32,30 +49,34 @@ function CardFace({ pick }: { pick: Pick }) {
       <View className="aspect-[2/3] h-full bg-muted">
         <Poster src={pick.poster} title={pick.title} />
       </View>
-      <View className="flex-1 justify-center gap-3 p-6">
-        {pick.reason && <ReasonTag reason={pick.reason} />}
-        <Text className="text-3xl leading-tight font-extrabold tracking-tight" numberOfLines={2}>
-          {pick.title}
-        </Text>
-        <FactChips facts={facts} />
-        <Scores pick={pick} />
-        {!!pick.overview && (
-          <Text className="text-sm leading-relaxed text-foreground/85" numberOfLines={5}>
-            {pick.overview}
+      {asking ? (
+        <SeenQuestion title={pick.title} />
+      ) : (
+        <View className="flex-1 justify-center gap-3 p-6">
+          {pick.reason && <ReasonTag reason={pick.reason} />}
+          <Text className="text-3xl leading-tight font-extrabold tracking-tight" numberOfLines={2}>
+            {pick.title}
           </Text>
-        )}
-        {!!crew && (
-          <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-            {crew}
-          </Text>
-        )}
-      </View>
+          <FactChips facts={facts} />
+          <Scores pick={pick} />
+          {!!pick.overview && (
+            <Text className="text-sm leading-relaxed text-foreground/85" numberOfLines={5}>
+              {pick.overview}
+            </Text>
+          )}
+          {!!crew && (
+            <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+              {crew}
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   )
 }
 
 /** One card; the next one waits smaller behind the top one and keeps its loaded poster when it moves up. */
-function DeckCard({ pick, isTop, leaving, onGone }: { pick: Pick; isTop: boolean; leaving?: 'left' | 'right'; onGone: () => void }) {
+function DeckCard({ pick, isTop, asking, leaving, onGone }: { pick: Pick; isTop: boolean; asking: boolean; leaving?: 'left' | 'right'; onGone: () => void }) {
   const { width } = useWindowDimensions()
   const x = useSharedValue(0)
   useEffect(() => {
@@ -78,7 +99,7 @@ function DeckCard({ pick, isTop, leaving, onGone }: { pick: Pick; isTop: boolean
   )
   return (
     <Animated.View className="absolute inset-0" style={style}>
-      <CardFace pick={pick} />
+      <CardFace pick={pick} asking={asking} />
       <Stamp label={t('WILL ICH')} color={colors.like} side="left" x={x} />
       <Stamp label={t('NÖ')} color={colors.destructive} side="right" x={x} />
     </Animated.View>
@@ -97,11 +118,14 @@ function Side({ icon, label, active, accent }: { icon: LucideIcon; label: string
   )
 }
 
-function KeyHint({ icon, label }: { icon: LucideIcon; label: string }) {
+/** A key of the remote and what it does here. */
+function KeyHint({ keyName, label }: { keyName: LucideIcon | string; label: string }) {
   return (
-    <View className="flex-row items-center gap-1.5">
-      <Icon as={icon} size={14} color="mutedForeground" />
-      <Text className="text-xs text-muted-foreground">{label}</Text>
+    <View className="flex-row items-center gap-2">
+      <View className="h-6 min-w-6 items-center justify-center rounded-full border border-foreground/35 px-1">
+        {typeof keyName === 'string' ? <Text className="px-1 text-xs font-semibold">{keyName}</Text> : <Icon as={keyName} size={14} />}
+      </View>
+      <Text className="text-sm text-muted-foreground">{label}</Text>
     </View>
   )
 }
@@ -144,7 +168,7 @@ export function TvSwipe() {
         <Image source={top.poster} blurRadius={40} contentFit="cover" transition={400} style={[StyleSheet.absoluteFill, { opacity: 0.25 }]} />
       )}
       <View className="flex-row items-baseline justify-between">
-        <Text className="text-2xl font-bold tracking-tight">{asking ? t`Wie fandest du „${top?.title ?? ''}“?` : t('Swipen')}</Text>
+        <Text className="text-2xl font-bold tracking-tight">{t('Swipen')}</Text>
         <Text className="text-sm text-muted-foreground">{deck.modelError?.message ?? plural(deck.count, t('Titel bewertet'), t('Titel bewertet'))}</Text>
       </View>
       {top ? (
@@ -166,6 +190,7 @@ export function TvSwipe() {
                         key={titleKey(pick)}
                         pick={pick}
                         isTop={pick === top}
+                        asking={asking && pick === top}
                         leaving={pick === top ? leaving : undefined}
                         onGone={() => {
                           setLeaving(undefined)
@@ -181,15 +206,15 @@ export function TvSwipe() {
           <View className="flex-row justify-center gap-6">
             {asking ? (
               <>
-                <KeyHint icon={CircleDot} label={t('OK: Weiß nicht mehr')} />
-                <KeyHint icon={ArrowLeft} label={t('Zurück: Doch nicht gesehen')} />
+                <KeyHint keyName="OK" label={t('Weiß nicht mehr')} />
+                <KeyHint keyName={t('Zurück')} label={t('Doch nicht gesehen')} />
               </>
             ) : (
               <>
-                <KeyHint icon={ArrowUp} label={t('Schon gesehen')} />
-                {deck.canUndo && <KeyHint icon={ArrowDown} label={t('Zurücknehmen')} />}
-                <KeyHint icon={CircleDot} label={t('OK: Details')} />
-                <KeyHint icon={CircleDot} label={t('OK halten: Dein Geschmack')} />
+                <KeyHint keyName={ArrowUp} label={t('Schon gesehen')} />
+                {deck.canUndo && <KeyHint keyName={ArrowDown} label={t('Zurücknehmen')} />}
+                <KeyHint keyName="OK" label={t('Details')} />
+                <KeyHint keyName={t('OK halten')} label={t('Dein Geschmack')} />
               </>
             )}
           </View>
