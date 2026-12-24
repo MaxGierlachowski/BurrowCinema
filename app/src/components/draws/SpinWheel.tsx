@@ -13,6 +13,7 @@ import { Poster } from '@/components/PosterCard'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { haptic } from '@/lib/haptics'
+import { useEntering } from '@/lib/useEntering'
 import { t } from '@shared/i18n'
 
 const R = 100
@@ -46,6 +47,9 @@ export function SpinWheel({ items, onClose }: { items: DrawItem[]; onClose: () =
   }, [])
 
   const wheelStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }))
+
+  const winnerEntering = useEntering(ZoomIn.duration(400))
+  const hintEntering = useEntering(FadeIn)
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -90,7 +94,7 @@ export function SpinWheel({ items, onClose }: { items: DrawItem[]; onClose: () =
 
         <View className="min-h-40 items-center">
           {winner ? (
-            <Animated.View entering={ZoomIn.duration(400)} className="items-center gap-4">
+            <Animated.View entering={winnerEntering} className="items-center gap-4">
               <View className="flex-row items-center gap-4">
                 <View className="aspect-[2/3] w-20 overflow-hidden rounded-lg border-2 border-primary bg-muted">
                   <Poster src={winner.poster} title={winner.title} />
@@ -119,7 +123,7 @@ export function SpinWheel({ items, onClose }: { items: DrawItem[]; onClose: () =
               </View>
             </Animated.View>
           ) : (
-            <Animated.View entering={FadeIn} className="flex-row items-center gap-2">
+            <Animated.View entering={hintEntering} className="flex-row items-center gap-2">
               <Dices size={18} color={colors.mutedForeground} />
               <Text className="text-muted-foreground">{t('Das Rad dreht sich …')}</Text>
             </Animated.View>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
 import Animated, { SlideInDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useEntering } from '@/lib/useEntering'
 import { Text } from './text'
 import { t } from '@shared/i18n'
 
@@ -21,13 +22,14 @@ type Props = {
 export function Sheet({ open, onOpenChange, title, description, children, footer }: Props) {
   const insets = useSafeAreaInsets()
   const close = () => onOpenChange(false)
+  const entering = useEntering(SlideInDown.duration(260))
 
   return (
     <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 justify-end">
         <Pressable accessibilityLabel={t('Schließen')} onPress={close} focusable={false} className="absolute inset-0 bg-black/60" />
         <Animated.View
-          entering={SlideInDown.duration(260)}
+          entering={entering}
           className="max-h-[85%] rounded-t-3xl border-t border-border bg-popover"
           style={{ paddingBottom: insets.bottom + 16 }}
         >

@@ -16,6 +16,7 @@ import type { BoxAction, PlayBox } from '@shared/playFlow'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
+import { useEntering } from '@/lib/useEntering'
 import { cn } from '@/lib/utils'
 import { t } from '@shared/i18n'
 
@@ -100,9 +101,11 @@ type Props = {
  */
 export function PlayStatusBox({ box, tag, release, onAction, actionBusy }: Props) {
   const problem = box.tone === 'problem'
+  const boxEntering = useEntering(FadeInDown.duration(220))
+  const textEntering = useEntering(FadeIn.duration(220))
   return (
     <Animated.View
-      entering={FadeInDown.duration(220)}
+      entering={boxEntering}
       accessibilityLiveRegion="polite"
       className={cn(
         'gap-3 rounded-2xl border bg-card/90 p-4',
@@ -112,7 +115,7 @@ export function PlayStatusBox({ box, tag, release, onAction, actionBusy }: Props
       <View className="flex-row items-center gap-3">
         <StateIcon tone={box.tone} />
         {/* A new state fades in instead of jumping. */}
-        <Animated.View key={box.title} entering={FadeIn.duration(220)} className="min-w-0 flex-1">
+        <Animated.View key={box.title} entering={textEntering} className="min-w-0 flex-1">
           <Text className="font-semibold">{box.title}</Text>
           {box.detail && <Text className="text-sm text-muted-foreground">{box.detail}</Text>}
         </Animated.View>
