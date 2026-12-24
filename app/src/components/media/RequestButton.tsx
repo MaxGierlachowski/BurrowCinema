@@ -73,9 +73,6 @@ type Props = {
   startPicking?: boolean
 }
 
-// Google Play build: no release list (indexers, seeders), Radarr/Sonarr pick the release themselves.
-const releasePicking = process.env.EXPO_PUBLIC_STORE !== 'play'
-
 /**
  * Request a title, or switch the quality profile when it is already in Radarr/Sonarr (nothing found, or a
  * downloaded title that should be replaced in another quality). With a season only that season is requested.
@@ -103,7 +100,7 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open && control.startPicking && releasePicking) setPicking(true)
+    if (open && control.startPicking) setPicking(true)
   }
 
   const options = useQuery({ queryKey: ['arr-options', kind], queryFn: () => getRequestOptions(kind), enabled: open })
@@ -235,8 +232,8 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
           {t('Andere Wahl')}
         </Button>
       ) : episode ? (
-        <Button size="lg" variant="secondary" icon={releasePicking ? ListFilter : Download} onPress={() => setOpen(true)}>
-          {releasePicking ? t('Version wählen') : t('Folge neu suchen')}
+        <Button size="lg" variant="secondary" icon={ListFilter} onPress={() => setOpen(true)}>
+          {t('Version wählen')}
         </Button>
       ) : change && !series ? (
         <Button size="lg" variant="secondary" icon={SlidersHorizontal} onPress={() => setOpen(true)}>
@@ -292,11 +289,9 @@ export function RequestButton({ kind, id, title, inArr, season, episode, trigger
                         ? t('Profil ändern und suchen')
                         : t('Jetzt anfragen')}
               </Button>
-              {releasePicking && (
-                <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
-                  {t('Version wählen')}
-                </Button>
-              )}
+              <Button size="lg" variant="secondary" icon={ListFilter} disabled={!ready} onPress={() => setPicking(true)}>
+                {t('Version wählen')}
+              </Button>
             </View>
           )
         }

@@ -13,7 +13,7 @@ steps are in `docs/google-play.md`.
 Review access: no account needed. Reviewers tap „Demo ansehen“ on the sign in screen (TV: „Ohne Server: Demo ansehen“), which shows a made-up library with playable clips. Screenshots can come from the demo too.
 
 Rules for the listing (Google Play policy on intellectual property): describe the app as a Jellyfin client; do not
-mention indexers, torrents or downloads of releases (the Play build hides the release list), and use screenshots with
+mention or show indexers, torrents or downloads of releases (the app has a release list since 052), and use screenshots with
 media you have the rights to show (for example the Blender open movies), never posters of commercial films.
 
 ## Deutsch (de-DE)
