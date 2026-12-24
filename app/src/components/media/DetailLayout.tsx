@@ -164,12 +164,13 @@ function TvDetailLayout(props: Props) {
               {status}
             </View>
           )}
-          {actions && (
-            <View scrollSnapAlign="end" collapsable={false} className="mt-2 flex-row flex-wrap gap-3">
-              {actions}
-            </View>
-          )}
         </View>
+        {/* The whole width, so the buttons stay in one line: the remote's right key does not reach a second one. */}
+        {actions && (
+          <View scrollSnapAlign="end" collapsable={false} className="mt-5 flex-row flex-wrap gap-3 px-12">
+            {actions}
+          </View>
+        )}
         {ready && <View className="px-12">{children}</View>}
       </ScrollView>
     </View>

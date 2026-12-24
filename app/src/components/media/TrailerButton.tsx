@@ -6,7 +6,7 @@ import { useTrailer } from '@shared/hooks/useTrailer'
 import { t } from '@shared/i18n'
 import { youtubeId } from '@shared/trailer'
 import { Button } from '@/components/ui/button'
-import { isTV, useFocusOnReturn } from '@/lib/tv'
+import { isTV } from '@/lib/tv'
 
 /** Address that opens the YouTube app itself. The iPhone already does that for the normal link. */
 function appUrl(url: string) {
@@ -27,14 +27,9 @@ type Props = { kind: Kind; tmdbId?: string | number; url?: string }
 /** Trailer of a title page; nothing when there is none. */
 export function TrailerButton({ kind, tmdbId, url }: Props) {
   const trailer = useTrailer(kind, tmdbId, url)
-  const { returned, leave } = useFocusOnReturn()
   if (!trailer) return null
-  const open = () => {
-    leave()
-    void openTrailer(trailer)
-  }
   return (
-    <Button size="lg" variant="secondary" icon={Clapperboard} preferredFocus={returned} onPress={open}>
+    <Button size="lg" variant="secondary" icon={Clapperboard} onPress={() => openTrailer(trailer)}>
       Trailer
     </Button>
   )
