@@ -54,6 +54,12 @@ const progress = (distance: number) => {
   return interpolate(distance, [0, THRESHOLD], [0, 1], Extrapolation.CLAMP)
 }
 
+/** Out here on purpose: inside a worklet the React Compiler moves it out without its 'worklet'. */
+const flung = (velocity: number, way: number) => {
+  'worklet'
+  return Math.abs(velocity) > FLING_VELOCITY && Math.sign(velocity) === Math.sign(way)
+}
+
 // Plain JS functions, called from the UI thread with scheduleOnRN.
 const feedback = (to: Direction) => (to === 'right' ? haptic.success() : haptic.tap())
 const crossed = () => haptic.select()
@@ -157,7 +163,6 @@ function DeckCard({ children, isTop, screenWidth, drag, canLater, onDecide, ref 
   /** Where the card goes when it is let go here; undefined: back to the middle. */
   const direction = (dx: number, dy: number, vx = 0, vy = 0): Direction | undefined => {
     'worklet'
-    const flung = (velocity: number, way: number) => Math.abs(velocity) > FLING_VELOCITY && Math.sign(velocity) === Math.sign(way)
     if (canLater && dy > Math.abs(dx)) return dy > THRESHOLD || flung(vy, dy) ? 'down' : undefined
     if (Math.abs(dx) > THRESHOLD || flung(vx, dx)) return dx > 0 ? 'right' : 'left'
   }
