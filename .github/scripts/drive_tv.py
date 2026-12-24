@@ -346,7 +346,8 @@ def swipe_cards():
     check('swipe on TV: back closes only the question', find('Swipen') and rated(1), str(texts()[:12]))
     key('KEYCODE_DPAD_UP', 'KEYCODE_DPAD_RIGHT', pause=1)
     check('swipe on TV: seen and liked counts', rated(2), str(texts()[:12]))
-    sh('input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+    # --longpress holds for 400 ms, the app waits for 500 ms.
+    sh('input', 'keyevent', '--duration', '1000', 'KEYCODE_DPAD_CENTER')
     if check('swipe on TV: holding OK opens Dein Geschmack', wait_for('Dein Geschmack', 8), str(texts()[:12])):
         check('swipe on TV: answers are listed', wait_for('Gesehen, gut', 5), str(texts()))
         shot('swipe-taste')
