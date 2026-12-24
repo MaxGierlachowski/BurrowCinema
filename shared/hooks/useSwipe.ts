@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { movieScores, getArrSettings } from '../arr'
 import { describeTaste, writeTaste } from '../discover/agent'
 import { loadGenres } from '../discover/feed'
 import { discoverSettings, discoverSource } from '../discover/source'
@@ -8,7 +7,7 @@ import { titleKey, type Kind, type Pick, type Title } from '../discover/types'
 import { getLanguage } from '../i18n'
 import { load, save } from '../storage'
 import { aiCards, ruleCards } from '../swipe/cards'
-import { describeSwipes, needsCards, NOTHING_LEARNED, textIsDue, type Answer } from '../swipe/learn'
+import { describeSwipes, isAnswered, needsCards, NOTHING_LEARNED, ratedSwipes, textIsDue, type Answer } from '../swipe/learn'
 import { useSession } from './useAuth'
 import { useHidden, useLibrary } from './useDiscover'
 import { useAnswers, useTaste } from './useTaste'
@@ -32,14 +31,6 @@ export function useGenres() {
   const session = useSession()
   const source = discoverSource(session)
   return useQuery({ queryKey: ['discover-genres', source?.label], queryFn: () => loadGenres(source!), enabled: !!source, staleTime: DAY })
-}
-
-/** IMDb and Rotten Tomatoes of a film from Radarr, else the TMDB rating every title has. */
-export function useScores(pick: Pick) {
-  const enabled = pick.kind === 'movie' && !!getArrSettings().radarr
-  const { data } = useQuery({ queryKey: ['scores', pick.id], queryFn: () => movieScores(pick.id), enabled, staleTime: DAY })
-  const known = !!data?.imdb || !!data?.tomatoes
-  return { imdb: data?.imdb, tomatoes: data?.tomatoes, tmdb: known ? undefined : pick.rating || undefined }
 }
 
 /**
@@ -66,7 +57,7 @@ export function useSwipeDeck() {
   const [afterSearch, setAfterSearch] = useState(Infinity)
 
   const learned = taste.data ?? NOTHING_LEARNED
-  const answered = useMemo(() => new Set(learned.swipes.map((s) => s.key)), [learned])
+  const answered = useMemo(() => new Set(learned.swipes.filter((s) => isAnswered(s)).map((s) => s.key)), [learned])
   const ready = !!source && !!library.data && !!genres.data && !!taste.data
   const unknown = (title: Title) => !library.data?.has(title) && !hidden.includes(titleKey(title)) && !answered.has(titleKey(title))
   const cards = ready ? stock.filter((pick) => unknown(pick) && (!kind || pick.kind === kind)) : []
@@ -144,7 +135,7 @@ export function useSwipeDeck() {
   return {
     source,
     cards,
-    count: learned.swipes.length,
+    count: ratedSwipes(learned.swipes).length,
     searching: !ready || isPending || (due && !isError),
     step: steps.at(-1),
     modelError,

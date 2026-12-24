@@ -21,6 +21,9 @@ ok(film.answer === 'good' && film.genres[0] === 18 && film.year === 2025, 'a new
 ok((await call('/swipes/movie:9001', 'PUT', { title: 'Salzwiesen', answer: 'maybe' })).status === 400, 'an unknown answer is rejected')
 ok((await call('/swipes/x', 'PUT', { title: 'x', answer: 'like' })).status === 400, 'a malformed key is rejected')
 
+ok((await call('/swipes/movie:9002', 'PUT', { title: 'Hochwasser', answer: 'later' })).status === 204, 'a title can be put off')
+await call('/swipes/movie:9002', 'DELETE')
+
 await call('/text', 'PUT', { text: 'Mag ruhige Dramen.', textSwipes: 2 })
 await call('/swipes/tv:7001', 'DELETE')
 const after = await taste()

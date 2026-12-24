@@ -1,6 +1,6 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
 import re, subprocess, time
-from drive import (PKG, SECOND, alive, bounds, check, screen_size, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
+from drive import (PKG, SECOND, alive, bounds, card_titles, check, screen_size, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
                    shot, step, texts, update_prompt, wait_for, wait_report)
 
 SIDEBAR = {'Start', 'Suche', 'Entdecken', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
@@ -323,7 +323,7 @@ def discover():
 
 
 def swipe_cards():
-    """Swipen from the spotlight: the arrow keys answer, up asks about a seen title, down takes back."""
+    """Swipen from the spotlight: the arrow keys answer, up asks about a seen title, down puts it off, held down takes back."""
     step('swipe cards')
     if not check('Swipen beside Details', focus_to('Swipen', 'RIGHT', 4), str(focused())):
         return
@@ -337,8 +337,11 @@ def swipe_cards():
     check('swipe on TV: right counts', rated(1), str(texts()[:12]))
     key('KEYCODE_DPAD_LEFT', pause=1)
     check('swipe on TV: left counts', rated(2), str(texts()[:12]))
-    key('KEYCODE_DPAD_DOWN', pause=1)
-    check('swipe on TV: down takes back', rated(1), str(texts()[:12]))
+    sh('input', 'keyevent', '--duration', '1000', 'KEYCODE_DPAD_DOWN')
+    check('swipe on TV: holding down takes back', rated(1), str(texts()[:12]))
+    before = card_titles()
+    key('KEYCODE_DPAD_DOWN', pause=1.5)
+    check('swipe on TV: down brings the next card and rates nothing', card_titles() != before and rated(1), f'{before} -> {card_titles()}')
     key('KEYCODE_DPAD_UP', pause=1)
     check('swipe on TV: up asks', any(x.startswith('Wie fandest du') for x in texts()), str(texts()[:12]))
     shot('swipe-seen')
@@ -354,6 +357,8 @@ def swipe_cards():
         key('KEYCODE_BACK', pause=2)
     key('KEYCODE_DPAD_CENTER', pause=4)
     check('swipe on TV: OK opens the details', find('Warum für dich') or find('Schon gesehen'), str(texts()[:12]))
+    check('swipe on TV: the details show Rotten Tomatoes', wait_for('Rotten Tomatoes', 8), str(texts()[:12]))
+    shot('title-scores')
     key('KEYCODE_BACK', pause=2)
     key('KEYCODE_BACK', pause=2)
     check('swipe on TV: back leads to Entdecken', shows(focused(), 'Swipen'), str(focused()))

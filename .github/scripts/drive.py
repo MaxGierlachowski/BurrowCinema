@@ -460,6 +460,11 @@ def rated(count):
     return wait_for(f'{count} Titel bewertet', 10)
 
 
+def card_titles():
+    """The cards on screen: every overview in the mock starts with the title."""
+    return [m for x in texts() for m in re.findall(r'([^,]+): ein ausgedachter Titel', x)]
+
+
 def swipe_cards():
     """Swipen from the button on Entdecken: buttons, a real swipe, undo, Schon gesehen and Dein Geschmack."""
     tap_text('Entdecken', last=True)
@@ -481,11 +486,16 @@ def swipe_cards():
     sh('input', 'swipe', str(int(w * 0.75)), str(h // 2), str(int(w * 0.1)), str(h // 2), '300')
     check('swipe: a swipe to the left counts', rated(2), str(texts()[:12]))
     check('swipe: undo takes it back', tap_text('Rückgängig') and rated(1), str(texts()[:12]))
+    for how, later in (('the button', lambda: tap_text('Weiß nicht')), ('a swipe down', lambda: sh('input', 'swipe', str(w // 2), str(int(h * 0.4)), str(w // 2), str(int(h * 0.75)), '300'))):
+        before = card_titles()
+        later()
+        time.sleep(1.5)
+        check(f'swipe: {how} for Weiß nicht brings the next card and rates nothing', card_titles() != before and rated(1), f'{before} -> {card_titles()}')
     if check('swipe: Schon gesehen asks', tap_text('Schon gesehen') and wait_for('Nicht gut', 8), str(texts()[:12])):
         shot('swipe-seen')
         check('swipe: the answer counts', tap_text('Gut') and rated(2), str(texts()[:12]))
     if check('swipe: Dein Geschmack opens', tap_text('Dein Geschmack') and wait_for('Zuletzt bewertet', 10), str(texts()[:12])):
-        check('swipe: both answers are listed', find('Will ich') and find('Gesehen, gut'), str(texts()))
+        check('swipe: all answers are listed', find('Will ich') and find('Gesehen, gut') and find('Weiß nicht'), str(texts()))
         shot('swipe-taste')
     key('KEYCODE_BACK', pause=2)
     key('KEYCODE_BACK', pause=2)
@@ -804,6 +814,7 @@ def library_requests():
         return
     tap(node)
     time.sleep(4)
+    check('Dune shows Rotten Tomatoes from Radarr', find('92 %') and find('Rotten Tomatoes'), str(texts()[:12]))
     button = option('Profil ändern')
     if check('Dune in Jellyfin offers Profil ändern', button is not None):
         tap(button)
@@ -843,6 +854,7 @@ def library_requests():
         return
     tap(node)
     time.sleep(4)
+    check('Severance shows Rotten Tomatoes from Jellyfin', find('96 %'), str(texts()[:12]))
     card = find_scrolling('Staffel 2', 4)
     if not check('Severance shows season 2 from Sonarr', card is not None):
         return

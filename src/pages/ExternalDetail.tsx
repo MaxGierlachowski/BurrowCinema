@@ -12,12 +12,13 @@ import { RequestButton } from '@/components/RequestButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useFolders } from '@shared/hooks/useFolders'
+import { useScores } from '@shared/hooks/useScores'
 import { useLibraryMatch } from '@shared/hooks/useLibraryMatch'
 import { usePlayFlow } from '@shared/hooks/usePlayFlow'
 import { screenClass } from '@/lib/screenClass'
 import { getArrItem, type ArrKind } from '@shared/arr'
 import { fromArr } from '@shared/folders'
-import { formatRating, formatRuntime, plural } from '@shared/format'
+import { formatRating, formatScores, formatRuntime, plural } from '@shared/format'
 
 export default function ExternalDetail() {
   const { source = 'radarr', id = '' } = useParams() as { source: ArrKind; id: string }
@@ -30,6 +31,7 @@ export default function ExternalDetail() {
     queryKey: ['arr-item', source, id],
     queryFn: () => getArrItem(source, id),
   })
+  const scores = useScores(source === 'radarr' ? id : undefined)
   // Once the download reached Jellyfin, its page (with the play button) takes over.
   const match = useLibraryMatch(source, id, item?.title)
   const navigate = useNavigate()
@@ -78,6 +80,7 @@ export default function ExternalDetail() {
         source === 'radarr' ? formatRuntime(item.runtime) : item.seasonCount ? plural(item.seasonCount, 'Staffel', 'Staffeln') : undefined,
         item.network,
         formatRating(item.rating),
+        ...formatScores(scores),
       ]}
       genres={item.genres}
       overview={item.overview}

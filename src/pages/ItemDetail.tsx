@@ -17,8 +17,9 @@ import { useEpisodeRef } from '@shared/hooks/useEpisodeRef'
 import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
 import { useSession } from '@shared/hooks/useAuth'
 import { useFolders } from '@shared/hooks/useFolders'
+import { useScores } from '@shared/hooks/useScores'
 import { fromJellyfin } from '@shared/folders'
-import { formatRating, formatRuntime, plural, ticksToMinutes } from '@shared/format'
+import { formatRating, formatScores, formatRuntime, plural, ticksToMinutes } from '@shared/format'
 import { isDemo } from '@shared/demo'
 import { getItem, getSeasons, imageUrl, personImageUrl, posterUrl, webUrl, type BaseItem } from '@shared/jellyfin'
 import { shouldAskRating } from '@shared/ratings'
@@ -105,6 +106,7 @@ export default function ItemDetail() {
   const { folders } = useFolders()
   const { data: item, isLoading, error } = useQuery({ queryKey: ['item', id], queryFn: () => getItem(session, id) })
   const episodeRef = useEpisodeRef(item)
+  const scores = useScores(item?.Type === 'Movie' ? item.ProviderIds?.Tmdb : undefined, item?.CriticRating)
 
   if (isLoading) return <DetailSkeleton />
   if (!item) return <div className="p-4"><EmptyState icon={BurrowMark} title="Dieser Gang führt nirgendwohin" text={error?.message ?? "Titel nicht gefunden"} /></div>
@@ -126,6 +128,7 @@ export default function ItemDetail() {
         isSeries ? undefined : formatRuntime(ticksToMinutes(item.RunTimeTicks)),
         item.OfficialRating,
         formatRating(item.CommunityRating),
+        ...formatScores(scores),
         director && `Regie: ${director}`,
       ]}
       genres={item.Genres}

@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
 import { discoverHref } from '@/lib/routes'
-import { NoCards, Scores, SEEN_ANSWERS, TASTE_HREF, useCardFacts } from './parts'
+import { CardScores, NoCards, SEEN_ANSWERS, TASTE_HREF, useCardFacts } from './parts'
 
 function CardFace({ pick }: { pick: Pick }) {
   const { facts } = useCardFacts(pick)
@@ -32,7 +32,7 @@ function CardFace({ pick }: { pick: Pick }) {
           {pick.title}
         </Text>
         <FactChips facts={facts} />
-        <Scores pick={pick} />
+        <CardScores pick={pick} />
         {!!pick.overview && (
           <Text className="text-sm text-white/80" numberOfLines={3}>
             {pick.overview}
@@ -62,6 +62,7 @@ export function PhoneSwipe() {
           onUndo={deck.undo}
           canUndo={deck.canUndo}
           onSeen={() => setAsking(true)}
+          onLater={({ pick }) => deck.answer(pick, 'later')}
         />
       ) : (
         <View className="flex-1 justify-center">

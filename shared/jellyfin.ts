@@ -16,6 +16,8 @@ export type BaseItem = {
   Taglines?: string[]
   Genres?: string[]
   CommunityRating?: number
+  /** Rotten Tomatoes, 0 to 100. */
+  CriticRating?: number
   OfficialRating?: string
   RunTimeTicks?: number
   ChildCount?: number

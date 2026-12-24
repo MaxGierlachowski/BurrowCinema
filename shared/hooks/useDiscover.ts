@@ -54,7 +54,7 @@ export function useDiscover() {
 
   // What the user turned down or has seen while swiping is no suggestion here either.
   const learned = useTaste().data
-  const answered = useMemo(() => new Set(learned?.swipes.filter((s) => s.answer !== 'like').map((s) => s.key)), [learned])
+  const answered = useMemo(() => new Set(learned?.swipes.filter((s) => !['like', 'later'].includes(s.answer)).map((s) => s.key)), [learned])
   const visible = (title: Title) => !hidden.includes(titleKey(title)) && !answered.has(titleKey(title))
   const rows = useMemo(
     () => (feed.data?.rows ?? []).map((row) => ({ ...row, items: row.items.filter(visible) })).filter((row) => row.items.length),

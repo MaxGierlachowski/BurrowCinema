@@ -12,6 +12,11 @@ export const ticksToMinutes = (ticks?: number) => (ticks ? ticks / 600_000_000 :
 
 export const formatRating = (rating?: number) => (rating ? `★ ${rating.toFixed(1)}` : undefined)
 
+export const formatScores = ({ imdb, tomatoes }: { imdb?: number; tomatoes?: number }) => [
+  imdb && `IMDb ${imdb.toFixed(1)}`,
+  tomatoes && `Rotten Tomatoes ${Math.round(tomatoes)} %`,
+].map((text) => text || undefined)
+
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 const LANGUAGES: Record<string, string> = { ger: t('Deutsch'), deu: t('Deutsch'), eng: t('Englisch'), fre: t('Französisch'), fra: t('Französisch'), spa: t('Spanisch'), ita: t('Italienisch'), jpn: t('Japanisch') }

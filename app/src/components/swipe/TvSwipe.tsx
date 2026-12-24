@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { router, useIsFocused } from 'expo-router'
 import { ArrowDown, ArrowUp, Eye, Heart, ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -19,10 +19,13 @@ import { Text } from '@/components/ui/text'
 import { discoverHref } from '@/lib/routes'
 import { Focusable, FocusGuide, TV, tvScale, useBackHandler, useRemoteKeys, useScreenVisible } from '@/lib/tv'
 import { cn } from '@/lib/utils'
-import { NoCards, Scores, TASTE_HREF, useCardFacts } from './parts'
+import { CardScores, NoCards, TASTE_HREF, useCardFacts } from './parts'
 
 const CARD = { width: 640 * tvScale, height: 368 * tvScale }
 const LEAVE_MS = 260
+
+type Direction = 'left' | 'right' | 'down'
+const ANSWER: Record<Direction, Answer> = { left: 'nope', right: 'like', down: 'later' }
 
 function SeenQuestion({ title }: { title: string }) {
   return (
@@ -58,7 +61,7 @@ function CardFace({ pick, asking }: { pick: Pick; asking: boolean }) {
             {pick.title}
           </Text>
           <FactChips facts={facts} />
-          <Scores pick={pick} />
+          <CardScores pick={pick} />
           {!!pick.overview && (
             <Text className="text-sm leading-relaxed text-foreground/85" numberOfLines={5}>
               {pick.overview}
@@ -76,13 +79,15 @@ function CardFace({ pick, asking }: { pick: Pick; asking: boolean }) {
 }
 
 /** One card; the next one waits smaller behind the top one and keeps its loaded poster when it moves up. */
-function DeckCard({ pick, isTop, asking, leaving, onGone }: { pick: Pick; isTop: boolean; asking: boolean; leaving?: 'left' | 'right'; onGone: () => void }) {
-  const { width } = useWindowDimensions()
+function DeckCard({ pick, isTop, asking, leaving, onGone }: { pick: Pick; isTop: boolean; asking: boolean; leaving?: Direction; onGone: () => void }) {
+  const { width, height } = useWindowDimensions()
   const x = useSharedValue(0)
+  const y = useSharedValue(0)
   useEffect(() => {
     if (!leaving) return
-    x.set(
-      withTiming(leaving === 'right' ? width : -width, { duration: LEAVE_MS }, (finished) => {
+    const [axis, distance] = leaving === 'down' ? [y, height] : [x, leaving === 'right' ? width : -width]
+    axis.set(
+      withTiming(distance, { duration: LEAVE_MS }, (finished) => {
         if (finished) scheduleOnRN(onGone)
       }),
     )
@@ -93,15 +98,16 @@ function DeckCard({ pick, isTop, asking, leaving, onGone }: { pick: Pick; isTop:
     () => ({
       zIndex: isTop ? 2 : 1,
       opacity: isTop ? 1 : 0.5,
-      transform: [{ translateX: x.get() }, { translateY: isTop ? 0 : 14 * tvScale }, { rotate: `${(x.get() / width) * 14}deg` }, { scale: isTop ? 1 : 0.95 }],
+      transform: [{ translateX: x.get() }, { translateY: isTop ? y.get() : 14 * tvScale }, { rotate: `${(x.get() / width) * 14}deg` }, { scale: isTop ? 1 : 0.95 }],
     }),
     [isTop, width],
   )
   return (
     <Animated.View className="absolute inset-0" style={style}>
       <CardFace pick={pick} asking={asking} />
-      <Stamp label={t('WILL ICH')} color={colors.like} side="left" x={x} />
-      <Stamp label={t('NÖ')} color={colors.destructive} side="right" x={x} />
+      <Stamp label={t('WILL ICH')} color={colors.like} side="left" distance={x} />
+      <Stamp label={t('NÖ')} color={colors.destructive} side="right" distance={x} />
+      <Stamp label={t('WEISS NICHT')} color={colors.foreground} side="center" distance={y} />
     </Animated.View>
   )
 }
@@ -132,14 +138,15 @@ function KeyHint({ keyName, label }: { keyName: LucideIcon | string; label: stri
 
 /**
  * TV: the arrow keys of the remote answer, so the card keeps the focus all the time. Up asks how a title was that
- * the user has seen; then left and right mean bad and good.
+ * the user has seen; then left and right mean bad and good. Down puts the title off, held down it takes back.
  */
 export function TvSwipe() {
   const deck = useSwipeDeck()
   const focused = useIsFocused()
   const visible = useScreenVisible()
   const [asking, setAsking] = useState(false)
-  const [leaving, setLeaving] = useState<'left' | 'right'>()
+  const [leaving, setLeaving] = useState<Direction>()
+  const held = useRef(false)
   const [top, next] = deck.cards
 
   const answerSeen = (answer: Answer) => {
@@ -148,12 +155,20 @@ export function TvSwipe() {
   }
   useRemoteKeys(
     ({ key, action }) => {
-      if (action !== 'up' || leaving) return
+      if (key === 'down' && action === 'long') {
+        held.current = true
+        if (!leaving && !asking && deck.canUndo) deck.undo()
+        return
+      }
+      if (action !== 'up') return
+      const wasHeld = held.current
+      held.current = false
+      if (leaving || wasHeld) return
       if (key === 'left' || key === 'right') {
         if (asking) answerSeen(key === 'left' ? 'bad' : 'good')
         else setLeaving(key)
       } else if (key === 'up') setAsking(true)
-      else if (key === 'down' && !asking && deck.canUndo) deck.undo()
+      else if (key === 'down' && !asking) setLeaving(key)
     },
     focused && !!top,
   )
@@ -193,7 +208,7 @@ export function TvSwipe() {
                         leaving={pick === top ? leaving : undefined}
                         onGone={() => {
                           setLeaving(undefined)
-                          deck.answer(pick, leaving === 'right' ? 'like' : 'nope')
+                          if (leaving) deck.answer(pick, ANSWER[leaving])
                         }}
                       />
                     ),
@@ -211,7 +226,8 @@ export function TvSwipe() {
             ) : (
               <>
                 <KeyHint keyName={ArrowUp} label={t('Schon gesehen')} />
-                {deck.canUndo && <KeyHint keyName={ArrowDown} label={t('Zurücknehmen')} />}
+                <KeyHint keyName={ArrowDown} label={t('Weiß nicht')} />
+                {deck.canUndo && <KeyHint keyName={t('↓ halten')} label={t('Zurücknehmen')} />}
                 <KeyHint keyName="OK" label={t('Details')} />
                 <KeyHint keyName={t('OK halten')} label={t('Dein Geschmack')} />
               </>
