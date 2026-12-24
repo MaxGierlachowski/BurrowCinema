@@ -2,7 +2,7 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { Compass, Info, Layers, Sparkles, ThumbsDown } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type { Pick } from '@shared/discover/types'
 import { useDiscover } from '@shared/hooks/useDiscover'
@@ -24,6 +24,7 @@ const POSTER = 150 * tvScale
 const PANEL = 280 * tvScale
 /** The info panel opens after this pause, so moving quickly along a row stays calm. */
 const PEEK_DELAY = 400
+const SETTLE_DELAY = 120
 
 /** The top of the page: the best pick big, with its facts, story, crew and the buttons. */
 function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeof useDiscover> }) {
@@ -108,13 +109,19 @@ function openPick(pick: Pick) {
 }
 
 /** A poster that slides an info panel open to its right once it keeps the focus for a moment. */
-function PeekCard({ pick, genre }: { pick: Pick; genre?: string }) {
+function PeekCard({ pick, genre, onFocusSettled }: { pick: Pick; genre?: string; onFocusSettled: () => void }) {
   const [hasFocus, setHasFocus] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => {
     if (!hasFocus) return
+    // The panel of the card before closes only after the row has scrolled to this card, so the row scrolls once more.
+    const settle = setTimeout(onFocusSettled, SETTLE_DELAY)
     const timer = setTimeout(() => setOpen(true), PEEK_DELAY)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(settle)
+      clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasFocus])
 
   return (
@@ -163,6 +170,7 @@ function PeekCard({ pick, genre }: { pick: Pick; genre?: string }) {
 
 /** A row of posters; items size themselves, so the open panel pushes the next posters to the right. */
 function PeekRow({ title, picks, genreName }: { title: string; picks: Pick[]; genreName: (id?: number) => string | undefined }) {
+  const list = useRef<FlatList<Pick>>(null)
   return (
     <View className="mt-6" scrollSnapOffset={TV.keyline} collapsable={false}>
       <Text className="text-xl font-semibold">{title}</Text>
@@ -170,9 +178,14 @@ function PeekRow({ title, picks, genreName }: { title: string; picks: Pick[]; ge
         horizontal
         data={picks}
         keyExtractor={(pick) => `${pick.kind}:${pick.id}`}
-        renderItem={({ item }) => (
+        ref={list}
+        renderItem={({ item, index }) => (
           <View scrollSnapAlign="start" collapsable={false}>
-            <PeekCard pick={item} genre={genreName(item.genres[0])} />
+            <PeekCard
+              pick={item}
+              genre={genreName(item.genres[0])}
+              onFocusSettled={() => list.current?.scrollToIndex({ index, viewOffset: TV.focusRoom })}
+            />
           </View>
         )}
         showsHorizontalScrollIndicator={false}
