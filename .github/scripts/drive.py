@@ -427,13 +427,9 @@ def discover():
     check('discover: model picks as hero', wait_for('Spannend wie Sicario, nur kälter', 20), str(texts()[:20]))
     shot('discover')
     seen = []
-    for i in range(6):
+    for _ in range(6):
         seen += texts()
         swipe(up=True)
-        if i == 0:
-            time.sleep(2)
-            shot('discover-swiped')
-            print('   meminfo: ' + ' '.join(sh('dumpsys', 'meminfo', PKG).split()[:40]), flush=True)
     for _ in range(8):
         if find('Ansehen'):
             break

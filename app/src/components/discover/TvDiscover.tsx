@@ -50,10 +50,10 @@ function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeo
       )}
       <View className="w-3/5 gap-3">
         {hero.reason && <ReasonTag reason={hero.reason} large />}
-        <Text className="text-4xl font-bold tracking-tight" numberOfLines={2}>
+        <Text className="text-5xl font-extrabold tracking-tight" numberOfLines={2}>
           {hero.title}
         </Text>
-        {!FactChips && pickFacts(hero, undefined, details).length}
+        <FactChips facts={pickFacts(hero, discover.genreName(hero.genres[0]), details)} />
         {!!hero.overview && (
           <Text className="text-sm leading-relaxed text-foreground/85" numberOfLines={3}>
             {hero.overview}
