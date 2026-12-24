@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bot, Flame, Sparkles, Star } from 'lucide-react-native'
+import { Bot, Flame, Sparkles } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { discoverSource } from '@shared/discover/source'
@@ -7,7 +7,6 @@ import { titleKey, type Pick, type Reason, type TitleDetails } from '@shared/dis
 import type { FolderItem } from '@shared/folders'
 import { formatRuntime, plural } from '@shared/format'
 import { useSession } from '@shared/hooks/useAuth'
-import { colors } from '@shared/theme'
 import { PosterCard } from '@/components/PosterCard'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
@@ -84,14 +83,10 @@ export function pickFacts(pick: Pick, genre?: string, details?: TitleDetails): F
 
 export function FactChip({ text, tone }: Fact) {
   return (
-    <View
-      className={cn(
-        'h-6 flex-row items-center gap-1 rounded-full px-2.5',
-        tone === 'solid' ? 'bg-foreground' : tone === 'outline' ? 'border border-foreground/35' : 'bg-foreground/10',
-      )}
-    >
-      {tone === 'rating' && <Star size={12 * tvScale} color={colors.primary} fill={colors.primary} />}
-      <Text className={cn('text-xs font-medium', tone === 'solid' && 'text-background')}>{text}</Text>
+    <View className={cn('h-6 justify-center rounded-md px-2.5', tone === 'solid' ? 'bg-foreground' : 'bg-foreground/10')}>
+      <Text className={cn('text-xs font-medium', tone === 'solid' && 'text-background', tone === 'rating' && 'text-primary')}>
+        {tone === 'rating' ? `★ ${text}` : text}
+      </Text>
     </View>
   )
 }
