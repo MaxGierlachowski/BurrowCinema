@@ -28,6 +28,7 @@ type Props = {
   tagline?: string
   overview?: string
   badges?: ReactNode
+  scores?: ReactNode
   /** Shown above the actions, e.g. the Radarr/Sonarr status. */
   status?: ReactNode
   actions?: ReactNode
@@ -108,7 +109,7 @@ export function useDeferredMount(delay = 300) {
  * actions sit on the left; seasons, cast and similar titles scroll up under the keyline once the page is shown.
  */
 function TvDetailLayout(props: Props) {
-  const { title, kicker, backdrop, logo, meta, genres, overview, badges, status, actions, children } = props
+  const { title, kicker, backdrop, logo, meta, genres, overview, badges, scores, status, actions, children } = props
   const { height } = useWindowDimensions()
   const ready = useDeferredMount()
   const visible = useScreenVisible()
@@ -151,6 +152,7 @@ function TvDetailLayout(props: Props) {
             <Title title={title} logo={logo} />
             <Text className="text-base text-foreground/80">{meta.filter(Boolean).join(' · ')}</Text>
             {badges && <View className="flex-row flex-wrap gap-1.5">{badges}</View>}
+            {scores}
             {!!genres?.length && <Text className="text-sm text-muted-foreground">{genres.join(' · ')}</Text>}
             {overview && (
               <Text className="text-base leading-relaxed text-foreground/85" numberOfLines={4}>
@@ -183,7 +185,7 @@ export function DetailLayout(props: Props) {
 }
 
 function PhoneDetailLayout(props: Props) {
-  const { title, kicker, backdrop, poster, logo, meta, genres, tagline, overview, badges, status, actions, children } = props
+  const { title, kicker, backdrop, poster, logo, meta, genres, tagline, overview, badges, scores, status, actions, children } = props
   const insets = useSafeAreaInsets()
   const height = useBackdropHeight()
 
@@ -221,6 +223,7 @@ function PhoneDetailLayout(props: Props) {
         </View>
 
         <View className={cn('mt-6 gap-5', PAD)}>
+          {scores}
           {status}
           {actions && <View className="flex-row flex-wrap gap-2">{actions}</View>}
           {!!genres?.length && (

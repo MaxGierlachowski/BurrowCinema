@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { DiscoverSource, Kind, Title } from '../discover/types.ts'
 import { ruleCards } from './cards.ts'
-import { describeSwipes, genreShares, needsCards, NOTHING_LEARNED, swipeEntries, swipeTitle, textIsDue, toSwipe, withoutSwipe, withSwipe, type Answer } from './learn.ts'
+import { describeSwipes, genreShares, isAnswered, needsCards, NOTHING_LEARNED, swipeEntries, swipeTitle, textIsDue, toSwipe, withoutSwipe, withSwipe, type Answer } from './learn.ts'
 
 const title = (id: number, genre = 18, kind: Kind = 'movie'): Title => ({ kind, id, title: `T${id}`, year: 2020, genres: [genre] })
 const swipe = (id: number, answer: Answer, genre = 18) => toSwipe(title(id, genre), answer)
@@ -30,6 +30,16 @@ describe('answers', () => {
     assert.match(text, /Mag Dramen\./)
     assert.match(text, /Wants to see: T1 \(2020\)/)
     assert.match(text, /Rejected suggestions: T2 \(2020\)/)
+  })
+
+  it('learns nothing from later and shows the title again after 30 days', () => {
+    const later = many(10, 'later')
+    assert.equal(swipeEntries(later, () => 'Drama').length, 0)
+    assert.doesNotMatch(describeSwipes({ ...NOTHING_LEARNED, swipes: later }), /T1/)
+    assert.equal(textIsDue({ ...NOTHING_LEARNED, swipes: later }), false)
+    const days = (count: number) => later[0].at + count * 24 * 3_600_000
+    assert.deepEqual([isAnswered(later[0], days(29)), isAnswered(later[0], days(31))], [true, false])
+    assert.equal(isAnswered(swipe(1, 'nope'), days(31)), true)
   })
 
   it('shows how often a genre was liked, not for single answers', () => {

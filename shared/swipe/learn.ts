@@ -5,8 +5,11 @@
 import type { LibraryEntry } from '../discover/taste.ts'
 import { titleKey, type Kind, type Pick, type Title } from '../discover/types.ts'
 
-/** like: wants to see it. nope: does not. good, bad, seen: has seen it (seen: no opinion any more). */
-export type Answer = 'like' | 'nope' | 'good' | 'bad' | 'seen'
+/**
+ * like: wants to see it. nope: does not. good, bad, seen: has seen it (seen: no opinion any more).
+ * later: cannot say yet; teaches nothing, and the title may come again after a while.
+ */
+export type Answer = 'like' | 'nope' | 'good' | 'bad' | 'seen' | 'later'
 
 export type Swipe = {
   /** titleKey, e.g. movie:603. */
@@ -30,9 +33,16 @@ const FIRST_TEXT = 10
 const NEXT_TEXT = 25
 /** Below this many cards the next ones are fetched. */
 const REFILL_AT = 6
-const STARS: Record<Answer, number | undefined> = { good: 5, like: 4, nope: 2, bad: 1, seen: undefined }
+const LATER_MS = 30 * 24 * 3_600_000
+const STARS: Partial<Record<Answer, number>> = { good: 5, like: 4, nope: 2, bad: 1 }
 
 export const isLiked = (swipe: { answer: Answer }) => LIKED.includes(swipe.answer)
+
+/** The answers that say something about the taste. */
+export const ratedSwipes = (swipes: Swipe[]) => swipes.filter((s) => s.answer !== 'later')
+
+/** No card for now: a real answer counts for good, "later" for 30 days. */
+export const isAnswered = (swipe: Swipe, now = Date.now()) => swipe.answer !== 'later' || now - swipe.at < LATER_MS
 
 export const toSwipe = (title: Title, answer: Answer): Swipe => ({
   key: titleKey(title),
@@ -54,7 +64,7 @@ export const withSwipe = (taste: LearnedTaste, swipe: Swipe): LearnedTaste => ({
 
 /** Answers as library entries, so the taste profile of Entdecken counts them like stars. */
 export function swipeEntries(swipes: Swipe[], genreName: (id: number) => string | undefined): LibraryEntry[] {
-  return swipes.map((swipe) => {
+  return ratedSwipes(swipes).map((swipe) => {
     const { kind, id, title, genres } = swipeTitle(swipe)
     return {
       kind,
@@ -73,7 +83,7 @@ export function swipeEntries(swipes: Swipe[], genreName: (id: number) => string 
 
 /** The learned text and the newest answers in a few lines for the model. */
 export function describeSwipes({ text, swipes }: LearnedTaste) {
-  const recent = swipes.slice(0, 60)
+  const recent = ratedSwipes(swipes).slice(0, 60)
   const titles = (answer: Answer) =>
     recent
       .filter((s) => s.answer === answer)
@@ -89,12 +99,12 @@ export function describeSwipes({ text, swipes }: LearnedTaste) {
 }
 
 /** Time to write the learned text anew? */
-export const textIsDue = ({ swipes, textSwipes }: LearnedTaste) => swipes.length - textSwipes >= (textSwipes ? NEXT_TEXT : FIRST_TEXT)
+export const textIsDue = ({ swipes, textSwipes }: LearnedTaste) => ratedSwipes(swipes).length - textSwipes >= (textSwipes ? NEXT_TEXT : FIRST_TEXT)
 
 /** How often each genre was liked, in percent; only genres with a few answers. */
 export function genreShares(swipes: Swipe[], count = 8) {
   const genres = new Map<number, { liked: number; all: number }>()
-  for (const swipe of swipes) {
+  for (const swipe of ratedSwipes(swipes)) {
     if (swipe.answer === 'seen') continue
     for (const id of swipe.genres) {
       const g = genres.get(id) ?? { liked: 0, all: 0 }

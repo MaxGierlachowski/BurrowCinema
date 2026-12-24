@@ -45,6 +45,7 @@ import { TrailerButton } from '@/components/media/TrailerButton'
 import { VersionPicker } from '@/components/media/VersionPicker'
 import { WatchedButton } from '@/components/media/WatchedButton'
 import { Poster, PosterCard } from '@/components/PosterCard'
+import { TitleScores } from '@/components/Scores'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -353,6 +354,7 @@ function ItemDetail({ id }: { id: string }) {
           ))}
         </>
       }
+      scores={<TitleScores tmdbId={item.Type === 'Movie' ? item.ProviderIds?.Tmdb : undefined} critics={item.CriticRating} />}
       status={
         <>
           {arr && <ArrStatusCard kind={arr.kind} id={arr.id} inLibrary />}

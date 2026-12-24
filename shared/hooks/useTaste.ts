@@ -4,7 +4,7 @@ import type { Title } from '../discover/types'
 import type { FolderItem } from '../folders'
 import { t } from '../i18n'
 import { getPlatform } from '../platform'
-import { NOTHING_LEARNED, swipeTitle, toSwipe, withoutSwipe, withSwipe, type Answer, type LearnedTaste, type Swipe } from '../swipe/learn'
+import { NOTHING_LEARNED, ratedSwipes, swipeTitle, toSwipe, withoutSwipe, withSwipe, type Answer, type LearnedTaste, type Swipe } from '../swipe/learn'
 import { tasteStore } from '../swipe/store'
 import { useSession } from './useAuth'
 import { useFolders } from './useFolders'
@@ -70,7 +70,7 @@ export function useAnswers() {
       if (old?.answer === 'like') void setWanted(swipeTitle(old), false)
     },
     setText: (text: string) => {
-      const textSwipes = client.getQueryData<LearnedTaste>(queryKey)?.swipes.length ?? 0
+      const textSwipes = ratedSwipes(client.getQueryData<LearnedTaste>(queryKey)?.swipes ?? []).length
       update((taste) => ({ ...taste, text, textSwipes }), () => store.setText(text, textSwipes))
     },
     clear: () => update(() => NOTHING_LEARNED, store.clear),

@@ -5,7 +5,7 @@ import type { User } from './draws.ts'
 
 // Swipen in the apps: every answer of a user and the text the model wrote about their taste. The model itself is
 // called by the app, the server only remembers.
-const ANSWERS = ['like', 'nope', 'good', 'bad', 'seen']
+const ANSWERS = ['like', 'nope', 'good', 'bad', 'seen', 'later']
 const KEY = /^(movie|tv):\d+$/
 
 type Row = { key: string; title: string; year: number | null; poster: string | null; genres: string; answer: string; at: number }

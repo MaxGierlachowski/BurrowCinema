@@ -16,6 +16,7 @@ import { MoreActions } from '@/components/media/MoreActions'
 import { usePlayMissing } from '@/components/media/PlayMissing'
 import { RequestButton } from '@/components/media/RequestButton'
 import { TrailerButton } from '@/components/media/TrailerButton'
+import { TitleScores } from '@/components/Scores'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { playHref } from '@/lib/routes'
@@ -96,6 +97,7 @@ export function ArrTitle({ source, id, why, extraActions, children }: Props) {
           ))}
         </>
       }
+      scores={<TitleScores tmdbId={source === 'radarr' ? id : undefined} />}
       status={
         <View className="gap-3">
           {why}

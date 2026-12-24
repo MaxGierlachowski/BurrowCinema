@@ -6,7 +6,7 @@ import { discoverSettings } from '@shared/discover/source'
 import { useGenres, useSwipeFilter } from '@shared/hooks/useSwipe'
 import { useAnswers, useTaste } from '@shared/hooks/useTaste'
 import { t } from '@shared/i18n'
-import { genreShares, isLiked, NOTHING_LEARNED, swipeTitle, type Answer, type Swipe } from '@shared/swipe/learn'
+import { genreShares, isLiked, NOTHING_LEARNED, ratedSwipes, swipeTitle, type Answer, type Swipe } from '@shared/swipe/learn'
 import { KIND_FILTERS } from '@/components/discover/DiscoverFeed'
 import { BackHeader, useScreenPadding } from '@/components/draws/DrawParts'
 import { Segmented } from '@/components/media/Segmented'
@@ -26,6 +26,7 @@ const ANSWERS: { value: Answer; label: string }[] = [
   { value: 'good', label: t('Gesehen, gut') },
   { value: 'bad', label: t('Gesehen, nicht gut') },
   { value: 'seen', label: t('Gesehen') },
+  { value: 'later', label: t('Weiß nicht') },
 ]
 
 /** What the model has learned, in words; on the phone the user can correct it. */
@@ -80,7 +81,7 @@ function SwipeRow({ swipe, onPress }: { swipe: Swipe; onPress: () => void }) {
         </Text>
         <Text className="text-xs text-muted-foreground">{swipe.year}</Text>
       </View>
-      <Badge variant={isLiked(swipe) ? 'default' : 'secondary'} className="self-center">{ANSWERS.find((a) => a.value === swipe.answer)!.label}</Badge>
+      <Badge variant={isLiked(swipe) ? 'default' : 'secondary'} className="self-center">{ANSWERS.find((a) => a.value === swipe.answer)?.label ?? ''}</Badge>
     </Focusable>
   )
 }
@@ -112,7 +113,7 @@ export default function TasteScreen() {
 
   const header = (
     <View className="gap-6 pb-3">
-      <BackHeader title={t('Dein Geschmack')} subtitle={getDrawServer() ? t`Aus ${swipes.length} Bewertungen gelernt` : t('Nur auf diesem Gerät gespeichert')} />
+      <BackHeader title={t('Dein Geschmack')} subtitle={getDrawServer() ? t`Aus ${ratedSwipes(swipes).length} Bewertungen gelernt` : t('Nur auf diesem Gerät gespeichert')} />
       <Segmented value={filter} onChange={setFilter} options={KIND_FILTERS} />
       {discoverSettings().ai ? <TasteText text={text} chips={chips} onSave={setText} /> : chips}
       <Text className="text-lg font-semibold">{swipes.length ? t('Zuletzt bewertet') : t('Noch nichts bewertet')}</Text>
