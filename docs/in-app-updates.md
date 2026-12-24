@@ -16,18 +16,17 @@ Google supports in-app updates on phones, tablets and ChromeOS only
 
 ## Parts
 
-- `app/modules/store-update`: how the copy was installed (installer package, StoreKit `AppTransaction`), installed
-  version, Play In-App Updates.
-- `shared/storeUpdate.ts` (tests next to it): install source, version comparison, "Später".
-- `app/src/lib/storeUpdate.ts`: looks at the start and on every return to the app, asks on the start screen only (never
-  over the player, a form or the sign in) and after the question about usage data. A version asks at most once a day,
-  a newer one at once. Offline or on an error nothing shows.
+- [app-kit](https://github.com/MaxGierlachowski/app-kit), shared with our other apps: how the copy was installed, version
+  comparison, Play In-App Updates, "Später", and the self update of the GitHub APKs.
+- `app/src/lib/storeUpdate.ts`: the dialogs and the moment. Looks at the start and on every return to the app, asks on
+  the start screen only (never over the player, a form or the sign in) and after the question about usage data. A version
+  asks at most once a day, a newer one at once. Offline or on an error nothing shows.
 
 ## updates.json
 
 `https://maxgierlachowski.github.io/burrow-cinema/updates.json`, for example
-`{"appId":"…","testflight":{"ios":"45","tvos":"44"},"play":"48"}`. It is not in the repository: `deploy.yml` asks App Store
-Connect and Google Play on every deploy (`.github/scripts/store/updates.mjs write`, read only) and puts it next to the
+`{"id":"io.mxgi.burrowcinema","appId":"…","testflight":{"ios":{"version":"1.0.0","build":"45"},"tvos":{…}},"play":"48"}`. It is not in the repository: `deploy.yml` asks App Store
+Connect and Google Play on every deploy (action `update-feed` of app-kit, read only) and puts it next to the
 website. A store that cannot be read keeps its last numbers.
 
 - After a TestFlight upload the job `announce` in `ios.yml` waits until testers can install the build and then starts
@@ -41,7 +40,7 @@ website. A store that cannot be read keeps its last numbers.
 
 ## Testing
 
-Unit tests: `npm test`. The prompts need real store installs:
+The unit tests are in app-kit. The prompts need real store installs:
 
 1. **Play, phone**: install the internal test version from Play, upload a higher release, open the app. If nothing shows,
    open the Play Store page of the app once: Play caches what is available.

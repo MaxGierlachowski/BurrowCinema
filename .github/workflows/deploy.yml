@@ -28,12 +28,18 @@ jobs:
         env:
           VITE_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
       # The builds the apps compare themselves with (docs/in-app-updates.md). Reads both stores, changes nothing there.
-      - run: node .github/scripts/store/updates.mjs write dist/updates.json
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.1
+        # The website must not wait for a store.
+        continue-on-error: true
+        with:
+          bundle-id: io.mxgi.burrowcinema
+          platforms: ios,tvos
+          file: dist/updates.json
+          published: https://maxgierlachowski.github.io/burrow-cinema/updates.json
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          service-account: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

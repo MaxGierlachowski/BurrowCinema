@@ -43,20 +43,15 @@ jobs:
       # Opt-in product analytics (docs/analytics.md); without the secret (forks, pull requests from forks) the app sends nothing.
       EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
       EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
-      HAS_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Upload key
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE" ]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 is missing in the repository secrets"
-            exit 1
-          fi
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
-          echo "BC_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.1.1
+        with:
+          keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - uses: actions/setup-node@v4
         with:
@@ -77,40 +72,14 @@ jobs:
 
       - name: Build app bundle
         working-directory: app/android
-        env:
-          BC_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          BC_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          BC_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
-      - name: Check bundle
-        run: |
-          aab=android/app/build/outputs/bundle/release/app-release.aab
-          signer=$(keytool -printcert -jarfile "$aab" | grep -m1 'Owner:')
-          echo "Signed by $signer, $(du -h "$aab" | cut -f1)"
-          case "$signer" in *"Android Debug"*) echo "::error::Bundle is signed with the debug key"; exit 1 ;; esac
-          # SHA-256 of the shared upload key of the account
-          expected=B1:89:55:61:EE:04:8A:97:46:43:99:C8:E5:62:08:DE:4B:1A:B0:1F:50:EF:C3:C9:E1:92:57:F8:66:C7:B9:15
-          sha=$(keytool -printcert -jarfile "$aab" | grep -m1 'SHA256:' | awk '{print $2}')
-          echo "Upload key SHA-256: $sha"
-          [ "$sha" = "$expected" ] || { echo "::error::Bundle is not signed with the shared upload key"; exit 1; }
-          mv "$aab" "android/burrow-cinema-${{ inputs.release }}.aab"
-
-      - uses: actions/upload-artifact@v4
+      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.1.1
         with:
-          name: burrow-cinema-${{ inputs.release }}-play
-          path: app/android/burrow-cinema-${{ inputs.release }}.aab
-          retention-days: 30
-
-      - name: Upload to the internal test
-        if: env.HAS_SERVICE_ACCOUNT == 'true'
-        uses: r0adkll/upload-google-play@v1.1.3
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: io.mxgi.burrowcinema
-          releaseFiles: app/android/burrow-cinema-${{ inputs.release }}.aab
-          releaseName: ${{ inputs.release }}
-          track: internal
+          package: io.mxgi.burrowcinema
+          name: burrow-cinema-${{ inputs.release }}
+          release-name: ${{ inputs.release }}
+          service-account: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           status: ${{ inputs.status }}
 
   # Android TV compares itself with the version code on the website (docs/in-app-updates.md).

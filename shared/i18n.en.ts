@@ -637,8 +637,6 @@ export const en: Record<string, string> = {
   'Datenschutz': 'Privacy',
 
   // App update and crash
-  'GitHub antwortet mit {0}': 'GitHub responded with {0}',
-  'Kein Release gefunden': 'No release found',
   'Update {0} wird geladen': 'Downloading update {0}',
   'Nur {0} MB frei, das Update braucht etwa {1} MB': 'Only {0} MB free, the update needs about {1} MB',
   'Update {0} wird geladen {1} %': 'Downloading update {0} {1}%',

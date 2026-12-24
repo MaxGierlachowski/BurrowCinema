@@ -17,5 +17,5 @@ module.exports = ({ config }) => {
     android.blockedPermissions = [...(android.blockedPermissions ?? []), INSTALL_PACKAGES]
   }
   const plugins = config.plugins.map((p) => (phoneOnly && Array.isArray(p) && p[0] === TV_PLUGIN ? [TV_PLUGIN, { ...p[1], isTV: false }] : p))
-  return { ...config, android, plugins: [...plugins, './plugins/withUploadSigning', './plugins/withAbiSplits', './plugins/withNewestLibcxx'] }
+  return { ...config, android, plugins: [...plugins, ['@mxgi/app-kit/app.plugin.js', { androidSigning: true }], './plugins/withAbiSplits', './plugins/withNewestLibcxx'] }
 }

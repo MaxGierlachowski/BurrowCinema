@@ -3,7 +3,7 @@ import { ArrowLeft, Cloud, Download, ListFilter, Play, SlidersHorizontal } from 
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { toast } from 'sonner-native'
-import { track } from '@shared/analytics'
+import { track } from '@/lib/analytics'
 import {
   ARR_LABEL,
   getRequestOptions,
