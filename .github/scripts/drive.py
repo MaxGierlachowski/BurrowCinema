@@ -467,6 +467,7 @@ def opens_trailer(press):
     press()
     time.sleep(4)
     check('Trailer opens YouTube', youtube_starts() > before)
+    print(f"   in front: {re.findall(r'mCurrentFocus=.*', sh('dumpsys', 'window'))[:1]}")
     sh('am', 'start', '-n', f'{PKG}/.MainActivity')
     time.sleep(3)
 

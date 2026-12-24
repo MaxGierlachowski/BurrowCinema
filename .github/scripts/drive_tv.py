@@ -144,6 +144,7 @@ def series_detail():
         check('series detail shows the logo', bool(find('Severance')))
         if check('focus Trailer', focus_to('Trailer', 'RIGHT', 4), str(focused())):
             opens_trailer(lambda: key('KEYCODE_DPAD_CENTER'))
+            check('focus is back on Trailer', shows(focused(), 'Trailer'), str(focused()))
         # Dateien and the other rare actions sit behind Optionen, next to Abspielen.
         if check('focus Optionen', focus_to('Optionen', 'RIGHT', 6), str(focused())):
             key('KEYCODE_DPAD_CENTER')

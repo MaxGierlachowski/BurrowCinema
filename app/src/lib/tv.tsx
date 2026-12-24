@@ -17,6 +17,7 @@ import {
   type Ref,
 } from 'react'
 import {
+  AppState,
   BackHandler,
   Platform,
   Pressable,
@@ -501,4 +502,34 @@ export function useFocusMemory(screenKey: string) {
   )
   const remember = useCallback((itemKey: string) => void lastChosen.set(screenKey, itemKey), [screenKey])
   return { preferred, remember }
+}
+
+/**
+ * For buttons that open another app: call leave() on press. Back in this app, `returned` turns true, which as
+ * preferredFocus moves the TV focus back to the button; Android otherwise drops it somewhere on the page.
+ */
+export function useFocusOnReturn() {
+  const [away, setAway] = useState(false)
+  const [returned, setReturned] = useState(false)
+  useEffect(() => {
+    if (!away) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return
+      // Android places its own focus first.
+      timer = setTimeout(() => {
+        setAway(false)
+        setReturned(true)
+      }, 300)
+    })
+    return () => {
+      clearTimeout(timer)
+      subscription.remove()
+    }
+  }, [away])
+  const leave = () => {
+    setReturned(false)
+    setAway(true)
+  }
+  return { returned, leave }
 }
