@@ -11,7 +11,7 @@ has its own project "Burrow Cinema" there with a write client:
 
 ## How it works
 
-- **Queue and consent** (`shared/analytics.ts`, tests in `shared/analytics.test.ts`): `track(name, props)` queues an
+- **Queue and consent** ([app-kit](https://github.com/MaxGierlachowski/app-kit), with its tests): `track(name, props)` queues an
   event and sends it to `POST /track`. Opt-in: before a yes nothing leaves the device and the queue lives only in
   memory, a no drops it. With a yes the app makes a random id (never the Jellyfin user id) and keeps unsent events
   across restarts (at most 100, Apple TV keeps settings in its small NSUserDefaults). Withdrawing deletes the id.

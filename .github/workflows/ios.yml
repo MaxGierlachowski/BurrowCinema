@@ -108,23 +108,20 @@ jobs:
     needs: ios
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 100
     permissions:
-      contents: read
       actions: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Only waits here: deploy.yml writes the file that is published.
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
         with:
-          node-version: 22
-      - name: Wait for TestFlight
-        run: node .github/scripts/store/updates.mjs wait "$BUILD_NUMBER" "$PLATFORMS"
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
-          PLATFORMS: ${{ (github.ref_type == 'tag' || inputs.platform == 'both') && 'ios,tvos' || inputs.platform }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          bundle-id: io.mxgi.burrowcinema
+          platforms: ${{ (github.ref_type == 'tag' || inputs.platform == 'both') && 'ios,tvos' || inputs.platform }}
+          wait-for: ${{ github.run_number }}
+          file: updates.json
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
       - name: Publish the build numbers
         run: gh workflow run deploy.yml --ref main
         env:

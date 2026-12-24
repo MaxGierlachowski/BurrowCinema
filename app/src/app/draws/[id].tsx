@@ -5,7 +5,7 @@ import { CircleStop, Dices, Ellipsis, PartyPopper, Trash2 } from 'lucide-react-n
 import { useCallback, useMemo, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, View } from 'react-native'
 import { toast } from 'sonner-native'
-import { track } from '@shared/analytics'
+import { track } from '@/lib/analytics'
 import {
   deleteDraw,
   describeStatus,

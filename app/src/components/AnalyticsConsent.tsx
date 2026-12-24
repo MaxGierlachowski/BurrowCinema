@@ -1,12 +1,11 @@
 import { useSegments } from 'expo-router'
 import { Linking, View } from 'react-native'
-import { analyticsAvailable, setConsent } from '@shared/analytics'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardTitle } from '@/components/ui/card'
 import { Choice, type Option } from '@/components/ui/choice'
 import { Sheet } from '@/components/ui/sheet'
 import { Text } from '@/components/ui/text'
-import { useConsent } from '@/lib/analytics'
+import { analyticsAvailable, setConsent, useConsent } from '@/lib/analytics'
 import { isTV } from '@/lib/tv'
 import { t } from '@shared/i18n'
 
@@ -29,7 +28,7 @@ function PrivacyLink() {
 export function AnalyticsConsentSheet({ signedIn }: { signedIn: boolean }) {
   const consent = useConsent()
   const route = useSegments()[0]
-  if (!analyticsAvailable() || consent !== null || !signedIn || route === 'player') return null
+  if (!analyticsAvailable || consent !== null || !signedIn || route === 'player') return null
   return (
     <Sheet
       open
@@ -67,7 +66,7 @@ const ON_OFF: Option<boolean>[] = [
 /** The switch in the settings; only in builds that can send usage data. */
 export function AnalyticsCard() {
   const consent = useConsent()
-  if (!analyticsAvailable()) return null
+  if (!analyticsAvailable) return null
   return (
     <Card>
       <CardTitle>{t('Datenschutz')}</CardTitle>

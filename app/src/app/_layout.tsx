@@ -1,6 +1,7 @@
 import '@/lib/platform'
 // Reads its stored answer, so right after the storage is set up.
-import { startAnalytics, useScreenViews } from '@/lib/analytics'
+import { useScreenViews } from '@mxgi/app-kit/screens'
+import { startAnalytics, track } from '@/lib/analytics'
 import '../global.css'
 
 import { useQuery } from '@tanstack/react-query'
@@ -76,7 +77,7 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
   useDrawNotifications(ready && !!session && !isTV) // Auslosung notifications, not on TV
   useUpdateCheck(ready) // GitHub APKs
   useStoreUpdate(ready && !!session) // Google Play, TestFlight, App Store
-  useScreenViews()
+  useScreenViews(track)
   useEffect(startAnalytics, [])
 
   useEffect(() => {

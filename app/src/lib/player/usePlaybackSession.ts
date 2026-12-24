@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { mediaType, track } from '@shared/analytics'
+import { mediaType, track } from '@/lib/analytics'
 import { AVPLAYER_AUDIO, basePlayer, choosePlayer, EXO_AUDIO, type DeviceCaps, type PlayerKind } from '@shared/deviceProfile'
 import { JellyfinError, type BaseItem, type MediaSourceInfo, type Session } from '@shared/jellyfin'
 import {
