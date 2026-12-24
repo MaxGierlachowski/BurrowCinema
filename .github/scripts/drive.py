@@ -102,6 +102,16 @@ def wait_for(text, timeout=10):
     return False
 
 
+def wait_for_any(choices, timeout=10):
+    """For states that pass quickly: every look at the screen checks all of the texts."""
+    end = time.time() + timeout
+    while time.time() < end:
+        shown = nodes()
+        if any(find(text, shown) for text in choices):
+            return True
+    return False
+
+
 def screen_size(found=None):
     found = nodes() if found is None else found
     return bounds(found[0])[2:] if found else (1080, 2400)
@@ -374,8 +384,9 @@ def support_chat():
             time.sleep(1)
             shot('support-typing')
             tap_text('Senden')
-            time.sleep(2)
-            allow_notifications()
+            for _ in range(2):  # Android's question about notifications can come late and covers the answer
+                time.sleep(2)
+                allow_notifications()
             check('support answer shown', wait_for('Danke, wir schauen nach', 10))
             check('support message sent once', len(report().get('supportMessages', [])) == 1, str(report().get('supportMessages')))
             hide_keyboard()
@@ -784,7 +795,7 @@ def play_on_demand():
     check('rarer actions behind Optionen', 'Optionen' in found and 'Andere Wahl' not in found, str(found[:20]))
     if not check('Oppenheimer: Abspielen', tap_text('Abspielen')):
         return
-    check('status box after the press', any(wait_for(t, 6) for t in ('Wird gesucht', 'Wird bereitgestellt', 'Wird in Jellyfin aufgenommen')))
+    check('status box after the press', wait_for_any(('Wird gesucht', 'Wird bereitgestellt', 'Wird in Jellyfin aufgenommen'), 10))
     adds = report().get('radarrAdds', [])
     check('added On Demand with the phone profile and searched', adds[:1] == [{'tmdbId': 872585, 'qualityProfileId': 2, 'tags': [], 'search': True}], str(adds))
     check('player starts by itself once Jellyfin has it', wait_report(lambda r: reports(r, 'm7', ('playing',)), 40))
