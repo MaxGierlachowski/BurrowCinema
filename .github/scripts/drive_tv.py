@@ -315,6 +315,12 @@ def discover():
     panel = [x for x in texts() if 'ein ausgedachter Titel' in x and not x.startswith('Kaltfront')]
     check('discover on TV: info panel opens beside the focused poster', bool(panel), str(focused()))
     shot('discover-peek')
+    # One to the right: the panel before closes, the row must still show the newly focused poster.
+    key('KEYCODE_DPAD_RIGHT', pause=2)
+    card = [n for n in nodes() if n.get('focused') == 'true']
+    left = bounds(card[0])[0] if card else -1
+    check('discover on TV: next poster stays in view', left >= 0, f'{left} {focused()}')
+    shot('discover-peek-next')
     key('KEYCODE_DPAD_DOWN', pause=1.5)
     check('discover on TV: back up to Details', focus_to('Details', 'UP', 6), str(focused()))
     time.sleep(1.5)
