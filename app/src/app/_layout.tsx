@@ -29,6 +29,7 @@ import { isTV } from '@/lib/tv'
 // Auslosung: defines the background task at module level, registers it and opens tapped notifications.
 import { useDrawNotifications } from '@/lib/backgroundTask'
 import { useUpdateCheck } from '@/lib/appUpdate'
+import { useStoreUpdate } from '@/lib/storeUpdate'
 import { t } from '@shared/i18n'
 
 SplashScreen.preventAutoHideAsync()
@@ -73,7 +74,8 @@ function RootNavigator({ onReady }: { onReady: () => void }) {
   })
   const ready = !session || !settings.isPending
   useDrawNotifications(ready && !!session && !isTV) // Auslosung notifications, not on TV
-  useUpdateCheck(ready)
+  useUpdateCheck(ready) // GitHub APKs
+  useStoreUpdate(ready && !!session) // Google Play, TestFlight, App Store
   useScreenViews()
   useEffect(startAnalytics, [])
 
