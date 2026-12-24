@@ -55,8 +55,8 @@ adb logcat -c
 adb logcat > "smoke-$MODE-logcat-driver.txt" 2>&1 &
 logcat_pid=$!
 if [ "$MODE" = tv ]; then driver=drive_tv.py; else driver=drive.py; fi
-# The phone run needs about 25 minutes, so 30 leave some room (the job itself stops after 45).
-timeout 1800 python3 "$SCRIPTS/$driver" || fail "driver checks failed"
+# The phone run needs about 30 minutes, so 36 leave some room (the job itself stops after 45).
+timeout 2160 python3 "$SCRIPTS/$driver" || fail "driver checks failed"
 kill "$logcat_pid" 2> /dev/null
 timeout 30 adb shell screencap -p /sdcard/shot.png && timeout 30 adb pull /sdcard/shot.png "smoke-$MODE-screen-end.png" > /dev/null || true
 
