@@ -1,14 +1,16 @@
-import { ChatwootError, createSupport, supportConfigFromEnv, UnknownContact, type Support } from '@mxgi/app-kit/server'
+import { ChatwootError, createSupport, Limiter, supportConfigFromEnv, UnknownContact, type Support } from '@mxgi/app-kit/server'
 import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import * as z from 'zod'
+import { addressOf } from './address.ts'
 
 // Support chat through a self hosted Chatwoot (API inbox with identity validation). The apps never talk to Chatwoot:
 // they send a random device id, which is the contact there. Without these settings the routes answer 503.
 const support = createSupport(supportConfigFromEnv())
 
-const CALLS_PER_MINUTE = 60
+/** Per address. */
+const calls = new Limiter(60, 60_000)
 
 const deviceSchema = z.uuid()
 const messageSchema = z.object({ text: z.string().trim().min(1).max(4000), app: z.string().max(100) })
@@ -42,16 +44,6 @@ const sendMessage = (chat: Support, device: string, { text, app }: z.infer<typeo
     }),
   )
 
-/** Counts per client address and minute. The proxy in front (Traefik) adds the address as the last one. */
-let calls = new Map<string, number>()
-setInterval(() => (calls = new Map()), 60_000).unref()
-
-function limit(address: string) {
-  const count = (calls.get(address) ?? 0) + 1
-  calls.set(address, count)
-  if (count > CALLS_PER_MINUTE) throw new HTTPException(429, { message: 'Zu viele Anfragen' })
-}
-
 /** Has to be mounted before the Jellyfin login check: the chat also helps people who cannot sign in. */
 export function mountSupport(app: Hono<any>) {
   const deviceOf = (header: string | undefined) => {
@@ -62,7 +54,9 @@ export function mountSupport(app: Hono<any>) {
 
   app.use('/api/support/*', bodyLimit({ maxSize: 32 * 1024 }), async (c, next) => {
     if (!support) throw new HTTPException(503, { message: 'Support ist nicht eingerichtet' })
-    limit(c.req.header('X-Forwarded-For')?.split(',').at(-1)?.trim() ?? '')
+    const address = addressOf(c)
+    if (calls.retryAfter(address)) throw new HTTPException(429, { message: 'Zu viele Anfragen' })
+    calls.hit(address)
     await next()
   })
 

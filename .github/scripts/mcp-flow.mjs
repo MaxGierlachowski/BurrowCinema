@@ -28,6 +28,12 @@ ok(!!requestId && page.includes('Burrow Cinema verbinden'), 'login page')
 const wrong = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ request_id: requestId, username: 'max', password: 'nope', action: 'allow' }) })
 ok(wrong.status === 401 && (await wrong.text()).includes('stimmt nicht'), 'wrong password shows an error')
 
+// Whoever guesses passwords is stopped, also with a new made-up address in front of the one the proxy adds.
+const guess = (i) => fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', headers: { 'X-Forwarded-For': `198.51.100.${i}, 203.0.113.9` }, body: new URLSearchParams({ request_id: requestId, username: 'max', password: 'nope', action: 'allow' }) })
+const guesses = []
+for (let i = 0; i < 11; i++) guesses.push((await guess(i)).status)
+ok(guesses.slice(0, 10).every((s) => s === 401) && guesses[10] === 429, `the 11th wrong password is refused (${guesses.join()})`)
+
 const login = await fetch(`${BASE}/oauth/authorize`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ request_id: requestId, username: 'max', password: 'secret', action: 'allow' }) })
 const location = new URL(login.headers.get('location'))
 ok(login.status === 302 && location.searchParams.get('state') === 'xyz' && location.searchParams.get('code'), `redirect with code (${location.origin}${location.pathname})`)

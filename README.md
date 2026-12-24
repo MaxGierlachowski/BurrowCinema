@@ -97,7 +97,7 @@ npm install
 npm run dev      # App auf http://localhost:5173
 npm run build    # statischer Build nach dist/
 
-# Server lokal (Node 22.18 oder neuer)
+# Server lokal (Node 24)
 cd server && npm install
 JELLYFIN_URL=https://jellyfin.example.com ALLOWED_ORIGIN=http://localhost:5173 npm start
 ```

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   },
   "scripts": {
     "start": "node src/index.ts"
@@ -11,7 +11,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.1/mxgi-app-kit-0.1.1.tgz",
+    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0/mxgi-app-kit-0.2.0.tgz",
     "hono": "^4.13.22",
     "zod": "^4.6.7"
   }

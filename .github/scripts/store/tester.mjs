@@ -4,7 +4,8 @@
 import { createPrivateKey, sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-const config = JSON.parse(readFileSync('store/appstore/app.json', 'utf8'))
+const config = JSON.parse(readFileSync('store/store.json', 'utf8'))
+const reviewNotes = readFileSync('store/metadata/ios/review_notes.txt', 'utf8').trim()
 const email = process.env.TESTER_EMAIL.trim().toLowerCase()
 const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1)
 const [local, domain] = email.split('@')
@@ -14,7 +15,7 @@ const WHAT_TO_TEST = {
   'en-US': 'Please try everything, especially playback, downloads and the demo mode. Feedback is welcome through TestFlight.',
 }
 // Beta app description: first paragraph of the store description
-const description = (locale) => readFileSync(`store/appstore/${locale}/description.txt`, 'utf8').split('\n\n')[0].trim()
+const description = (locale) => readFileSync(`store/metadata/ios/${locale}/description.txt`, 'utf8').split('\n\n')[0].trim()
 
 function token() {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -67,7 +68,7 @@ if (submission?.data) {
 } else {
   // Apple needs the review contact (TestFlight, Test Information) before it accepts the notes and the submission.
   const detail = (await api('GET', `/v1/apps/${app.id}/betaAppReviewDetail`)).data
-  await api('PATCH', `/v1/betaAppReviewDetails/${detail.id}`, data('betaAppReviewDetails', { notes: config.reviewNotes, demoAccountRequired: false }, undefined, detail.id))
+  await api('PATCH', `/v1/betaAppReviewDetails/${detail.id}`, data('betaAppReviewDetails', { notes: reviewNotes, demoAccountRequired: false }, undefined, detail.id))
     .then(() => api('POST', '/v1/betaAppReviewSubmissions', data('betaAppReviewSubmissions', undefined, { build: rel('builds', build.id) })))
     .then(() => console.log('Sent to Beta App Review'))
     .catch((err) => console.log(`Beta App Review not sent, review contact missing? ${err.message.split('\n')[0]}`))

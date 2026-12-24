@@ -1,0 +1,1 @@
+No account needed. On the sign in screen tap "Try the demo" ("Demo ansehen" on German devices). The app then starts with a made-up library of movies and shows with playable clips and shows everything a signed-in user sees. End it under Settings, End demo. The app is a client for the user's own Jellyfin media server and contains no content of its own.
