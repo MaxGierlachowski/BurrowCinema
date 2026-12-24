@@ -37,13 +37,12 @@ function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeo
     // While its buttons have the focus the page scrolls all the way up, so title and picture show above them.
     <View style={{ minHeight: height * 0.62 }} scrollSnapOffset={TV.safeY} collapsable={false} className="justify-end gap-3 pb-2">
       {hero.backdrop && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: -TV.safeY, right: -TV.safeX, width: '80%', height: height * 0.72 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: -TV.safeY, right: -TV.safeX, width: '75%', height: height * 0.65 }}>
           <Image source={hero.backdrop} contentFit="cover" transition={300} style={StyleSheet.absoluteFill} />
           <LinearGradient
-            colors={[colors.background, `${colors.background}b3`, `${colors.background}00`]}
-            locations={[0, 0.3, 0.75]}
+            colors={[colors.background, `${colors.background}00`]}
             start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
+            end={{ x: 0.7, y: 0 }}
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient colors={[`${colors.background}00`, colors.background]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
@@ -51,10 +50,10 @@ function Spotlight({ hero, discover }: { hero?: Pick; discover: ReturnType<typeo
       )}
       <View className="w-3/5 gap-3">
         {hero.reason && <ReasonTag reason={hero.reason} large />}
-        <Text className="text-5xl font-extrabold tracking-tight" numberOfLines={2}>
+        <Text className="text-4xl font-bold tracking-tight" numberOfLines={2}>
           {hero.title}
         </Text>
-        <FactChips facts={pickFacts(hero, discover.genreName(hero.genres[0]), details)} />
+        {!FactChips && pickFacts(hero, undefined, details).length}
         {!!hero.overview && (
           <Text className="text-sm leading-relaxed text-foreground/85" numberOfLines={3}>
             {hero.overview}
