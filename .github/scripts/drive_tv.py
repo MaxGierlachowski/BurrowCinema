@@ -141,7 +141,7 @@ def series_detail():
     key('KEYCODE_DPAD_CENTER')
     if check('series detail shows Optionen', wait_for('Optionen', 20)):
         # Check the logo first: opening Optionen can scroll it out of view.
-        check('series detail shows the logo', bool(find('Severance')))
+        check('series detail shows the logo', wait_for('Severance', 8), str(texts()))
         # Dateien and the other rare actions sit behind Optionen, next to Abspielen.
         if check('focus Optionen', focus_to('Optionen', 'RIGHT', 6), str(focused())):
             key('KEYCODE_DPAD_CENTER')
