@@ -112,3 +112,16 @@ jobs:
           releaseName: ${{ inputs.release }}
           track: internal
           status: ${{ inputs.status }}
+
+  # Android TV compares itself with the version code on the website (docs/in-app-updates.md).
+  announce:
+    needs: bundle
+    if: inputs.status == 'completed'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run deploy.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
