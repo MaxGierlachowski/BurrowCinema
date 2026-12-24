@@ -61,8 +61,8 @@ function PhoneHero({ pick, genre, onHide }: { pick: Pick; genre?: string; onHide
     <View className="-mx-4 mt-6" style={{ minHeight: 440 }}>
       {pick.backdrop && <Image source={pick.backdrop} contentFit="cover" transition={200} style={{ position: 'absolute', inset: 0 }} />}
       <LinearGradient
-        colors={[`${colors.background}00`, `${colors.background}99`, colors.background]}
-        locations={[0.25, 0.55, 0.92]}
+        colors={[`${colors.background}00`, colors.background]}
+        locations={[0.3, 1]}
         style={{ position: 'absolute', inset: 0 }}
       />
       <View className="mt-auto gap-2.5 px-4 pt-40">
@@ -88,11 +88,11 @@ function PhoneHero({ pick, genre, onHide }: { pick: Pick; genre?: string; onHide
 /** Phone: a wide card with picture, facts and the reason, for the first row under the hero. */
 function WideCard({ pick, genre }: { pick: Pick; genre?: string }) {
   return (
-    <Pressable onPress={() => router.push(discoverHref(pick))} className="overflow-hidden rounded-2xl bg-card">
-      <View className="aspect-video bg-muted">
+    <Pressable onPress={() => router.push(discoverHref(pick))} className="gap-1.5">
+      <View className="aspect-video overflow-hidden rounded-xl bg-muted">
         <Poster src={pick.backdrop ?? pick.poster} title={pick.title} />
       </View>
-      <View className="gap-1.5 p-3">
+      <View className="gap-1.5 pt-1">
         <Text className="font-semibold" numberOfLines={1}>
           {pick.title}
         </Text>

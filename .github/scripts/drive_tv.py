@@ -307,7 +307,8 @@ def discover():
     check('discover on TV: spotlight shows crew', wait_for('Regie Lea Brandt · Mit Mira Okafor, Jonas Wirth', 10), str(texts()[:20]))
     key('KEYCODE_DPAD_RIGHT', pause=2)
     # Two rows down a poster keeps the focus, and its info panel opens beside it.
-    key('KEYCODE_DPAD_DOWN', 'KEYCODE_DPAD_DOWN', pause=2.5)
+    key('KEYCODE_DPAD_DOWN', pause=2.5)
+    key('KEYCODE_DPAD_DOWN', pause=2.5)
     panel = [x for x in texts() if 'ein ausgedachter Titel' in x and not x.startswith('Kaltfront')]
     check('discover on TV: info panel opens beside the focused poster', bool(panel), str(focused()))
     shot('discover-peek')
