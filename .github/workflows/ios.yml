@@ -113,7 +113,7 @@ jobs:
       actions: write
     steps:
       # Only waits here: deploy.yml writes the file that is published.
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.1
         with:
           bundle-id: io.mxgi.burrowcinema
           platforms: ${{ (github.ref_type == 'tag' || inputs.platform == 'both') && 'ios,tvos' || inputs.platform }}

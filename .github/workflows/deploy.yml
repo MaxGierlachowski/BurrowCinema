@@ -28,7 +28,7 @@ jobs:
         env:
           VITE_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
       # The builds the apps compare themselves with (docs/in-app-updates.md). Reads both stores, changes nothing there.
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.1
         # The website must not wait for a store.
         continue-on-error: true
         with:

@@ -4,7 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/geist": "^0.4.2",
-    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0/mxgi-app-kit-0.1.0.tgz",
+    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.1/mxgi-app-kit-0.1.1.tgz",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-tvos/config-tv": "0.1.7",
     "@shopify/flash-list": "~2.3.2",
