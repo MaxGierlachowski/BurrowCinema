@@ -2,7 +2,7 @@
 
 Die Play Version ist ein App Bundle aus demselben Code wie die GitHub APK, mit zwei Unterschieden:
 `EXPO_PUBLIC_STORE=play` schaltet den eigenen Updater und die Berechtigung `REQUEST_INSTALL_PACKAGES` ab
-(Play erlaubt keine Selbstaktualisierung), und das Bundle ist mit dem Upload Schlüssel signiert statt mit dem Debug
+(Play erlaubt keine Selbstaktualisierung; stattdessen fragt Googles eigener Dialog, siehe `docs/in-app-updates.md`), und das Bundle ist mit dem Upload Schlüssel signiert statt mit dem Debug
 Schlüssel. Die Versionsnummer (versionCode) ist die Release Nummer, also `028` → 28.
 
 Gebaut wird mit dem Workflow **Google Play** (`.github/workflows/play.yml`, von Hand unter Actions starten).
@@ -41,6 +41,8 @@ zurückgesetzt werden.
   Nachrichten“ und „Geräte- oder andere IDs“ (zufällige Kennung), erhoben, nicht geteilt, optional, Zweck App Funktionen,
   verschlüsselt übertragen, Löschung auf Anfrage. Alles andere geht nur an Server, die der Nutzer selbst einträgt (Jellyfin, optional Burrow Cinema Server, Radarr, Sonarr). Je nach Auslegung von Google dazu Konto Infos (Benutzername) und App Aktivität (Wiedergabe) als erhoben, nicht geteilt, verschlüsselt
   übertragen, wenn der Server HTTPS nutzt.
+  Die Bibliothek für In-App Updates überträgt laut Google Gerätedaten und App Version an Google Play, siehe
+  [Data safety](https://developer.android.com/guide/playcore/in-app-updates#data-safety).
 - **Altersfreigabe**: Fragebogen ausfüllen; die App zeigt Inhalte des eigenen Servers, keine eigenen Inhalte.
 - **Zielgruppe**: ab 18 (Medieninhalte des eigenen Servers).
 - **Android TV**: Unter Einstellungen → Erweiterte Einstellungen → Formfaktoren Android TV hinzufügen. Banner

@@ -27,6 +27,13 @@ jobs:
       - run: npm run build
         env:
           VITE_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
+      # The builds the apps compare themselves with (docs/in-app-updates.md). Reads both stores, changes nothing there.
+      - run: node .github/scripts/store/updates.mjs write dist/updates.json
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
