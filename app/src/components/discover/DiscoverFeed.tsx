@@ -61,7 +61,6 @@ function PhoneHero({ pick, genre, onHide }: { pick: Pick; genre?: string; onHide
     <View className="-mx-4 mt-6" style={{ minHeight: 440 }}>
       {pick.backdrop && <Image source={pick.backdrop} contentFit="cover" transition={200} style={{ position: 'absolute', inset: 0 }} />}
       <LinearGradient
-        // Two colors only: gradients with a third, half transparent stop froze the Android emulator.
         colors={[`${colors.background}00`, colors.background]}
         locations={[0.3, 1]}
         style={{ position: 'absolute', inset: 0 }}
