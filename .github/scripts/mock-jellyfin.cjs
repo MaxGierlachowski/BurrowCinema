@@ -24,7 +24,7 @@ movies[0].Chapters = [{ StartPositionTicks: 0, Name: 'Anfang' }, { StartPosition
 // Tenet: a Blu-ray remux (mediaSource below), the oldest film, so it is last in every row and moves no other card.
 movies.push({ ...movies[5], Id: 'm6', Name: 'Tenet', ProductionYear: 2020, CommunityRating: 7.3, DateCreated: '2026-10-31T12:00:00Z' })
 
-const series = { Id: 's0', Name: 'Severance', Type: 'Series', ImageTags: { Primary: 'p', Logo: 'l' }, ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' } }
+const series = { Id: 's0', Name: 'Severance', Type: 'Series', ImageTags: { Primary: 'p', Logo: 'l' }, ProductionYear: 2022, Overview: 'Testserie', Genres: ['Drama'], ChildCount: 1, People: [PERSON], DateCreated: '2026-11-10T12:00:00Z', ProviderIds: { Tvdb: '371980' }, RemoteTrailers: [{ Url: 'https://www.youtube.com/watch?v=mockseries1' }] }
 const season = { Id: 's0-1', Name: 'Staffel 1', Type: 'Season', IndexNumber: 1, SeriesId: 's0', SeriesName: 'Severance', ChildCount: 3 }
 const episodes = ['Gute Nachrichten', 'Halbe Loop', 'Im Takt'].map((Name, i) => ({
   Id: `e${i + 1}`, Name, Type: 'Episode', MediaType: 'Video', IndexNumber: i + 1, ParentIndexNumber: 1, Overview: `Folge ${i + 1} der Testserie`,
@@ -112,6 +112,7 @@ function tmdb(res, p, q) {
     return json(res, {
       ...found, genres, runtime: 110, number_of_seasons: 1, external_ids: { tvdb_id: found.tvdb ?? null, imdb_id: null },
       credits: { cast: [{ name: 'Mira Okafor' }, { name: 'Jonas Wirth' }], crew: [{ job: 'Director', name: 'Lea Brandt' }] },
+      videos: { results: [{ key: 'mock-tmdb-1', site: 'YouTube', type: 'Trailer', iso_639_1: 'de' }] },
       release_dates: { results: [{ iso_3166_1: 'DE', release_dates: [{ certification: '12' }] }] },
       content_ratings: { results: [{ iso_3166_1: 'DE', rating: '12' }] },
     })
@@ -151,7 +152,7 @@ function llm(res, p, body) {
 
 // Interstellar is in Radarr and downloading: 42 % of 4 GB, five minutes left.
 const GB = 1024 ** 3
-const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, qualityProfileId: 1, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
+const interstellar = { id: 7, title: 'Interstellar', year: 2014, tmdbId: 157336, youTubeTrailerId: 'mock-radarr', qualityProfileId: 1, monitored: true, hasFile: false, isAvailable: true, genres: ['Science Fiction'], images: [] }
 const dune = { id: 8, title: 'Dune', year: 2010, tmdbId: 438631, qualityProfileId: 1, monitored: true, hasFile: true, isAvailable: true, genres: ['Drama'], images: [] }
 // Like Radarr's: each profile lists its qualities and which of them it allows.
 const profile = (id, name, resolution) => ({ id, name, cutoff: id, items: [{ quality: { id, name: `Bluray-${resolution}p`, resolution }, items: [], allowed: true }] })

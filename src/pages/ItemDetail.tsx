@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { RatingCard, SeasonRating } from '@/components/Rating'
 import { FilesButton } from '@/components/FilesButton'
 import { RequestButton } from '@/components/RequestButton'
+import { TrailerButton } from '@/components/TrailerButton'
 import { getArrSettings, type ArrKind } from '@shared/arr'
 import { useEpisodeRef } from '@shared/hooks/useEpisodeRef'
 import { useSonarrSeasons } from '@shared/hooks/useArrStatus'
@@ -148,6 +149,9 @@ export default function ItemDetail() {
       actions={
         <>
           <AddToFolder item={folderItem} />
+          {item.Type !== 'Episode' && (
+            <TrailerButton kind={isSeries ? 'tv' : 'movie'} tmdbId={item.ProviderIds?.Tmdb} url={item.RemoteTrailers?.[0]?.Url} />
+          )}
           {arr && <RequestButton kind={arr.kind} id={arr.id} title={item.Name} />}
           {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
           {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}

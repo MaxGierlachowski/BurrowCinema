@@ -23,6 +23,8 @@ export type TitleDetails = Title & {
   tagline?: string
   tvdbId?: number
   imdbId?: string
+  /** YouTube address. */
+  trailer?: string
   /** Age rating of the user's country (FSK in Germany), else of the US. */
   certification?: string
   director?: string

@@ -1,3 +1,4 @@
+import { pickTrailer, type RawVideo } from '../trailer.ts'
 import type { Genre, Kind, Title, TitleDetails } from './types.ts'
 
 /** TMDB answers in snake_case, Seerr passes the same data on in camelCase; both are read here. */
@@ -32,6 +33,8 @@ export type RawTitle = {
   external_ids?: { tvdb_id?: number | null; imdb_id?: string | null }
   externalIds?: { tvdbId?: number | null; imdbId?: string | null }
   imdb_id?: string | null
+  videos?: { results?: RawVideo[] }
+  relatedVideos?: RawVideo[]
   credits?: { cast?: { name: string }[]; crew?: { job?: string; name: string }[] }
   created_by?: { name: string }[]
   createdBy?: { name: string }[]
@@ -75,7 +78,7 @@ export function toTitle(raw: RawTitle, kind?: Kind): Title | undefined {
 export const toTitles = (results: RawTitle[] | undefined, kind?: Kind) =>
   (results ?? []).map((raw) => toTitle(raw, kind)).filter((t): t is Title => !!t && !!t.title)
 
-export function toDetails(raw: RawTitle, kind: Kind, country = 'DE'): TitleDetails {
+export function toDetails(raw: RawTitle, kind: Kind, country = 'DE', language = 'de'): TitleDetails {
   const ids = raw.external_ids ?? {}
   const camel = raw.externalIds ?? {}
   return {
@@ -86,6 +89,7 @@ export function toDetails(raw: RawTitle, kind: Kind, country = 'DE'): TitleDetai
     tagline: raw.tagline || undefined,
     tvdbId: ids.tvdb_id ?? camel.tvdbId ?? undefined,
     imdbId: ids.imdb_id ?? raw.imdb_id ?? camel.imdbId ?? undefined,
+    trailer: pickTrailer(raw.videos?.results ?? raw.relatedVideos, language),
     certification: certification(raw, country),
     director: raw.credits?.crew?.find((c) => c.job === 'Director')?.name ?? (raw.created_by ?? raw.createdBy)?.[0]?.name,
     cast: raw.credits?.cast?.slice(0, 3).map((c) => c.name) ?? [],

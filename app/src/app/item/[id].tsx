@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { ChevronLeft, ChevronRight, ExternalLink, Film, ListVideo, Play } from 'lucide-react-native'
+import { ChevronLeft, ChevronRight, ExternalLink, ListVideo, Play } from 'lucide-react-native'
 import { useState } from 'react'
 import { Linking, View } from 'react-native'
 import { getArrSettings, type ArrKind } from '@shared/arr'
@@ -41,6 +41,7 @@ import { PlayActions } from '@/components/media/PlayActions'
 import { RatingCard, StarsBadge } from '@/components/media/Rating'
 import { FilesButton } from '@/components/media/FilesButton'
 import { RequestButton } from '@/components/media/RequestButton'
+import { TrailerButton } from '@/components/media/TrailerButton'
 import { VersionPicker } from '@/components/media/VersionPicker'
 import { WatchedButton } from '@/components/media/WatchedButton'
 import { Poster, PosterCard } from '@/components/PosterCard'
@@ -307,7 +308,6 @@ function ItemDetail({ id }: { id: string }) {
   const director = item.People?.find((p) => p.Type === 'Director')?.Name
   const isSeries = item.Type === 'Series'
   const isEpisode = item.Type === 'Episode'
-  const trailer = item.RemoteTrailers?.[0]?.Url
   const seriesBackdrop = item.SeriesId ? imageUrl(session, item.SeriesId, 'Backdrop', BACKDROP) : undefined
   const arr = arrRef(item)
   const source = item.MediaSources?.find((s) => s.Id === sourceId) ?? item.MediaSources?.[0]
@@ -369,6 +369,9 @@ function ItemDetail({ id }: { id: string }) {
               <PlayActions item={item} mediaSourceId={sourceId} preferredFocus summary={streamSummary(source?.MediaStreams)} />
             </>
           )}
+          {!isEpisode && (
+            <TrailerButton kind={isSeries ? 'tv' : 'movie'} tmdbId={item.ProviderIds?.Tmdb} url={item.RemoteTrailers?.[0]?.Url} />
+          )}
           <WatchedButton item={item} />
           <FavoriteButton item={item} />
           <MoreActions>
@@ -377,11 +380,6 @@ function ItemDetail({ id }: { id: string }) {
             {episodeRef && <RequestButton kind="sonarr" id={episodeRef.tvdbId} title={episodeRef.title} episode={episodeRef.episode} />}
             {arr && <FilesButton kind={arr.kind} id={arr.id} title={item.Name} />}
             {episodeRef && <FilesButton kind="sonarr" id={episodeRef.tvdbId} title={item.Name} episode={episodeRef.episode} />}
-            {!!trailer && (
-              <Button size="lg" variant="secondary" icon={Film} onPress={() => Linking.openURL(trailer)}>
-                Trailer
-              </Button>
-            )}
             {!isTV && !isDemo(session) && (
               <Button size="lg" variant="secondary" icon={ExternalLink} onPress={() => Linking.openURL(webUrl(session, item.Id))}>
                 {t('In Jellyfin öffnen')}

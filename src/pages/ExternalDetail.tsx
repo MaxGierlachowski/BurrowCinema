@@ -9,6 +9,7 @@ import { ArrStatusCard } from '@/components/ArrStatus'
 import { PlayStatusBox } from '@/components/PlayStatusBox'
 import { EmptyState } from '@/components/EmptyState'
 import { RequestButton } from '@/components/RequestButton'
+import { TrailerButton } from '@/components/TrailerButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useFolders } from '@shared/hooks/useFolders'
@@ -124,6 +125,7 @@ export default function ExternalDetail() {
               {flow.play.isPending ? <Loader2 className="animate-spin" /> : <Play />} Abspielen
             </Button>
           )}
+          <TrailerButton kind={source === 'radarr' ? 'movie' : 'tv'} tmdbId={item.tmdbId} url={item.trailer} />
           <RequestButton
             kind={source}
             id={id}

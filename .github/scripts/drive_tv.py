@@ -1,6 +1,6 @@
 """Android TV smoke driver: only D pad, back and media keys, like a remote. Used by smoke.sh tv."""
 import re, subprocess, time
-from drive import (PKG, SECOND, alive, bounds, check, screen_size, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, report, reports, sh,
+from drive import (PKG, SECOND, alive, bounds, check, screen_size, crash_report, finish, find, hide_keyboard, key, label, max_position, nodes, opens_trailer, report, reports, sh,
                    shot, step, texts, update_prompt, wait_for, wait_report)
 
 SIDEBAR = {'Start', 'Suche', 'Entdecken', 'Filme', 'Serien', 'Ordner', 'Einstellungen'}
@@ -142,6 +142,8 @@ def series_detail():
     if check('series detail shows Optionen', wait_for('Optionen', 20)):
         # Check the logo first: opening Optionen can scroll it out of view.
         check('series detail shows the logo', bool(find('Severance')))
+        if check('focus Trailer', focus_to('Trailer', 'RIGHT', 4), str(focused())):
+            opens_trailer(lambda: key('KEYCODE_DPAD_CENTER'))
         # Dateien and the other rare actions sit behind Optionen, next to Abspielen.
         if check('focus Optionen', focus_to('Optionen', 'RIGHT', 6), str(focused())):
             key('KEYCODE_DPAD_CENTER')

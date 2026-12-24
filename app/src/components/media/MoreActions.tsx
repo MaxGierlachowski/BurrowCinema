@@ -4,7 +4,7 @@ import { View } from 'react-native'
 import { Button } from '@/components/ui/button'
 import { t } from '@shared/i18n'
 
-/** The rarer actions of a title page (folder, profile, files, trailer) behind "Optionen", so it leads with Abspielen. */
+/** The rarer actions of a title page (folder, profile, files) behind "Optionen", so it leads with Abspielen. */
 export function MoreActions({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (

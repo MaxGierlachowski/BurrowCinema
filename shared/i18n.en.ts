@@ -206,6 +206,7 @@ export const en: Record<string, string> = {
   'Person nicht gefunden': 'Person not found',
   'Regie: {0}': 'Director: {0}',
   'In Jellyfin öffnen': 'Open in Jellyfin',
+  'Die YouTube App ist nicht installiert': 'The YouTube app is not installed',
   'Geboren {0}': 'Born {0}',
   'In deiner Bibliothek': 'In your library',
   'Keine Titel mit dieser Person.': 'No titles with this person.',

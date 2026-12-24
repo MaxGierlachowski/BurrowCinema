@@ -15,6 +15,7 @@ import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/
 import { MoreActions } from '@/components/media/MoreActions'
 import { usePlayMissing } from '@/components/media/PlayMissing'
 import { RequestButton } from '@/components/media/RequestButton'
+import { TrailerButton } from '@/components/media/TrailerButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { playHref } from '@/lib/routes'
@@ -124,6 +125,7 @@ export function ArrTitle({ source, id, why, extraActions, children }: Props) {
           ) : (
             missing.button
           )}
+          <TrailerButton kind={source === 'radarr' ? 'movie' : 'tv'} tmdbId={item.tmdbId} url={item.trailer} />
           {/* Rarer actions behind Optionen, so the page leads with Abspielen. A series is also requested in parts. */}
           <MoreActions>
             {!match && missing.otherChoice}

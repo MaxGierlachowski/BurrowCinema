@@ -15,7 +15,7 @@ const SORT = {
 }
 
 export function tmdbSource(get: TmdbGet, label: string, language: string): DiscoverSource {
-  const region = language.split('-')[1]
+  const [lang, region] = language.split('-')
   const ask = <T>(path: string, params: Params = {}) => get<T>(path, { language, ...params })
   const page = (path: string, kind?: Kind, params?: Params) => ask<Page>(path, params).then((p) => toTitles(p.results, kind))
 
@@ -49,9 +49,10 @@ export function tmdbSource(get: TmdbGet, label: string, language: string): Disco
     discover,
     recommendations: (kind, id) => page(`/${kind}/${id}/recommendations`, kind),
     details: (kind, id) =>
-      ask<RawTitle>(`/${kind}/${id}`, { append_to_response: `external_ids,credits,${kind === 'movie' ? 'release_dates' : 'content_ratings'}` }).then(
-        (raw) => toDetails(raw, kind, region ?? (language.startsWith('de') ? 'DE' : 'US')),
-      ),
+      ask<RawTitle>(`/${kind}/${id}`, {
+        append_to_response: `external_ids,credits,videos,${kind === 'movie' ? 'release_dates' : 'content_ratings'}`,
+        include_video_language: `${lang},en,null`,
+      }).then((raw) => toDetails(raw, kind, region ?? (lang === 'de' ? 'DE' : 'US'), lang)),
     search: (text) => page('/search/multi', undefined, { query: text }),
     genres: (kind) => ask<{ genres: { id: number; name: string }[] }>(`/genre/${kind}/list`).then((r) => r.genres),
   }

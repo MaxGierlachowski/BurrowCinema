@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { AddToFolder } from '@/components/media/AddToFolder'
 import { ArrTitle } from '@/components/media/ArrTitle'
 import { DetailLayout, DetailMessage, DetailSkeleton } from '@/components/media/DetailLayout'
+import { TrailerButton } from '@/components/media/TrailerButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -122,6 +123,7 @@ export default function DiscoverTitle() {
       actions={
         <>
           {arrId && <AddToFolder item={{ ...pickItem(pick), key: `${arrKind}:${arrId}`, id: String(arrId) }} />}
+          <TrailerButton kind={kind} tmdbId={id} />
           {feedback}
         </>
       }

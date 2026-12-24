@@ -2,6 +2,7 @@ import { profileInfo, type ProfileInfo, type RawProfile } from './playFlow'
 import { normalizeUrl } from './storage'
 import { getSettings, updateSettings } from './userSettings'
 import { t } from './i18n'
+import { youtubeUrl } from './trailer'
 
 export type ArrKind = 'radarr' | 'sonarr'
 export type ArrConfig = { url: string; apiKey: string }
@@ -21,6 +22,9 @@ export type ArrItem = {
   network?: string
   seasonCount?: number
   imdbId?: string
+  tmdbId?: number
+  /** YouTube address; only Radarr knows one. */
+  trailer?: string
   inArr: boolean
 }
 
@@ -47,6 +51,7 @@ type ArrRaw = {
   imdbId?: string
   tmdbId?: number
   tvdbId?: number
+  youTubeTrailerId?: string
   tags?: number[]
 }
 
@@ -105,6 +110,8 @@ function toItem(kind: ArrKind, raw: ArrRaw): ArrItem {
     network: raw.network,
     seasonCount: raw.seasons?.filter((s) => s.seasonNumber > 0).length,
     imdbId: raw.imdbId,
+    tmdbId: raw.tmdbId || undefined,
+    trailer: youtubeUrl(raw.youTubeTrailerId),
     inArr: Boolean(raw.id),
   }
 }

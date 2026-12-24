@@ -456,6 +456,21 @@ def discover():
     to_tabs()
 
 
+def youtube_starts():
+    log = subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, timeout=30).stdout
+    return sum('START u0' in line and 'youtube' in line for line in log.splitlines())
+
+
+def opens_trailer(press):
+    """Presses Trailer, checks that Android got the YouTube link and comes back to the app."""
+    before = youtube_starts()
+    press()
+    time.sleep(4)
+    check('Trailer opens YouTube', youtube_starts() > before)
+    sh('am', 'start', '-n', f'{PKG}/.MainActivity')
+    time.sleep(3)
+
+
 def rated(count):
     return wait_for(f'{count} Titel bewertet', 10)
 
@@ -723,6 +738,8 @@ def arr_status():
     check('detail card shows time and size', any(t.startswith('noch 5 Min.') for t in found))
     queue = [p for p in report().get('radarrRequests', []) if p.endswith('/queue/details')]
     check('Radarr queue polled', len(queue) >= 2, str(len(queue)))
+    if check('detail offers the trailer', find_scrolling('Trailer', 2) is not None):
+        opens_trailer(lambda: tap_text('Trailer'))
     change_profile()
     to_tabs()
 
