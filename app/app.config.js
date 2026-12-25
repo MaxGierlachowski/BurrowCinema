@@ -17,5 +17,7 @@ module.exports = ({ config }) => {
     android.blockedPermissions = [...(android.blockedPermissions ?? []), INSTALL_PACKAGES]
   }
   const plugins = config.plugins.map((p) => (phoneOnly && Array.isArray(p) && p[0] === TV_PLUGIN ? [TV_PLUGIN, { ...p[1], isTV: false }] : p))
-  return { ...config, android, plugins: [...plugins, ['@mxgi/app-kit/app.plugin.js', { androidSigning: true }], './plugins/withAbiSplits', './plugins/withNewestLibcxx'] }
+  // The same as App Privacy in App Store Connect (docs/analytics.md). The support chat has a random device id of its own.
+  const kit = ['@mxgi/app-kit/app.plugin.js', { androidSigning: true, privacy: { analytics: true, unlinked: ['CustomerSupport', 'DeviceID'] } }]
+  return { ...config, android, plugins: [...plugins, kit, './plugins/withAbiSplits', './plugins/withNewestLibcxx'] }
 }

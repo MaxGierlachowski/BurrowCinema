@@ -1,0 +1,36 @@
+{
+  "bundleId": "io.mxgi.burrowcinema",
+  "locales": [
+    "de-DE",
+    "en-US"
+  ],
+  "privacyUrl": "https://maxgierlachowski.github.io/burrow-cinema/privacy.html",
+  "supportUrl": "https://maxgierlachowski.github.io/burrow-cinema/#/support",
+  "marketingUrl": "https://github.com/MaxGierlachowski/burrow-cinema",
+  "review": {
+    "demoAccountRequired": false
+  },
+  "ios": {
+    "primaryCategory": "PHOTO_AND_VIDEO",
+    "secondaryCategory": "ENTERTAINMENT",
+    "screenshots": {
+      "APP_IPHONE_67": "graphics/ios-iphone",
+      "APP_IPAD_PRO_3GEN_129": "graphics/ios-ipad"
+    }
+  },
+  "tvos": {
+    "screenshots": {
+      "APP_APPLE_TV": "graphics/apple-tv"
+    }
+  },
+  "android": {
+    "contactWebsite": "https://github.com/MaxGierlachowski/burrow-cinema",
+    "images": {
+      "icon": "graphics/icon-512.png",
+      "featureGraphic": "graphics/feature-graphic.png",
+      "phoneScreenshots": "graphics/phone",
+      "tvScreenshots": "graphics/tv",
+      "tvBanner": "graphics/tv-banner-1280.png"
+    }
+  }
+}

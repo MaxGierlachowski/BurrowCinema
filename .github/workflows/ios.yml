@@ -10,6 +10,7 @@ name: iOS
 #   secret   ASC_KEY_P8          content of AuthKey_<id>.p8
 #   secret   IOS_DIST_P12        the Apple Distribution certificate (.p12) as base64
 #   secret   IOS_DIST_PASSWORD   its password
+# The App Store profiles are found or created through the App Store Connect API.
 # The app record (bundle id io.mxgi.burrowcinema) has to exist in App Store Connect before the first upload.
 # Apple TV: the App Group group.io.mxgi.burrowcinema has to be assigned to io.mxgi.burrowcinema and
 # io.mxgi.burrowcinema.TopShelf once at developer.apple.com (Apple's API cannot do that).
@@ -17,17 +18,18 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    paths: [app/**, shared/**, .github/workflows/ios.yml]
     tags: ['[0-9]*']
   pull_request:
-    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    paths: [app/**, shared/**, .github/workflows/ios.yml]
   workflow_dispatch:
     inputs:
       platform:
-        description: App to upload to TestFlight
+        description: App to build
         type: choice
         options: [both, ios, tvos]
         default: both
+      upload: { description: 'Upload to TestFlight (off, only sign the app as a check)', type: boolean, default: true }
 
 permissions:
   contents: read
@@ -52,18 +54,17 @@ jobs:
     env:
       # 0 builds the iPhone app instead of the Apple TV app (app.config.js)
       EXPO_TV: ${{ matrix.platform == 'ios' && '0' || '1' }}
-      PLATFORM: ${{ matrix.platform }}
       EXPO_PUBLIC_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       EXPO_PUBLIC_SUPPORT_SERVER: ${{ vars.SUPPORT_SERVER }}
       # Opt-in product analytics (docs/analytics.md); without the secret (forks, pull requests from forks) the app sends nothing.
       EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
       EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
-      UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}
+      UPLOAD: ${{ (github.ref_type == 'tag' || inputs.upload) && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
 
@@ -71,49 +72,31 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx expo prebuild --platform ios
 
-      - name: Compile check (unsigned)
-        if: env.UPLOAD != 'true'
-        run: ../.github/scripts/ios-build.sh check
-
-      - name: Distribution certificate
-        if: env.UPLOAD == 'true'
-        env:
-          P12: ${{ secrets.IOS_DIST_P12 }}
-          P12_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
-        run: |
-          keychain="$RUNNER_TEMP/signing.keychain-db"
-          password=$(uuidgen)
-          echo "$P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
-          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/dist.p12"
-
-      - name: Sign and upload to TestFlight
-        if: env.UPLOAD == 'true'
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: ../.github/scripts/ios-build.sh upload
+      - name: Compile check, or sign and upload to TestFlight
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
+        with:
+          mode: ${{ env.UPLOAD == 'true' && 'upload' || github.event_name == 'workflow_dispatch' && 'sign' || 'check' }}
+          platform: ${{ matrix.platform }}
+          build-number: ${{ github.run_number }}
+          team-id: ${{ vars.APPLE_TEAM_ID }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          certificate: ${{ secrets.IOS_DIST_P12 }}
+          certificate-password: ${{ secrets.IOS_DIST_PASSWORD }}
 
   # Once Apple has processed the builds, the website publishes their numbers and the installed apps offer the update
   # (docs/in-app-updates.md). Started by hand like this, deploy.yml builds no app.
   announce:
     needs: ios
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    if: github.ref_type == 'tag' || inputs.upload
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions:
       actions: write
     steps:
       # Only waits here: deploy.yml writes the file that is published.
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.1
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
         with:
           bundle-id: io.mxgi.burrowcinema
           platforms: ${{ (github.ref_type == 'tag' || inputs.platform == 'both') && 'ios,tvos' || inputs.platform }}

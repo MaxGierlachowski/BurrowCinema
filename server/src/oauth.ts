@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { Limiter } from '@mxgi/app-kit/server'
 import type { Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { addressOf } from './address.ts'
 import { db } from './db.ts'
 
 /**
@@ -39,7 +41,7 @@ type Code = Omit<McpUser, 'tokenHash'> & { redirectUri: string; challenge: strin
 // Short lived steps of the flow stay in memory; a restart only means logging in again.
 const pending = new Map<string, Pending>()
 const codes = new Map<string, Code>()
-const attempts = new Map<string, { count: number; reset: number }>()
+const attempts = new Limiter(10, REQUEST_TTL)
 
 function loadClient(id: string | undefined) {
   if (!id) return undefined
@@ -252,15 +254,14 @@ export function mountOAuth(app: Hono<any>, jellyfinUrl: string) {
     }
 
     // A few attempts per address and ten minutes, so the form cannot be used to guess passwords.
-    const ip = c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'local'
-    const limit = attempts.get(ip)
-    if (limit && limit.reset > Date.now() && limit.count >= 10) {
+    const address = addressOf(c)
+    if (attempts.retryAfter(address)) {
       return c.html(loginPage({ requestId: body.request_id, clientName: request.clientName, error: 'Zu viele Versuche. Bitte in ein paar Minuten erneut.', username: body.username }), 429)
     }
 
     const result = await jellyfinLogin(jellyfinUrl, request.clientId, request.clientName, body.username ?? '', body.password ?? '')
     if (!result.user) {
-      attempts.set(ip, limit && limit.reset > Date.now() ? { ...limit, count: limit.count + 1 } : { count: 1, reset: Date.now() + REQUEST_TTL })
+      attempts.hit(address)
       return c.html(loginPage({ requestId: body.request_id, clientName: request.clientName, error: result.error, username: body.username }), 401)
     }
 
@@ -305,6 +306,5 @@ export function mountOAuth(app: Hono<any>, jellyfinUrl: string) {
     const now = Date.now()
     db.prepare('DELETE FROM oauth_tokens WHERE expires_at < ?').run(now)
     for (const map of [pending, codes] as Map<string, { expires: number }>[]) for (const [key, value] of map) if (value.expires < now) map.delete(key)
-    for (const [key, value] of attempts) if (value.reset < now) attempts.delete(key)
   }, 10 * 60_000).unref()
 }

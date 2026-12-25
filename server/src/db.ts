@@ -1,16 +1,8 @@
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { openSqlite } from '@mxgi/app-kit/sqlite'
 
-const dir = process.env.DATA_DIR ?? './data'
-mkdirSync(dir, { recursive: true })
-
-export const db = new DatabaseSync(join(dir, 'burrowcinema.db'))
+export const db = openSqlite(process.env.DATA_DIR ?? './data', 'burrowcinema.db')
 
 db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
-
   CREATE TABLE IF NOT EXISTS draws (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
